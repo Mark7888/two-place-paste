@@ -966,6 +966,22 @@ describe('a relay that lies (SPEC §3.2 step 4, spec/crypto.md §7.1)', () => {
     expect(relay.keyHandovers).toBe(uploadsBefore);
   });
 
+  test('an invitation outlives the app leaving the screen, so a held join still finds it', async () => {
+    // The relay holds a join that arrives while the inviter is offline and
+    // reports it on the next connect (SPEC §3.2 step 3); the phone dropped its
+    // socket in the meantime, as it does whenever the app leaves the screen.
+    const { relay, laptop } = await twoDevices();
+    const invitation = await laptop.startPairing();
+    laptop.disconnect();
+    await laptop.connect();
+
+    const joinerKey = generateDeviceKey();
+    relay.pushJoinNotice(laptop.deviceId, invitation.token, 'desktop', joinerKey);
+    const request = await invitation.request;
+    expect(request.deviceName).toBe('desktop');
+    expect(request.fingerprint).toBe(fingerprint(joinerKey));
+  });
+
   test('one invitation admits one device, and a turned-down one gets nothing', async () => {
     const { relay, laptop } = await twoDevices();
     const invitation = await laptop.startPairing();

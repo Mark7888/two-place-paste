@@ -208,15 +208,28 @@ func (s *Server) handlePairingJoin(ctx context.Context, c *conn, env *tppv1.Enve
 	s.hub.register(c)
 
 	if !s.hub.sendTo(pairing.InviterDeviceID, notice) {
-		// Step 4 needs the inviter online: only it holds the group key. The
-		// join is undone so the user can simply try again, and the socket goes
-		// back to being unauthenticated rather than staying bound to a device
-		// that no longer exists.
-		s.hub.unregister(c)
-		c.setIdentity("", "")
-		s.removeDevice(ctx, pairing.GroupID, device.ID)
-		_ = s.store.DeletePairing(ctx, pairing.Token)
-		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_NOT_FOUND, "the inviting device is not connected")
+		// Step 4 needs the inviter, which is often offline right now: Android
+		// drops its socket the moment the app leaves the screen (SPEC §5.2),
+		// and the user has just left it to carry the code to this device. The
+		// join is held instead of failed, the joiner keeps waiting on this
+		// socket, and the notice goes out when the inviter connects
+		// (deliverHeldJoins), as long as the pairing lives.
+		if err := s.store.HoldJoin(ctx, pairing.InviterDeviceID, pairing.Token, pairing.ExpiresAt); err != nil {
+			return nil, fmt.Errorf("hold the join until the inviter connects: %w", err)
+		}
+		// The inviter may have connected between the failed send and the
+		// hold, and found nothing held. One more send covers that; if both
+		// arrive, the inviter acts on the first and drops the second.
+		if s.hub.sendTo(pairing.InviterDeviceID, notice) {
+			s.logger.InfoContext(ctx, "device joined pairing",
+				slog.String("group_id", pairing.GroupID),
+				slog.String("device_id", device.ID))
+			return nil, nil
+		}
+		s.logger.InfoContext(ctx, "device joined pairing; held until the inviting device connects",
+			slog.String("group_id", pairing.GroupID),
+			slog.String("device_id", device.ID))
+		return nil, nil
 	}
 	if s.afterPairingNotice != nil {
 		s.afterPairingNotice()

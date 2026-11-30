@@ -395,6 +395,15 @@ type Store interface {
 	// best-effort: the record carries a TTL regardless.
 	DeletePairing(ctx context.Context, token string) error
 
+	// HoldJoin records that a device joined with token while the inviting
+	// device was offline, so the join can be reported when it connects
+	// (SPEC §3.2 step 3). The record lasts until the pairing expires.
+	HoldJoin(ctx context.Context, inviterDeviceID, token string, until time.Time) error
+
+	// TakeHeldJoins returns and forgets the tokens held for an inviting
+	// device. A token may have expired since; the caller reads each pairing.
+	TakeHeldJoins(ctx context.Context, inviterDeviceID string) ([]string, error)
+
 	// CreateOffer mints a single-use pairing offer valid for ttl, on behalf of
 	// a device that is in no group yet.
 	CreateOffer(ctx context.Context, name string, publicKey []byte, ttl time.Duration) (PairingOffer, error)
