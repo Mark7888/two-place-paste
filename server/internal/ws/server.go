@@ -261,6 +261,8 @@ func (s *Server) onAuthenticated(ctx context.Context, c *conn, device store.Devi
 			slog.String("device_id", device.ID), slog.Any("error", err))
 	}
 
+	s.deliverHeldJoins(ctx, c, device.ID)
+
 	// A wrapped key waits for a device rather than requiring it to be online
 	// during the rekey, so it is delivered on connect (SPEC §3.3). The client
 	// compares epochs and ignores one it already has; the server cannot know
@@ -281,6 +283,39 @@ func (s *Server) onAuthenticated(ctx context.Context, c *conn, device store.Devi
 		return
 	}
 	c.send(frame)
+}
+
+// deliverHeldJoins sends an inviting device the joins that arrived while it
+// was offline (handlePairingJoin). A pairing that expired or was never
+// joined since is skipped: the joiner's own wait has ended by then.
+func (s *Server) deliverHeldJoins(ctx context.Context, c *conn, inviterID string) {
+	tokens, err := s.store.TakeHeldJoins(ctx, inviterID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "reading held joins failed",
+			slog.String("device_id", inviterID), slog.Any("error", err))
+		return
+	}
+	for _, token := range tokens {
+		pairing, err := s.store.GetPairing(ctx, token)
+		if err != nil || pairing.InviterDeviceID != inviterID || pairing.JoinerDeviceID == "" {
+			continue
+		}
+		joiner, err := s.store.GetDevice(ctx, pairing.JoinerDeviceID)
+		if err != nil {
+			continue
+		}
+		frame, err := encode(newCorrelationID(), tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_NOTICE, &tppv1.PairingJoinNotice{
+			PairingToken:    pairing.Token,
+			DeviceId:        joiner.ID,
+			DeviceName:      joiner.Name,
+			DevicePublicKey: joiner.PublicKey,
+		})
+		if err != nil {
+			s.logger.ErrorContext(ctx, "encoding a held join failed", slog.Any("error", err))
+			continue
+		}
+		c.send(frame)
+	}
 }
 
 // readLoop reads frames until the socket closes.

@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -359,6 +360,42 @@ func TestPairing(t *testing.T) {
 		}
 		if _, err := s.GetPairing(ctx, p.Token); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("GetPairing(deleted) error = %v, want %v", err, store.ErrNotFound)
+		}
+	})
+}
+
+// TestHeldJoins: joins held for an offline inviter are handed over once, and
+// only to that inviter (SPEC §3.2 step 3).
+func TestHeldJoins(t *testing.T) {
+	t.Parallel()
+
+	forEachStore(t, func(t *testing.T, s store.Store) {
+		ctx := context.Background()
+		inviter := uniqueName(t, "inviter")
+		until := time.Now().Add(time.Minute)
+
+		if got, err := s.TakeHeldJoins(ctx, inviter); err != nil || len(got) != 0 {
+			t.Fatalf("TakeHeldJoins(nothing held) = %v, %v; want none", got, err)
+		}
+		for _, tok := range []string{"token-b", "token-a", "token-a"} {
+			if err := s.HoldJoin(ctx, inviter, tok, until); err != nil {
+				t.Fatalf("HoldJoin(%s) error = %v", tok, err)
+			}
+		}
+		if err := s.HoldJoin(ctx, uniqueName(t, "someone-else"), "token-c", until); err != nil {
+			t.Fatalf("HoldJoin(other inviter) error = %v", err)
+		}
+
+		got, err := s.TakeHeldJoins(ctx, inviter)
+		if err != nil {
+			t.Fatalf("TakeHeldJoins() error = %v", err)
+		}
+		slices.Sort(got)
+		if want := []string{"token-a", "token-b"}; !slices.Equal(got, want) {
+			t.Errorf("TakeHeldJoins() = %v, want %v", got, want)
+		}
+		if again, err := s.TakeHeldJoins(ctx, inviter); err != nil || len(again) != 0 {
+			t.Errorf("second TakeHeldJoins() = %v, %v; want none: a held join is handed over once", again, err)
 		}
 	})
 }

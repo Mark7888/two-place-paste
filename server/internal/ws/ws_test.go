@@ -478,6 +478,49 @@ func TestTokenIsConsumedExactlyOnce(t *testing.T) {
 	}
 }
 
+// TestJoinWaitsForAnOfflineInviter: a phone drops its socket the moment its
+// app leaves the screen, which is exactly when its user carries the code to
+// another device. The join is held, not failed, and reaches the inviter when
+// it connects again (SPEC §3.2 step 3).
+func TestJoinWaitsForAnOfflineInviter(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	phone, created := h.createGroup(t, "phone")
+	phone.send("pair-start", tppv1.MessageType_MESSAGE_TYPE_PAIRING_START_REQUEST, &tppv1.PairingStartRequest{})
+	var start tppv1.PairingStartResponse
+	phone.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_START_RESPONSE, &start)
+
+	if err := phone.sock.Close(websocket.StatusNormalClosure, "app left the screen"); err != nil {
+		t.Fatalf("closing the phone's socket: %v", err)
+	}
+	waitFor(t, func() bool { return !h.server.OnlineDevices(created.GetGroupId())[created.GetDeviceId()] })
+
+	desktop := h.dial(t, "")
+	desktop.send("join", tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REQUEST, &tppv1.PairingJoinRequest{
+		PairingToken: start.GetPairingToken(), DeviceName: "desktop", DevicePublicKey: []byte("pk-desktop"),
+	})
+
+	back := h.dial(t, created.GetDeviceId())
+	var notice tppv1.PairingJoinNotice
+	back.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_NOTICE, &notice)
+	if notice.GetPairingToken() != start.GetPairingToken() || notice.GetDeviceName() != "desktop" ||
+		string(notice.GetDevicePublicKey()) != "pk-desktop" {
+		t.Fatalf("held PairingJoinNotice = %+v, want the desktop's join", &notice)
+	}
+
+	back.send("pair-key", tppv1.MessageType_MESSAGE_TYPE_PAIRING_WRAPPED_KEY_UPLOAD, &tppv1.PairingWrappedKeyUpload{
+		PairingToken: start.GetPairingToken(), DeviceId: notice.GetDeviceId(), WrappedGroupKey: []byte("wrapped"),
+	})
+	back.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_COMPLETE, nil)
+
+	var complete tppv1.PairingComplete
+	desktop.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_COMPLETE, &complete)
+	if complete.GetDeviceId() != notice.GetDeviceId() || string(complete.GetWrappedGroupKey()) != "wrapped" {
+		t.Errorf("PairingComplete = %+v, want the key for the desktop", &complete)
+	}
+}
+
 func TestPairingTokenIsSingleUse(t *testing.T) {
 	t.Parallel()
 
