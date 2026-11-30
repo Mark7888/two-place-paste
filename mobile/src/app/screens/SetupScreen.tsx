@@ -192,7 +192,16 @@ export function SetupScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen>
+    <Screen
+      banner={
+        message !== '' || session.error !== '' ? (
+          <>
+            {message !== '' && <Notice message={message} tone={ok ? 'ok' : 'error'} />}
+            {session.error !== '' && <Notice message={session.error} tone="error" />}
+          </>
+        ) : null
+      }
+    >
       <Text style={styles.title}>TwoPlacePaste</Text>
       <Text style={styles.muted}>
         This device is not in a group yet. Its keypair has been generated and stays on this phone.
@@ -338,8 +347,6 @@ export function SetupScreen(): React.JSX.Element {
         />
       </Card>
 
-      {message !== '' && <Notice message={message} tone={ok ? 'ok' : 'error'} />}
-      {session.error !== '' && <Notice message={session.error} tone="error" />}
 
       {session.demoAvailable && (
         <View style={{ alignItems: 'center', marginTop: 8 }}>
