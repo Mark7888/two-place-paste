@@ -22,7 +22,7 @@ import { Client, type ExternalBody, type Handlers } from '../client';
 import type { SocketFactory } from '../connection';
 import { Envelope, MessageType } from '../../../protocol/gen/tpp/v1/envelope';
 import { ErrorCode } from '../../../protocol/gen/tpp/v1/error';
-import { TppError, describe as describeError } from '../errors';
+import { TppError, describe as describeError, isJoinTurnedDown } from '../errors';
 import { classifyCode, decodePairingPayload, fingerprint } from '../pairing';
 import { FakeRelay, MemoryStore } from '../../demo';
 
@@ -994,9 +994,24 @@ describe('a relay that lies (SPEC §3.2 step 4, spec/crypto.md §7.1)', () => {
     expect(request.fingerprint).toBe(fingerprint(joinerKey));
 
     const uploadsBefore = relay.keyHandovers;
-    request.reject();
+    await request.reject();
     await expect(invitation.joined).rejects.toMatchObject({ kind: 'join-rejected' });
     await expect(request.confirm()).rejects.toThrow(/already been answered/);
     expect(relay.keyHandovers).toBe(uploadsBefore);
+    expect(relay.joinRejects).toBe(1);
+  });
+
+  test('a turned-down joiner stops at once and says why', async () => {
+    const { relay, laptop } = await twoDevices();
+    const stranger = await open(relay, new MemoryStore(), 'stranger');
+    const invitation = await laptop.startPairing();
+    const joining = stranger.joinPairing(invitation.payload);
+    await (await invitation.request).reject();
+
+    const err = await joining.catch((e: unknown) => e);
+    expect(isJoinTurnedDown(err)).toBe(true);
+    expect(describeError(err)).toMatch(/turned this join down/);
+    expect(stranger.inGroup).toBe(false);
+    expect(relay.deviceIds).toHaveLength(2);
   });
 });

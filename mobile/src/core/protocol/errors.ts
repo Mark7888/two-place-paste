@@ -139,6 +139,14 @@ export function isClientOutdated(err: unknown): boolean {
   return isKind(err, 'client-outdated') || isCode(err, ErrorCode.ERROR_CODE_CLIENT_OUTDATED);
 }
 
+/**
+ * isJoinTurnedDown means the device that showed the pairing code turned this
+ * device's join down (SPEC §3.2 step 4). The code is spent.
+ */
+export function isJoinTurnedDown(err: unknown): boolean {
+  return isCode(err, ErrorCode.ERROR_CODE_JOIN_REJECTED);
+}
+
 /** describe renders an error for the one-line status a screen shows. It never renders a cause chain into the UI. */
 export function describe(err: unknown): string {
   // The two storage refusals get a sentence a person can act on; the relay's
@@ -160,6 +168,9 @@ export function describe(err: unknown): string {
   }
   if (isKind(err, 'relay-outdated')) {
     return 'The relay is too old for this. Ask its operator to update it.';
+  }
+  if (isJoinTurnedDown(err)) {
+    return 'The other device turned this join down. Show a new code there to try again.';
   }
   if (isKind(err, 'code-from-newer-app')) {
     return 'This code was made by a newer version of TwoPlacePaste. Update this app to use it.';

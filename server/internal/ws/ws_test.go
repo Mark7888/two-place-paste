@@ -521,6 +521,54 @@ func TestJoinWaitsForAnOfflineInviter(t *testing.T) {
 	}
 }
 
+// TestTurnedDownJoin: an inviter that turns a join down tells the relay, which
+// deletes the joiner's device record and tells the joiner (SPEC §3.2 step 4).
+func TestTurnedDownJoin(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	laptop, _ := h.createGroup(t, "laptop")
+	laptop.send("pair-start", tppv1.MessageType_MESSAGE_TYPE_PAIRING_START_REQUEST, &tppv1.PairingStartRequest{})
+	var start tppv1.PairingStartResponse
+	laptop.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_START_RESPONSE, &start)
+
+	joiner := h.dial(t, "")
+	joiner.send("join", tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REQUEST, &tppv1.PairingJoinRequest{
+		PairingToken: start.GetPairingToken(), DeviceName: "stranger", DevicePublicKey: []byte("pk"),
+	})
+	var notice tppv1.PairingJoinNotice
+	laptop.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_NOTICE, &notice)
+
+	laptop.send("reject-wrong", tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT, &tppv1.PairingJoinReject{
+		PairingToken: start.GetPairingToken(), DeviceId: "someone-else",
+	})
+	if got := laptop.awaitError().GetCode(); got != tppv1.ErrorCode_ERROR_CODE_NOT_FOUND {
+		t.Errorf("rejecting a device that did not join = %s, want %s", got, tppv1.ErrorCode_ERROR_CODE_NOT_FOUND)
+	}
+
+	laptop.send("reject", tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT, &tppv1.PairingJoinReject{
+		PairingToken: start.GetPairingToken(), DeviceId: notice.GetDeviceId(),
+	})
+	laptop.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT, nil)
+	if got := joiner.awaitError().GetCode(); got != tppv1.ErrorCode_ERROR_CODE_JOIN_REJECTED {
+		t.Errorf("the joiner was told %s, want %s", got, tppv1.ErrorCode_ERROR_CODE_JOIN_REJECTED)
+	}
+
+	laptop.send("roster", tppv1.MessageType_MESSAGE_TYPE_DEVICE_LIST_REQUEST, &tppv1.DeviceListRequest{})
+	var roster tppv1.DeviceListResponse
+	laptop.await(tppv1.MessageType_MESSAGE_TYPE_DEVICE_LIST_RESPONSE, &roster)
+	if len(roster.GetDevices()) != 1 {
+		t.Errorf("roster has %d devices, want 1: a turned-down join must leave nothing behind", len(roster.GetDevices()))
+	}
+
+	laptop.send("reject-again", tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT, &tppv1.PairingJoinReject{
+		PairingToken: start.GetPairingToken(), DeviceId: notice.GetDeviceId(),
+	})
+	if got := laptop.awaitError().GetCode(); got != tppv1.ErrorCode_ERROR_CODE_TOKEN_EXPIRED {
+		t.Errorf("rejecting a finished pairing = %s, want %s", got, tppv1.ErrorCode_ERROR_CODE_TOKEN_EXPIRED)
+	}
+}
+
 func TestPairingTokenIsSingleUse(t *testing.T) {
 	t.Parallel()
 

@@ -3,6 +3,7 @@ package tppclient
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coder/websocket"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 
@@ -165,19 +167,33 @@ func (r *JoinRequest) Confirm(ctx context.Context) (Device, error) {
 	return device, nil
 }
 
-// Reject turns the join down. The device gets no key. The relay has already
-// made a record for it, which stays keyless and shows in the roster until it
-// is revoked; nothing on the wire tells the relay about a rejection yet.
-func (r *JoinRequest) Reject() {
+// Reject turns the join down. The device gets no key, and the relay is told
+// (PairingJoinReject), so it deletes the device record it made for the joiner
+// and tells the joiner at once. The invitation ends here whatever the relay
+// answers; an error only says the relay could not be told, in which case the
+// joiner waits out its own timeout and the keyless record stays in the roster
+// until it is revoked. A relay too old for the message answers it as
+// unsupported, which is that same outcome and not an error.
+func (r *JoinRequest) Reject(ctx context.Context) error {
 	r.mu.Lock()
 	if r.done {
 		r.mu.Unlock()
-		return
+		return nil
 	}
 	r.done = true
 	r.mu.Unlock()
-	r.client.logger.Info("a join request was rejected", slog.String("device_id", r.DeviceID))
-	r.client.endInvitation(r.inv, nil)
+	c := r.client
+	c.logger.Info("a join request was rejected", slog.String("device_id", r.DeviceID))
+	c.endInvitation(r.inv, nil)
+
+	err := c.call(ctx, tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT, &tppv1.PairingJoinReject{
+		PairingToken: r.inv.Token,
+		DeviceId:     r.DeviceID,
+	}, &tppv1.PairingJoinReject{})
+	if err != nil && !errors.Is(err, errUnsupported) {
+		return fmt.Errorf("tppclient: tell the relay the join was turned down: %w", err)
+	}
+	return nil
 }
 
 // invitationOpenFor is how long an invitation this client showed stays open
@@ -364,6 +380,11 @@ func (c *Client) JoinPairing(ctx context.Context, payload string) error {
 	case <-ctx.Done():
 		return fmt.Errorf("tppclient: waiting for the inviter to hand over the group key: %w", ctx.Err())
 	case <-conn.done:
+		// The relay closes a joiner's socket when its device record is
+		// revoked: on this side that is a join turned down, not a lost line.
+		if websocket.CloseStatus(conn.reason()) == websocket.StatusPolicyViolation {
+			return fmt.Errorf("%w: its device record was removed", ErrJoinTurnedDown)
+		}
 		return conn.reason()
 	case env = <-completed:
 	case env = <-conn.expectError():

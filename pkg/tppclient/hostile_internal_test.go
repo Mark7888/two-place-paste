@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -39,6 +40,7 @@ type hostileRelay struct {
 	linksOff  bool // answer it as a v1.2 relay does while the store is off
 	expiresAt time.Time
 	uploads   []*tppv1.PairingWrappedKeyUpload
+	rejects   []*tppv1.PairingJoinReject
 	connected chan struct{}
 	settles   int
 }
@@ -111,6 +113,14 @@ func (r *hostileRelay) answer(ctx context.Context, ws *websocket.Conn, env *tppv
 		}
 		r.uploads = append(r.uploads, &up)
 		typ, msg = tppv1.MessageType_MESSAGE_TYPE_PAIRING_COMPLETE, &tppv1.PairingComplete{}
+	case tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT:
+		var rej tppv1.PairingJoinReject
+		if err := proto.Unmarshal(env.GetPayload(), &rej); err != nil {
+			r.t.Errorf("relay: undecodable reject: %v", err)
+			return
+		}
+		r.rejects = append(r.rejects, &rej)
+		typ, msg = tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT, &tppv1.PairingJoinReject{}
 	default:
 		typ, msg = tppv1.MessageType_MESSAGE_TYPE_ERROR, &tppv1.Error{Code: tppv1.ErrorCode_ERROR_CODE_UNSUPPORTED_MESSAGE}
 	}
@@ -399,7 +409,15 @@ func TestRejectedJoinGetsNoKey(t *testing.T) {
 		PairingToken: inv.Token, DeviceId: "joiner", DevicePublicKey: bytes.Repeat([]byte{9}, 32),
 	})
 	req := <-requests
-	req.Reject()
+	if err := req.Reject(ctx); err != nil {
+		t.Fatalf("Reject: %v", err)
+	}
+	relay.mu.Lock()
+	rejected := slices.Clone(relay.rejects)
+	relay.mu.Unlock()
+	if len(rejected) != 1 || rejected[0].GetPairingToken() != inv.Token || rejected[0].GetDeviceId() != "joiner" {
+		t.Errorf("the relay was told %v, want one reject for the joiner", rejected)
+	}
 	if _, err := inv.Wait(ctx); !errors.Is(err, ErrJoinRejected) {
 		t.Errorf("Wait() after Reject = %v, want %v", err, ErrJoinRejected)
 	}
@@ -420,7 +438,9 @@ func TestRejectedJoinGetsNoKey(t *testing.T) {
 	relay.push(ctx, tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_NOTICE, &tppv1.PairingJoinNotice{
 		PairingToken: skewed.Token, DeviceId: "skewed", DevicePublicKey: bytes.Repeat([]byte{9}, 32),
 	})
-	(<-requests).Reject()
+	if err := (<-requests).Reject(ctx); err != nil {
+		t.Fatalf("Reject: %v", err)
+	}
 
 	// An invitation open longer than a token lives, on this device's clock.
 	stale, err := c.StartPairing(ctx)

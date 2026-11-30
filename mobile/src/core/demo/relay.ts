@@ -65,6 +65,7 @@ import {
   PairingComplete,
   PairingJoinRequest,
   PairingJoinNotice,
+  PairingJoinReject,
   PairingOfferAcceptRequest,
   PairingOfferRequest,
   PairingOfferResponse,
@@ -384,6 +385,26 @@ export class FakeRelay {
         this.joiners.delete(request.pairingToken);
         this.pairings.delete(request.pairingToken);
         reply(MessageType.MESSAGE_TYPE_PAIRING_COMPLETE, complete);
+        return;
+      }
+
+      case MessageType.MESSAGE_TYPE_PAIRING_JOIN_REJECT: {
+        // The inviter turned the join down (SPEC §3.2 step 4): the joiner's
+        // record goes, and the waiting joiner is told.
+        const request = PairingJoinReject.decode(env.payload);
+        this.joinRejects++;
+        this.devices.delete(request.deviceId);
+        this.joiners.get(request.pairingToken)?.push({
+          id: '',
+          type: MessageType.MESSAGE_TYPE_ERROR,
+          payload: ErrorFrame.encode({
+            code: ErrorCode.ERROR_CODE_JOIN_REJECTED,
+            message: 'the inviting device turned this join down',
+          }).finish(),
+        });
+        this.joiners.delete(request.pairingToken);
+        this.pairings.delete(request.pairingToken);
+        reply(MessageType.MESSAGE_TYPE_PAIRING_JOIN_REJECT, PairingJoinReject.encode({ pairingToken: '', deviceId: '' }).finish());
         return;
       }
 
@@ -1040,6 +1061,9 @@ export class FakeRelay {
 
   /** keyHandovers counts wrapped keys handed over for joining devices. */
   keyHandovers = 0;
+
+  /** joinRejects counts joins an inviter turned down. */
+  joinRejects = 0;
 
   /** limits are what the relay answers EntryLimitsRequest with; null answers as a relay that predates it. */
   limits: EntryLimitsResponse | null;

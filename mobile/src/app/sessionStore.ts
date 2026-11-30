@@ -475,7 +475,7 @@ export async function answerJoin(request: JoinRequest, confirm: boolean): Promis
   joinRequests = joinRequests.filter((r) => r !== request);
   emit();
   if (!confirm) {
-    request.reject();
+    await request.reject();
     return null;
   }
   return request.confirm();

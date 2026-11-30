@@ -96,6 +96,7 @@ import { Envelope, MessageType } from '../../protocol/gen/tpp/v1/envelope';
 import {
   PairingComplete,
   PairingJoinNotice,
+  PairingJoinReject,
   PairingJoinRequest,
   PairingOfferAcceptRequest,
   PairingOfferRequest,
@@ -780,7 +781,12 @@ export interface JoinRequest {
   /** expiresAt is when the invitation runs out, on this device's clock: the relay refuses the key after it. */
   expiresAt: Date;
   confirm(): Promise<Device>;
-  reject(): void;
+  /**
+   * reject turns the device down and tells the relay, which removes the
+   * device's record and tells it at once. The invitation ends either way;
+   * a relay too old for the message just leaves the joiner to time out.
+   */
+  reject(): Promise<void>;
 }
 
 /** PendingInvitation is what the client keeps of an invitation it showed. */
@@ -1814,12 +1820,25 @@ export class Client {
         this.handlers.onDevicePaired?.(device);
         return device;
       },
-      reject: (): void => {
+      reject: async (): Promise<void> => {
         if (answered) {
           return;
         }
         answered = true;
         end(null);
+        try {
+          await (await this.connection()).call(
+            MessageType.MESSAGE_TYPE_PAIRING_JOIN_REJECT,
+            { codec: PairingJoinReject, message: { pairingToken: token, deviceId: notice.deviceId } },
+            PairingJoinReject,
+          );
+        } catch (err) {
+          if (!isCode(err, ErrorCode.ERROR_CODE_UNSUPPORTED_MESSAGE)) {
+            throw new TppError('join-rejected', 'the relay could not be told the join was turned down', {
+              cause: err,
+            });
+          }
+        }
       },
     };
     inv.resolveRequest(request);
