@@ -1042,8 +1042,10 @@ func (s *Service) sweepPlansLocked() {
 func (s *Service) onJoinRequest(r JoinRequest) {
 	id, err := planID()
 	if err != nil {
+		// Nothing was handed over. It is not turned down on the relay from
+		// here, which would block the read loop this runs on; the joining
+		// device waits out its own timeout.
 		s.logger.Error("a join request could not be held for confirmation", "error", err)
-		r.Reject()
 		return
 	}
 	s.mu.Lock()
@@ -1117,7 +1119,13 @@ func (s *Service) RejectJoin(ctx context.Context, planID string) error {
 		return err
 	}
 	s.activityChanged()
-	r.Reject()
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	// The request is gone either way: nothing was handed over. If the relay
+	// could not be told, the joining device only waits out its own timeout.
+	if err := r.Reject(ctx); err != nil {
+		s.logger.WarnContext(ctx, "the relay could not be told a join was turned down", "error", err)
+	}
 	s.logger.InfoContext(ctx, "a join request was turned down")
 	return nil
 }
@@ -2092,6 +2100,9 @@ func (s *Service) relayError(op string, err error) error {
 			"the relay's storage is full right now; try again shortly")
 	case errors.Is(err, tppclient.ErrTokenConsumed):
 		return localui.Errorf(http.StatusConflict, err, "that token has already been used")
+	case errors.Is(err, tppclient.ErrJoinTurnedDown):
+		return localui.Errorf(http.StatusConflict, err,
+			"the other device turned this join down; show a new code there to try again")
 	case errors.Is(err, tppclient.ErrTokenExpired):
 		return localui.Errorf(http.StatusConflict, err, "that token has expired; generate a new one")
 	case errors.Is(err, tppclient.ErrRateLimited):

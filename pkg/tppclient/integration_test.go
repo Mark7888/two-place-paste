@@ -367,6 +367,48 @@ func pair(ctx context.Context, t *testing.T, inviter, joiner *tppclient.Client) 
 	return device
 }
 
+// TestTurnedDownJoinStopsTheJoiner: turning a join down tells the relay,
+// which removes the joiner's record and stops the joiner at once rather than
+// at its own timeout (SPEC §3.2 step 4).
+func TestTurnedDownJoinStopsTheJoiner(t *testing.T) {
+	relay := startRelay(t)
+	ctx := testContext(t)
+
+	desktop, _ := newClient(t, "desktop", tppclient.Options{})
+	if err := desktop.CreateGroup(ctx, relay.creationURL(t, "Turned down")); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	stranger, _ := newClient(t, "stranger", tppclient.Options{})
+
+	invitation, err := desktop.StartPairing(ctx)
+	if err != nil {
+		t.Fatalf("StartPairing: %v", err)
+	}
+	errCh := make(chan error, 1)
+	go func() { errCh <- stranger.JoinPairing(ctx, invitation.Payload) }()
+
+	request, err := invitation.Request(ctx)
+	if err != nil {
+		t.Fatalf("waiting for the join request: %v", err)
+	}
+	if err := request.Reject(ctx); err != nil {
+		t.Fatalf("Reject: %v", err)
+	}
+	if err := <-errCh; !errors.Is(err, tppclient.ErrJoinTurnedDown) {
+		t.Errorf("JoinPairing() error = %v, want %v", err, tppclient.ErrJoinTurnedDown)
+	}
+	if stranger.InGroup() {
+		t.Error("the turned-down device is in a group")
+	}
+	roster, err := desktop.Devices(ctx)
+	if err != nil {
+		t.Fatalf("Devices: %v", err)
+	}
+	if len(roster.Devices) != 1 {
+		t.Errorf("the roster has %d devices, want 1: a turned-down join leaves no record", len(roster.Devices))
+	}
+}
+
 // TestOfferPairsInTheJoinerEmittedDirection is the direction the flow above
 // cannot express: the device with no group key shows the code, and the member
 // accepts it after a confirmation it cannot skip.

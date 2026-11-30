@@ -166,8 +166,9 @@ type JoinRequest interface {
 	// Confirm hands the device the group key.
 	Confirm(ctx context.Context) (tppclient.Device, error)
 
-	// Reject turns the device down.
-	Reject()
+	// Reject turns the device down and tells the relay, which removes the
+	// device's record and tells it at once.
+	Reject(ctx context.Context) error
 }
 
 type clientJoinRequest struct{ r *tppclient.JoinRequest }
@@ -175,7 +176,13 @@ type clientJoinRequest struct{ r *tppclient.JoinRequest }
 func (j clientJoinRequest) DeviceName() string   { return j.r.DeviceName }
 func (j clientJoinRequest) Fingerprint() string  { return j.r.Fingerprint }
 func (j clientJoinRequest) ExpiresAt() time.Time { return j.r.ExpiresAt }
-func (j clientJoinRequest) Reject()              { j.r.Reject() }
+
+func (j clientJoinRequest) Reject(ctx context.Context) error {
+	if err := j.r.Reject(ctx); err != nil {
+		return fmt.Errorf("service: turn the joining device down: %w", err)
+	}
+	return nil
+}
 
 func (j clientJoinRequest) Confirm(ctx context.Context) (tppclient.Device, error) {
 	device, err := j.r.Confirm(ctx)

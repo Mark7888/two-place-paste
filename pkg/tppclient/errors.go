@@ -120,4 +120,9 @@ var (
 
 	// ErrRateLimited means the caller should back off and retry.
 	ErrRateLimited error = codeError(tppv1.ErrorCode_ERROR_CODE_RATE_LIMITED)
+
+	// ErrJoinTurnedDown means the device that showed the pairing code turned
+	// this device's join down (SPEC §3.2 step 4). JoinPairing returns it; the
+	// code is spent, and a new one is needed to try again.
+	ErrJoinTurnedDown error = codeError(tppv1.ErrorCode_ERROR_CODE_JOIN_REJECTED)
 )

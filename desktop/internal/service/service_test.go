@@ -906,7 +906,10 @@ type fakeJoin struct {
 func (j *fakeJoin) DeviceName() string   { return j.name }
 func (j *fakeJoin) Fingerprint() string  { return j.fingerprint }
 func (j *fakeJoin) ExpiresAt() time.Time { return j.expires }
-func (j *fakeJoin) Reject()              { j.rejected.Add(1) }
+func (j *fakeJoin) Reject(context.Context) error {
+	j.rejected.Add(1)
+	return nil
+}
 
 func (j *fakeJoin) Confirm(context.Context) (tppclient.Device, error) {
 	j.confirmed.Add(1)
