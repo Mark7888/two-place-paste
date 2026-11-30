@@ -22,7 +22,7 @@ import { Client, type ExternalBody, type Handlers } from '../client';
 import type { SocketFactory } from '../connection';
 import { Envelope, MessageType } from '../../../protocol/gen/tpp/v1/envelope';
 import { ErrorCode } from '../../../protocol/gen/tpp/v1/error';
-import { TppError, describe as describeError, isJoinTurnedDown } from '../errors';
+import { ProtocolError, TppError, describe as describeError, isJoinTurnedDown } from '../errors';
 import { classifyCode, decodePairingPayload, fingerprint } from '../pairing';
 import { FakeRelay, MemoryStore } from '../../demo';
 
@@ -845,6 +845,18 @@ describe('what the client refuses locally', () => {
       TppError,
     );
     expect(describeError(new TppError('invalid', 'readable'))).toBe('readable');
+  });
+
+  test('a relay error reads as a sentence, never as its code', () => {
+    const codes = Object.values(ErrorCode).filter(
+      (c): c is ErrorCode =>
+        typeof c === 'number' && c !== ErrorCode.ERROR_CODE_UNSPECIFIED && c !== ErrorCode.UNRECOGNIZED,
+    );
+    for (const code of codes) {
+      const text = describeError(new ProtocolError(code, 'detail for a developer'));
+      expect(text).not.toMatch(/ERROR_CODE_|relay error/);
+    }
+    expect(describeError(new ProtocolError(ErrorCode.ERROR_CODE_TOKEN_EXPIRED, 'x'))).toMatch(/expired/);
   });
 });
 
