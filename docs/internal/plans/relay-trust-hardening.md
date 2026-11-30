@@ -31,7 +31,8 @@ pairing (the key comes from the scanned code and the user confirms a fingerprint
 
 Two phases, because they cost very different amounts.
 
-- **Phase 1** is client-side and ships in an ordinary release, with no wire change. It
+- **Phase 1** is mostly client-side and ships in an ordinary release, with one small,
+  compatible wire addition (§3.1: `PairingJoinReject`). It
   closes H1 and H2 against a relay acting alone, and makes H4 catchable by a person.
 - **Phase 2** is a crypto and wire change. It closes H3, makes H4 a cryptographic check
   instead of a visual one, and closes what Phase 1 leaves: a relay working with a
@@ -66,11 +67,13 @@ The member-emitted flow gets the same gate joiner-emitted pairing already has
 - Desktop and mobile show the "Device X wants to join — check the fingerprint" dialog on
   the inviter, with Add and Reject.
 
-Reject leaves a device record on the relay with no wrapped key: the relay adds the device
-at join time (`handlePairingJoin`) and nothing removes one that never got a key. It is
-harmless — it holds no key — but it shows in Devices. Phase 1 marks such rows
-("never received a key"); a relay-side cleanup or a reject message belongs to Phase 2,
-because it is a wire change.
+Reject is a message, `PairingJoinReject`: without one the relay knew nothing of it, kept
+the device record it made at join time (`handlePairingJoin`) as a keyless row in Devices,
+and left the joiner waiting until its own timeout. The relay now deletes that record and
+the pairing, and sends the joiner `ERROR_CODE_JOIN_REJECTED`, so it stops at once and
+says why. It is a compatible addition: an older relay answers it as unsupported, and the
+inviter then simply sends nothing, as before; an older joiner sees an error code it does
+not know and fails the join, which is the right outcome.
 
 ### 3.2 Check a new epoch's key before installing it (H2)
 
@@ -147,12 +150,15 @@ Two PRs: the contract change on its own (CLAUDE.md, "Shared contracts"), then ev
 else together. Landing the server, both clients and both apps in one PR means `master`
 never holds a client whose library asks for a confirmation its app does not show yet.
 
-1. **Spec** — `spec/crypto.md` §7 (a new epoch must chain back through its store link,
-   with a revision note), SPEC §3.2 (every join is confirmed) and §3.3 (every rekey carries
-   a link). No byte layout or vector changes.
+1. **Spec and proto** — `spec/crypto.md` §7 (a new epoch must chain back through its
+   store link, with a revision note), SPEC §3.2 (every join is confirmed, a turned-down
+   join is rejected, a join for an offline inviter is held) and §3.3 (every rekey carries
+   a link); `PairingJoinReject` and `ERROR_CODE_JOIN_REJECTED` in the schema, with
+   `make proto`. No byte layout or vector changes.
 2. **Implementation** — after 1 is merged:
    - Server: `store_link` required on every rekey, with a test of the refusal; store
-     links served whether or not the group's store is on.
+     links served whether or not the group's store is on; `PairingJoinReject`; a join
+     for an offline inviter held until it connects.
    - Go and TypeScript clients: `completePairing` split into notice → pending join →
      `Confirm`; invitation matching; epoch verification against store links; fingerprints
      on roster devices. Tests: a notice for an unknown, expired or used token wraps
@@ -210,7 +216,6 @@ byte-identical.
 | `Device` (roster row) | `cert` |
 | `RekeyRequest` | `device_certs` for every remaining device at the new epoch; `revoked_device_id` may be empty (§4.5) |
 | `WrappedKeyAvailable` | `sender_device_id` |
-| new `PairingJoinReject` | the inviter turns a join down; the relay deletes the keyless device |
 | `Capability` | `CAPABILITY_PAIRING_V2 = 1`, advertised in `HelloResponse` by a relay that speaks this phase |
 
 The relay stores certs and proofs as opaque bytes and hands them back. It enforces
@@ -326,7 +331,7 @@ the Phase 2 protocol in the same PR, so no build on `master` speaks only half of
    `make proto` and both generated trees.
 2. **Implementation** — after 1 is merged:
    - Server: store and return certs and proofs, rekey without a revocation,
-     `PairingJoinReject`; `ProtocolMin` and `ProtocolMax` 2 and the capability (§4.4).
+     `ProtocolMin` and `ProtocolMax` 2 and the capability (§4.4).
      Tests against Redis, including a level-1 connection refused with the 426 body.
    - Go and TypeScript clients: `proto=2`; wrap v2, proofs and certs against the
      vectors; the rules of §4.3 with no version-0x01 path left in either client; the
@@ -361,7 +366,7 @@ tests.
 
 | Phase | PRs | Rough size | Comparable to |
 |---|---|---|---|
-| 1 | 2 | ~1.5–2.5k lines, no wire or spec change beyond two rules | Smaller than joiner-emitted pairing |
+| 1 | 2 | ~2.5–3k lines, one small wire addition and a few spec rules | Smaller than joiner-emitted pairing |
 | 2 | 2 | ~5–8k lines, a crypto spec revision, new vectors, a proto change across server and both clients | Joiner-emitted pairing plus most of the persistent store's client work |
 
 Phase 1 is the urgent part: it closes the two holes a relay can use with no user action.

@@ -147,8 +147,9 @@ inviter MUST act on a join notice only for a token it minted itself, still open 
 not yet used, and MUST NOT wrap anything until the user has confirmed a dialog
 naming the device and showing the fingerprint. The joining device shows its own
 fingerprint while it waits, so the two can be compared. A join the user turns down
-gets no key; the device record the server made for it stays keyless until the
-device is revoked.
+gets no key: the inviter sends `PairingJoinReject`, the server deletes the device
+record it made for the joiner and the pairing, and the waiting joiner gets
+`ERROR_CODE_JOIN_REJECTED`.
 
 **New devices start empty.** They cannot decrypt entries created before they joined
 and do not attempt to fetch them. The store is the exception: a new device reads every
