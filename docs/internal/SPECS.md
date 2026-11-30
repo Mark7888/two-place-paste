@@ -128,7 +128,10 @@ string — but the payload and protocol are the same.
    QR code and as a copyable string.
 2. The **joiner** scans or pastes it, generates its own device keypair, and sends its
    public key to the server referencing the pairing token.
-3. The server notifies the inviter over its open WebSocket.
+3. The server notifies the inviter over its open WebSocket. An inviter that is offline
+   is notified when it next connects, while the token lives: the join is held, not
+   failed, and the joiner keeps waiting. A phone drops its socket as soon as its app
+   leaves the screen (§5.2), which is exactly when its user carries the code across.
 4. The inviter's UI shows the joining device's name and a fingerprint of its public
    key, and the user confirms. Only then does the inviter wrap the **current** group
    key to the joiner's public key and upload the wrapped blob. The server relays it;
