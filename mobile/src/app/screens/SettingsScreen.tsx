@@ -98,7 +98,7 @@ export function SettingsScreen(): React.JSX.Element {
       : (state?.serverUrl ?? '—');
 
   return (
-    <Screen>
+    <Screen banner={message !== '' ? <Notice message={message} tone="error" /> : null}>
       <Text style={styles.title}>Settings</Text>
 
       <Section title="This device">
@@ -232,8 +232,6 @@ export function SettingsScreen(): React.JSX.Element {
           />
         </View>
       </Section>
-
-      {message !== '' && <Notice message={message} tone="error" />}
 
       <LicensesScreen visible={showLicenses} onClose={() => setShowLicenses(false)} />
     </Screen>
