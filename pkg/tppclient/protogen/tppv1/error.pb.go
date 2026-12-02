@@ -86,6 +86,10 @@ const (
 	// revision: another device edited it first. The caller lists the item
 	// again, shows the user the newer version, and retries from it.
 	ErrorCode_ERROR_CODE_REVISION_CONFLICT ErrorCode = 15
+	// The inviting device turned this join down (PairingJoinReject), and the
+	// device record made for it is gone. Sent to the waiting joiner, which tells
+	// its user and does not retry with the same code.
+	ErrorCode_ERROR_CODE_JOIN_REJECTED ErrorCode = 16
 )
 
 // Enum value maps for ErrorCode.
@@ -107,6 +111,7 @@ var (
 		13: "ERROR_CODE_STORE_DISABLED",
 		14: "ERROR_CODE_CLIENT_OUTDATED",
 		15: "ERROR_CODE_REVISION_CONFLICT",
+		16: "ERROR_CODE_JOIN_REJECTED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":         0,
@@ -125,6 +130,7 @@ var (
 		"ERROR_CODE_STORE_DISABLED":      13,
 		"ERROR_CODE_CLIENT_OUTDATED":     14,
 		"ERROR_CODE_REVISION_CONFLICT":   15,
+		"ERROR_CODE_JOIN_REJECTED":       16,
 	}
 )
 
@@ -223,7 +229,7 @@ const file_tpp_v1_error_proto_rawDesc = "" +
 	"\x12tpp/v1/error.proto\x12\x06tpp.v1\"H\n" +
 	"\x05Error\x12%\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x11.tpp.v1.ErrorCodeR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\xf4\x03\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\x92\x04\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bERROR_CODE_INVALID_ARGUMENT\x10\x01\x12\x1e\n" +
@@ -241,7 +247,8 @@ const file_tpp_v1_error_proto_rawDesc = "" +
 	"\x19ERROR_CODE_QUOTA_EXCEEDED\x10\f\x12\x1d\n" +
 	"\x19ERROR_CODE_STORE_DISABLED\x10\r\x12\x1e\n" +
 	"\x1aERROR_CODE_CLIENT_OUTDATED\x10\x0e\x12 \n" +
-	"\x1cERROR_CODE_REVISION_CONFLICT\x10\x0fBHZFgithub.com/Mark7888/two-place-paste/pkg/tppclient/protogen/tppv1;tppv1b\x06proto3"
+	"\x1cERROR_CODE_REVISION_CONFLICT\x10\x0f\x12\x1c\n" +
+	"\x18ERROR_CODE_JOIN_REJECTED\x10\x10BHZFgithub.com/Mark7888/two-place-paste/pkg/tppclient/protogen/tppv1;tppv1b\x06proto3"
 
 var (
 	file_tpp_v1_error_proto_rawDescOnce sync.Once

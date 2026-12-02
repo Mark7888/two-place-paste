@@ -94,6 +94,12 @@ export enum ErrorCode {
    * again, shows the user the newer version, and retries from it.
    */
   ERROR_CODE_REVISION_CONFLICT = 15,
+  /**
+   * ERROR_CODE_JOIN_REJECTED - The inviting device turned this join down (PairingJoinReject), and the
+   * device record made for it is gone. Sent to the waiting joiner, which tells
+   * its user and does not retry with the same code.
+   */
+  ERROR_CODE_JOIN_REJECTED = 16,
   UNRECOGNIZED = -1,
 }
 
@@ -147,6 +153,9 @@ export function errorCodeFromJSON(object: any): ErrorCode {
     case 15:
     case "ERROR_CODE_REVISION_CONFLICT":
       return ErrorCode.ERROR_CODE_REVISION_CONFLICT;
+    case 16:
+    case "ERROR_CODE_JOIN_REJECTED":
+      return ErrorCode.ERROR_CODE_JOIN_REJECTED;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -188,6 +197,8 @@ export function errorCodeToJSON(object: ErrorCode): string {
       return "ERROR_CODE_CLIENT_OUTDATED";
     case ErrorCode.ERROR_CODE_REVISION_CONFLICT:
       return "ERROR_CODE_REVISION_CONFLICT";
+    case ErrorCode.ERROR_CODE_JOIN_REJECTED:
+      return "ERROR_CODE_JOIN_REJECTED";
     case ErrorCode.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";

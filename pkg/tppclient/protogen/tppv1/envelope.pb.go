@@ -60,6 +60,10 @@ const (
 	MessageType_MESSAGE_TYPE_PAIRING_OFFER_REQUEST        MessageType = 26
 	MessageType_MESSAGE_TYPE_PAIRING_OFFER_RESPONSE       MessageType = 27
 	MessageType_MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST MessageType = 28
+	// The inviter turns a join down (SPEC §3.2 step 4). The relay answers with
+	// an empty PairingJoinReject of the same type, as PairingComplete answers
+	// the wrapped key upload.
+	MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT MessageType = 29
 	// Devices and rekey (SPEC §3.3).
 	MessageType_MESSAGE_TYPE_DEVICE_LIST_REQUEST  MessageType = 30
 	MessageType_MESSAGE_TYPE_DEVICE_LIST_RESPONSE MessageType = 31
@@ -138,6 +142,7 @@ var (
 		26: "MESSAGE_TYPE_PAIRING_OFFER_REQUEST",
 		27: "MESSAGE_TYPE_PAIRING_OFFER_RESPONSE",
 		28: "MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST",
+		29: "MESSAGE_TYPE_PAIRING_JOIN_REJECT",
 		30: "MESSAGE_TYPE_DEVICE_LIST_REQUEST",
 		31: "MESSAGE_TYPE_DEVICE_LIST_RESPONSE",
 		32: "MESSAGE_TYPE_REKEY_REQUEST",
@@ -205,6 +210,7 @@ var (
 		"MESSAGE_TYPE_PAIRING_OFFER_REQUEST":        26,
 		"MESSAGE_TYPE_PAIRING_OFFER_RESPONSE":       27,
 		"MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST": 28,
+		"MESSAGE_TYPE_PAIRING_JOIN_REJECT":          29,
 		"MESSAGE_TYPE_DEVICE_LIST_REQUEST":          30,
 		"MESSAGE_TYPE_DEVICE_LIST_RESPONSE":         31,
 		"MESSAGE_TYPE_REKEY_REQUEST":                32,
@@ -361,7 +367,7 @@ const file_tpp_v1_envelope_proto_rawDesc = "" +
 	"\bEnvelope\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x13.tpp.v1.MessageTypeR\x04type\x12\x18\n" +
-	"\apayload\x18\x03 \x01(\fR\apayload*\xef\x13\n" +
+	"\apayload\x18\x03 \x01(\fR\apayload*\x95\x14\n" +
 	"\vMessageType\x12\x1c\n" +
 	"\x18MESSAGE_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12MESSAGE_TYPE_ERROR\x10\x01\x12\x1e\n" +
@@ -379,6 +385,7 @@ const file_tpp_v1_envelope_proto_rawDesc = "" +
 	"\"MESSAGE_TYPE_PAIRING_OFFER_REQUEST\x10\x1a\x12'\n" +
 	"#MESSAGE_TYPE_PAIRING_OFFER_RESPONSE\x10\x1b\x12-\n" +
 	")MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST\x10\x1c\x12$\n" +
+	" MESSAGE_TYPE_PAIRING_JOIN_REJECT\x10\x1d\x12$\n" +
 	" MESSAGE_TYPE_DEVICE_LIST_REQUEST\x10\x1e\x12%\n" +
 	"!MESSAGE_TYPE_DEVICE_LIST_RESPONSE\x10\x1f\x12\x1e\n" +
 	"\x1aMESSAGE_TYPE_REKEY_REQUEST\x10 \x12\x1f\n" +
