@@ -354,6 +354,7 @@ export class FakeRelay {
         }
         const deviceId = this.addDevice(request.deviceName, request.devicePublicKey);
         socket.joinerFor = request.pairingToken;
+        socket.joinerDevice = deviceId;
         this.sockets.get(pairing.inviterId)?.push({
           id: 'notice',
           type: MessageType.MESSAGE_TYPE_PAIRING_JOIN_NOTICE,
@@ -1161,6 +1162,16 @@ export class FakeRelay {
     if (this.sockets.get(socket.deviceId) === socket) {
       this.sockets.delete(socket.deviceId);
     }
+    // A joiner that leaves before it gets the key abandons the join, as on the
+    // real relay: its record and the pairing go.
+    const token = socket.joinerFor;
+    if (token !== null && this.joiners.get(token) === socket) {
+      this.joiners.delete(token);
+      this.pairings.delete(token);
+      if (socket.joinerDevice !== null) {
+        this.devices.delete(socket.joinerDevice);
+      }
+    }
   }
 
   /** deliverPending hands a device the wrapped key that was waiting for it (SPEC §3.3). */
@@ -1215,6 +1226,8 @@ function deviceIdOf(url: string): string {
 /** RelaySocket is the relay's end of one connection. */
 class RelaySocket {
   joinerFor: string | null = null;
+  /** joinerDevice is the record the relay made for a joiner on this socket. */
+  joinerDevice: string | null = null;
 
   private openHandler: () => void = () => {};
   private messageHandler: (frame: Uint8Array) => void = () => {};
