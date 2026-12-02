@@ -207,6 +207,7 @@ func (s *Server) handlePairingJoin(ctx context.Context, c *conn, env *tppv1.Enve
 	// device yet, step 5 would be dropped as undeliverable and the joiner
 	// would wait forever for a key that was already sent.
 	c.setIdentity(device.ID, pairing.GroupID)
+	c.setJoining(pairing.Token)
 	s.hub.register(c)
 
 	if !s.hub.sendTo(pairing.InviterDeviceID, notice) {

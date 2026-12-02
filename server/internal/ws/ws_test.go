@@ -569,6 +569,42 @@ func TestTurnedDownJoin(t *testing.T) {
 	}
 }
 
+// TestAbandonedJoinLeavesNothing: a joining device that goes away before it
+// gets the key (the user cancelled) leaves no device record, and an inviter
+// that confirms afterwards is told the code is gone rather than handing the
+// key to nobody.
+func TestAbandonedJoinLeavesNothing(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	laptop, created := h.createGroup(t, "laptop")
+	laptop.send("pair-start", tppv1.MessageType_MESSAGE_TYPE_PAIRING_START_REQUEST, &tppv1.PairingStartRequest{})
+	var start tppv1.PairingStartResponse
+	laptop.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_START_RESPONSE, &start)
+
+	joiner := h.dial(t, "")
+	joiner.send("join", tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REQUEST, &tppv1.PairingJoinRequest{
+		PairingToken: start.GetPairingToken(), DeviceName: "desktop", DevicePublicKey: []byte("pk"),
+	})
+	var notice tppv1.PairingJoinNotice
+	laptop.await(tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_NOTICE, &notice)
+
+	if err := joiner.sock.Close(websocket.StatusNormalClosure, "cancelled"); err != nil {
+		t.Fatalf("closing the joiner's socket: %v", err)
+	}
+	waitFor(t, func() bool {
+		devices, err := h.store.ListDevices(context.Background(), created.GetGroupId())
+		return err == nil && len(devices) == 1
+	})
+
+	laptop.send("pair-key", tppv1.MessageType_MESSAGE_TYPE_PAIRING_WRAPPED_KEY_UPLOAD, &tppv1.PairingWrappedKeyUpload{
+		PairingToken: start.GetPairingToken(), DeviceId: notice.GetDeviceId(), WrappedGroupKey: []byte("wrapped"),
+	})
+	if got := laptop.awaitError().GetCode(); got != tppv1.ErrorCode_ERROR_CODE_TOKEN_EXPIRED {
+		t.Errorf("confirming an abandoned join = %s, want %s", got, tppv1.ErrorCode_ERROR_CODE_TOKEN_EXPIRED)
+	}
+}
+
 func TestPairingTokenIsSingleUse(t *testing.T) {
 	t.Parallel()
 
