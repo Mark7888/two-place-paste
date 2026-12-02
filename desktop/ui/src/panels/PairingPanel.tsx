@@ -398,6 +398,34 @@ function JoinPanel({
 }) {
   const [payload, setPayload] = useState("");
   const [waiting, setWaiting] = useState(false);
+  // The join in flight, so Cancel (or leaving this tab) can give it up: the
+  // request is aborted, the service closes its socket to the relay, and the
+  // relay forgets the join, so the other device has nothing left to add.
+  const inFlight = useRef<AbortController | null>(null);
+
+  useEffect(() => () => inFlight.current?.abort(), []);
+
+  const join = () =>
+    void guard(async () => {
+      const controller = new AbortController();
+      inFlight.current = controller;
+      setWaiting(true);
+      try {
+        await api.joinPairing(payload.trim(), controller.signal);
+      } catch (err) {
+        if (controller.signal.aborted) {
+          setNotice("Joining was cancelled.");
+          return;
+        }
+        throw err;
+      } finally {
+        inFlight.current = null;
+        setWaiting(false);
+      }
+      setPayload("");
+      setNotice("Paired. This device now holds the group key.");
+      onChanged();
+    });
 
   return (
     <section className="group">
@@ -412,26 +440,15 @@ function JoinPanel({
           disabled={waiting}
         />
         <div className="row">
-          <button
-            className="action primary"
-            disabled={!payload.trim() || waiting}
-            onClick={() =>
-              void guard(async () => {
-                setWaiting(true);
-                try {
-                  await api.joinPairing(payload.trim());
-                } finally {
-                  setWaiting(false);
-                }
-                setPayload("");
-                setNotice("Paired. This device now holds the group key.");
-                onChanged();
-              })
-            }
-          >
+          <button className="action primary" disabled={!payload.trim() || waiting} onClick={join}>
             {waiting ? <span className="spinner" /> : null}
             {waiting ? "Waiting for the other device…" : "Join"}
           </button>
+          {waiting ? (
+            <button className="action" onClick={() => inFlight.current?.abort()}>
+              Cancel
+            </button>
+          ) : null}
         </div>
         {fingerprint ? (
           <>
