@@ -75,6 +75,11 @@ says why. It is a compatible addition: an older relay answers it as unsupported,
 inviter then simply sends nothing, as before; an older joiner sees an error code it does
 not know and fails the join, which is the right outcome.
 
+Only the device that showed the code answers its join, and it forgets the codes it
+showed when it switches, adds or leaves a group: a join for one of them then waits out
+its timeout. Letting any of the group's devices answer needs an invite the relay cannot
+forge, which is Phase 2 (§4.6).
+
 ### 3.2 Check a new epoch's key before installing it (H2)
 
 A new epoch is only accepted if it chains back to the key this device already holds.
@@ -202,7 +207,21 @@ byte-identical.
   cert_key[E] = HKDF-SHA256(group_key[E], <empty>, "tpp/v1/device-cert" || u64be(E), 32)
   cert        = HMAC-SHA256(cert_key[E], u64be(E) || device_id || device_public || name)
   ```
-- Vectors for all three, and failure vectors (wrong sender, wrong secret, wrong epoch).
+- **Invite note** (§4.6). What lets any of the group's devices answer a join: the
+  inviting device seals the invite, pairing secret included, under a key only members
+  hold.
+  ```
+  note_key[E] = HKDF-SHA256(group_key[E], <empty>, "tpp/v1/invite-note" || u64be(E), 32)
+  note_aad    = "tpp/v1/invite-note-aad" || u8(0x01) || u64be(E) || token
+  invite_note = u8(0x01) || nonce[24]
+             || XChaCha20-Poly1305(note_key[E], nonce, note_aad,
+                                   pair_secret[16] || u64be(expires_unix_ms) || inviter_device_id)
+  ```
+  Sealed rather than only authenticated, because it carries the pairing secret, which
+  the relay must never learn. The token is bound into the AAD, so the relay cannot
+  move a note onto another pairing.
+- Vectors for all four, and failure vectors (wrong sender, wrong secret, wrong epoch,
+  a note moved to another token).
 
 ### 4.2 Wire additions (`/proto`, its own PR)
 
@@ -216,6 +235,9 @@ byte-identical.
 | `Device` (roster row) | `cert` |
 | `RekeyRequest` | `device_certs` for every remaining device at the new epoch; `revoked_device_id` may be empty (§4.5) |
 | `WrappedKeyAvailable` | `sender_device_id` |
+| `PairingStartRequest` | `invite_note` (§4.6), stored with the pairing |
+| `PairingJoinNotice` | `invite_note`, so the device that receives the join can check the invite came from one of the group's devices |
+| new `PairingJoinSettled` (event) | `pairing_token`: one device answered the join, or it was abandoned or expired; the others close their dialog |
 | `Capability` | `CAPABILITY_PAIRING_V2 = 1`, advertised in `HelloResponse` by a relay that speaks this phase |
 
 The relay stores certs and proofs as opaque bytes and hands them back. It enforces
@@ -244,6 +266,10 @@ with that.
   name the sender. Each device then shows "Re-keyed by *Laptop*, removing *Old phone*",
   so a key pushed by a revoked device working with the relay shows up as the wrong
   device doing the removing.
+- **Join notices:** a device shows a join dialog only for a notice whose `invite_note`
+  opens under its current group key, names an unexpired invite, and whose `join_proof`
+  verifies with the pairing secret inside the note (§4.6). The device that showed the
+  code is no longer special: it is one of the members holding the note.
 - **No weaker path:** a Phase 2 client never produces or accepts a version-`0x01` wrap, a
   join without a proof, an accept without a proof, or a key for a device without a valid
   cert — in any group, verified or not, whatever the relay reports. There is no per-group
@@ -317,12 +343,52 @@ the group has been through step 3, the Devices screen shows the uncertified devi
 a "not verified" banner, and any key the relay took before is still good; after it, that
 key is useless.
 
-### 4.6 Phase 2 work, in landing order
+### 4.6 Any of the group's devices can answer a join
+
+In Phase 1 only the device that showed the code can confirm the join. A phone that
+showed it and was then put away holds the join up until it is opened again, even with
+the user's desktop online. Phase 2 lets any member answer.
+
+The Phase 1 rule — act only on a join for a code this device showed — exists because a
+relay can send a join notice whenever it likes, and an unexpected "X wants to join" is
+exactly the dialog people confirm without reading. Any member answering keeps that
+property by making the invite itself something the relay cannot forge:
+
+1. **Showing a code.** The inviting device sends `invite_note` (§4.1) with
+   `PairingStartRequest`. The relay stores it with the pairing; it cannot open it.
+2. **Joining.** The relay sends the join notice, with the note, to **every** device of
+   the group that is online, and holds it (Phase 1's `HoldJoin`) for each one that is
+   not, until the pairing is answered or expires.
+3. **Showing the dialog.** A device shows it only if the note opens under its group key
+   and the joiner's `join_proof` verifies with the pairing secret from the note. A notice
+   the relay made up has no note it could seal, so nothing appears.
+4. **Answering.** The first `PairingWrappedKeyUpload` or `PairingJoinReject` wins. The
+   relay deletes the pairing and pushes `PairingJoinSettled` to the other members, whose
+   dialogs close. A late answer is told the code is gone ("already handled"), as an
+   answer to an expired code is today.
+5. **Abandoned or expired.** A joiner that gives up (Phase 1's abandon) or a pairing that
+   expires also sends `PairingJoinSettled`, so no dialog is left open for a device that
+   is no longer waiting.
+
+What the user sees: they show a code on the phone and put it away; the new device
+joins; the "wants to join" dialog appears on their desktop at once, or on whichever
+device they open next. The fingerprint check is unchanged, on whichever device answers.
+
+Notes:
+- A note is sealed at the epoch the code was shown in. A rekey before the join is
+  answered makes it unopenable, so that join is dropped and a new code is needed; the
+  same holds for a code shown before the rekey today.
+- Only members hold the group key, so only members can answer; a revoked device's note
+  key is from an epoch the group has left.
+- Group switching on one device does not matter: the join waits for whichever device of
+  that group is in front, as with the held joins of Phase 1.
+
+### 4.7 Phase 2 work, in landing order
 
 Two PRs again: both contracts together, then the implementation. Both apps switch to
 the Phase 2 protocol in the same PR, so no build on `master` speaks only half of it.
 
-1. **Spec and proto** — `spec/crypto.md` 1.6 (§4.1 here), the reference generator in
+1. **Spec and proto** — `spec/crypto.md` 1.6 (§4.1 here, the invite note included), the reference generator in
    `spec/vectors/gen` and the new vectors, SPEC §2.1 and §3.2–§3.3, the roster row of
    §11.4 changed from "mitigated at the UI level" to what this phase guarantees,
    SPEC §5.3 (level 2, `CAPABILITY_PAIRING_V2`, and the one exception to "a newer app
@@ -331,8 +397,10 @@ the Phase 2 protocol in the same PR, so no build on `master` speaks only half of
    `make proto` and both generated trees.
 2. **Implementation** — after 1 is merged:
    - Server: store and return certs and proofs, rekey without a revocation,
-     `ProtocolMin` and `ProtocolMax` 2 and the capability (§4.4).
-     Tests against Redis, including a level-1 connection refused with the 426 body.
+     `ProtocolMin` and `ProtocolMax` 2 and the capability (§4.4); invite notes, join
+     notices sent and held for every member, `PairingJoinSettled` (§4.6). Tests against
+     Redis, including a level-1 connection refused with the 426 body and a join answered
+     on one member while the others are told it is settled.
    - Go and TypeScript clients: `proto=2`; wrap v2, proofs and certs against the
      vectors; the rules of §4.3 with no version-0x01 path left in either client; the
      capability check of §4.4; tests that an old relay, a relay that leaves the
@@ -340,7 +408,8 @@ the Phase 2 protocol in the same PR, so no build on `master` speaks only half of
      make pairing and rekeys fail rather than fall back; the interop test in both
      pairing directions and across a rekey.
    - Desktop and Android: the "not verified" banner, unverified rows, the rekey notice,
-     the "relay needs updating" message, and Verify devices (§4.5).
+     the "relay needs updating" message, Verify devices (§4.5), and join dialogs on every
+     device that close when another device answers (§4.6).
    - Docs site for all of it.
 
 A Stable release follows 2, with the relay and both apps together (§4.4). This PR is
@@ -367,7 +436,7 @@ tests.
 | Phase | PRs | Rough size | Comparable to |
 |---|---|---|---|
 | 1 | 2 | ~2.5–3k lines, one small wire addition and a few spec rules | Smaller than joiner-emitted pairing |
-| 2 | 2 | ~5–8k lines, a crypto spec revision, new vectors, a proto change across server and both clients | Joiner-emitted pairing plus most of the persistent store's client work |
+| 2 | 2 | ~6–9k lines, a crypto spec revision, new vectors, a proto change across server and both clients, and any device answering a join | Joiner-emitted pairing plus most of the persistent store's client work |
 
 Phase 1 is the urgent part: it closes the two holes a relay can use with no user action.
 Phase 2 is the full fix, and it means every device must update before a group can be
