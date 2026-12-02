@@ -54,7 +54,17 @@ export type TppErrorKind =
    * The groups set aside could not be read — a newer build's record, or a
    * damaged one. They are left as they are, so nothing that changes them runs.
    */
-  | 'parked-unreadable';
+  | 'parked-unreadable'
+  /**
+   * The relay offered a group key for a new epoch that does not chain back,
+   * through the store links, to the key this device holds (spec/crypto.md
+   * §7.1). It was not installed.
+   */
+  | 'unverified-key'
+  /** A device asking to join was turned down, or handing it the key failed. */
+  | 'join-rejected'
+  /** This device gave up waiting to join (Client.cancelJoin). */
+  | 'join-cancelled';
 
 /** TppError is a local failure with a kind a caller can switch on. */
 export class TppError extends Error {
@@ -131,6 +141,28 @@ export function isClientOutdated(err: unknown): boolean {
   return isKind(err, 'client-outdated') || isCode(err, ErrorCode.ERROR_CODE_CLIENT_OUTDATED);
 }
 
+/**
+ * isJoinTurnedDown means the device that showed the pairing code turned this
+ * device's join down (SPEC §3.2 step 4). The code is spent.
+ */
+export function isJoinTurnedDown(err: unknown): boolean {
+  return isCode(err, ErrorCode.ERROR_CODE_JOIN_REJECTED);
+}
+
+/** relaySentences word the relay's remaining error codes for a person. */
+const relaySentences: Partial<Record<ErrorCode, string>> = {
+  [ErrorCode.ERROR_CODE_TOKEN_EXPIRED]: 'That code has expired. Show a new one on the other device.',
+  [ErrorCode.ERROR_CODE_TOKEN_CONSUMED]: 'That code has already been used. Show a new one on the other device.',
+  [ErrorCode.ERROR_CODE_EPOCH_CONFLICT]: 'Another device changed the group key first. Try again.',
+  [ErrorCode.ERROR_CODE_RATE_LIMITED]: 'The relay is busy. Try again shortly.',
+  [ErrorCode.ERROR_CODE_NOT_FOUND]: 'The relay has no such record.',
+  [ErrorCode.ERROR_CODE_UNAUTHENTICATED]: 'The relay no longer knows this device.',
+  [ErrorCode.ERROR_CODE_PERMISSION_DENIED]: 'The relay does not allow this device to do that.',
+  [ErrorCode.ERROR_CODE_INVALID_ARGUMENT]: 'The relay could not use that request.',
+  [ErrorCode.ERROR_CODE_UNSUPPORTED_MESSAGE]: 'The relay is too old for this. Ask its operator to update it.',
+  [ErrorCode.ERROR_CODE_INTERNAL]: 'The relay had a problem. Try again shortly.',
+};
+
 /** describe renders an error for the one-line status a screen shows. It never renders a cause chain into the UI. */
 export function describe(err: unknown): string {
   // The two storage refusals get a sentence a person can act on; the relay's
@@ -153,8 +185,22 @@ export function describe(err: unknown): string {
   if (isKind(err, 'relay-outdated')) {
     return 'The relay is too old for this. Ask its operator to update it.';
   }
+  if (isKind(err, 'join-cancelled')) {
+    return 'Joining was cancelled.';
+  }
+  if (isJoinTurnedDown(err)) {
+    return 'The other device turned this join down. Show a new code there to try again.';
+  }
   if (isKind(err, 'code-from-newer-app')) {
     return 'This code was made by a newer version of TwoPlacePaste. Update this app to use it.';
+  }
+  if (err instanceof ProtocolError) {
+    // The relay's own message is written for a developer; these are the
+    // sentences a person reads, as the desktop app words them.
+    const sentence = relaySentences[err.code];
+    if (sentence !== undefined) {
+      return sentence;
+    }
   }
   if (err instanceof TppError || err instanceof ProtocolError) {
     return err.message;

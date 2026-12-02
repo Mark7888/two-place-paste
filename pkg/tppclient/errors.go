@@ -44,6 +44,15 @@ var (
 	// stops; a caller that checks for this one can say why, and offer to
 	// create or join another group.
 	ErrGroupDeleted = fmt.Errorf("tppclient: this device's group was deleted by the server admin: %w", ErrRevoked)
+
+	// ErrJoinRejected means the device asking to join with an invitation was
+	// turned down, or handing it the key failed: Invitation.Wait returns it.
+	ErrJoinRejected = errors.New("tppclient: the join was not completed")
+
+	// ErrUnverifiedKey means the relay offered a group key for a new epoch
+	// that does not chain back, through the store links, to the key this
+	// device holds (/spec/crypto.md §7.1). The key is not installed.
+	ErrUnverifiedKey = errors.New("tppclient: the relay offered a group key this device could not verify")
 )
 
 // ProtocolError is an Error frame from the server. Callers branch on Code,
@@ -111,4 +120,9 @@ var (
 
 	// ErrRateLimited means the caller should back off and retry.
 	ErrRateLimited error = codeError(tppv1.ErrorCode_ERROR_CODE_RATE_LIMITED)
+
+	// ErrJoinTurnedDown means the device that showed the pairing code turned
+	// this device's join down (SPEC §3.2 step 4). JoinPairing returns it; the
+	// code is spent, and a new one is needed to try again.
+	ErrJoinTurnedDown error = codeError(tppv1.ErrorCode_ERROR_CODE_JOIN_REJECTED)
 )

@@ -319,16 +319,23 @@ export function Choice({
 export function Screen({
   children,
   extraBottom = 0,
+  banner,
 }: {
   children: React.ReactNode;
   /** extraBottom is room for anything drawn over the scroll, e.g. the tab bar. */
   extraBottom?: number;
+  /**
+   * banner is drawn above the scrolling content and stays put: the outcome of
+   * an action, which has to be seen wherever on a long screen the button was.
+   */
+  banner?: React.ReactNode;
 }): React.JSX.Element {
   // behavior="padding" on both platforms: with no window resize left to rely
   // on, growing the content's own bottom inset is what actually moves it clear
   // of the keyboard.
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
+      {banner ? <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>{banner}</View> : null}
       <ScrollView
         style={styles.screen}
         contentContainerStyle={[styles.content, { paddingBottom: 32 + extraBottom }]}

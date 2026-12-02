@@ -70,6 +70,11 @@ type conn struct {
 	// what the hub routes on. The slice is also the rate limit: it only grows.
 	offers []string
 
+	// joining is the pairing token this connection joined with and is waiting
+	// on, or empty (handlePairingJoin). If the socket closes before the key
+	// arrives, the join is abandoned (abandonJoin).
+	joining string
+
 	closeOnce sync.Once
 	closed    chan struct{}
 
@@ -160,6 +165,20 @@ func (c *conn) writeFrame(ctx context.Context, frame []byte) error {
 
 // identity returns the connection's device and group, both empty when the
 // connection has not authenticated.
+// setJoining records the pairing this connection is waiting on.
+func (c *conn) setJoining(token string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.joining = token
+}
+
+// joiningToken is the pairing this connection is waiting on, or empty.
+func (c *conn) joiningToken() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.joining
+}
+
 func (c *conn) identity() (deviceID, groupID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

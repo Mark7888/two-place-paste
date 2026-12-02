@@ -198,6 +198,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		s.hub.unregister(c)
 		c.closeWith(websocket.StatusNormalClosure, "")
+		// The request context is done by now; the clean-up of a join the
+		// device gave up on still has to reach the store.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		s.abandonJoin(cleanup, c)
 	}()
 
 	if device.ID != "" {
@@ -261,6 +266,8 @@ func (s *Server) onAuthenticated(ctx context.Context, c *conn, device store.Devi
 			slog.String("device_id", device.ID), slog.Any("error", err))
 	}
 
+	s.deliverHeldJoins(ctx, c, device.ID)
+
 	// A wrapped key waits for a device rather than requiring it to be online
 	// during the rekey, so it is delivered on connect (SPEC §3.3). The client
 	// compares epochs and ignores one it already has; the server cannot know
@@ -281,6 +288,66 @@ func (s *Server) onAuthenticated(ctx context.Context, c *conn, device store.Devi
 		return
 	}
 	c.send(frame)
+}
+
+// abandonJoin undoes a join whose device went away before it was handed the
+// key: the user cancelled, or the app closed. The pairing and the device
+// record made for the joiner are deleted, so the inviter cannot hand the
+// group key to a device nobody is listening for, and no keyless row is left
+// in the roster. An inviter that confirms afterwards is told the code
+// expired. A join that completed or was turned down has no pairing left, and
+// nothing happens.
+func (s *Server) abandonJoin(ctx context.Context, c *conn) {
+	token := c.joiningToken()
+	if token == "" {
+		return
+	}
+	deviceID, groupID := c.identity()
+	pairing, err := s.store.GetPairing(ctx, token)
+	if err != nil || pairing.JoinerDeviceID != deviceID {
+		return
+	}
+	if err := s.store.DeletePairing(ctx, token); err != nil {
+		s.logger.WarnContext(ctx, "deleting an abandoned pairing failed", slog.Any("error", err))
+		return
+	}
+	s.removeDevice(ctx, groupID, deviceID)
+	s.logger.InfoContext(ctx, "join abandoned before the key arrived",
+		slog.String("group_id", groupID),
+		slog.String("device_id", deviceID))
+}
+
+// deliverHeldJoins sends an inviting device the joins that arrived while it
+// was offline (handlePairingJoin). A pairing that expired or was never
+// joined since is skipped: the joiner's own wait has ended by then.
+func (s *Server) deliverHeldJoins(ctx context.Context, c *conn, inviterID string) {
+	tokens, err := s.store.TakeHeldJoins(ctx, inviterID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "reading held joins failed",
+			slog.String("device_id", inviterID), slog.Any("error", err))
+		return
+	}
+	for _, token := range tokens {
+		pairing, err := s.store.GetPairing(ctx, token)
+		if err != nil || pairing.InviterDeviceID != inviterID || pairing.JoinerDeviceID == "" {
+			continue
+		}
+		joiner, err := s.store.GetDevice(ctx, pairing.JoinerDeviceID)
+		if err != nil {
+			continue
+		}
+		frame, err := encode(newCorrelationID(), tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_NOTICE, &tppv1.PairingJoinNotice{
+			PairingToken:    pairing.Token,
+			DeviceId:        joiner.ID,
+			DeviceName:      joiner.Name,
+			DevicePublicKey: joiner.PublicKey,
+		})
+		if err != nil {
+			s.logger.ErrorContext(ctx, "encoding a held join failed", slog.Any("error", err))
+			continue
+		}
+		c.send(frame)
+	}
 }
 
 // readLoop reads frames until the socket closes.

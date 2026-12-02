@@ -65,6 +65,8 @@ type Store interface {
 	GetPairing(ctx context.Context, token string) (store.Pairing, error)
 	ConsumePairing(ctx context.Context, token, joinerDeviceID string) (store.Pairing, error)
 	DeletePairing(ctx context.Context, token string) error
+	HoldJoin(ctx context.Context, inviterDeviceID, token string, until time.Time) error
+	TakeHeldJoins(ctx context.Context, inviterDeviceID string) ([]string, error)
 	CreateOffer(ctx context.Context, name string, publicKey []byte, ttl time.Duration) (store.PairingOffer, error)
 	GetOffer(ctx context.Context, code string) (store.PairingOffer, error)
 	AcceptOffer(ctx context.Context, code, groupID string, publicKey, wrappedGroupKey []byte) (store.PairingOffer, store.Device, error)
