@@ -24,11 +24,12 @@ var ErrUnsupported = errors.New("autostart: not supported on this platform")
 // registry value name on Windows.
 const Label = "com.mark7888.twoplacepaste.desktop"
 
-// LegacyLabel is the name the login item had before the app identifier moved
-// to com.mark7888.twoplacepaste. A login item installed by an older build
-// still carries it, so the managers count it as enabled, and replace or
-// remove it, rather than leaving an entry the toggle can no longer turn off.
-const LegacyLabel = "com.twoplacepaste.desktop"
+// OtherLabel is the login item's name on the other side of the move of the
+// app identifier to com.mark7888.twoplacepaste. Builds on either side count
+// a login item under it as enabled, and replace or remove it, so an update or
+// a rollback across the change never leaves an entry the toggle cannot turn
+// off, or two entries that start the service twice.
+const OtherLabel = "com.twoplacepaste.desktop"
 
 // Manager installs and removes the login item.
 type Manager interface {

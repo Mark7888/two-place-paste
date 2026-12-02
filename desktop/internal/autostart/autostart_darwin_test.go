@@ -61,10 +61,10 @@ func TestPlistEscapesThePath(t *testing.T) {
 	}
 }
 
-// TestLaunchdManagerLegacyLabel covers a login item an older build installed
-// under the previous app identifier: it counts as enabled, Enable replaces it
-// rather than adding a second agent, and Disable removes it.
-func TestLaunchdManagerLegacyLabel(t *testing.T) {
+// TestLaunchdManagerOtherLabel covers a login item a build on the other side
+// of the app identifier change installed: it counts as enabled, Enable
+// replaces it rather than adding a second agent, and Disable removes it.
+func TestLaunchdManagerOtherLabel(t *testing.T) {
 	t.Parallel()
 
 	exe := "/Applications/TwoPlacePaste.app/Contents/MacOS/tppdesktop"
@@ -81,13 +81,13 @@ func TestLaunchdManagerLegacyLabel(t *testing.T) {
 			t.Parallel()
 
 			dir := t.TempDir()
-			legacy := filepath.Join(dir, LegacyLabel+".plist")
-			if err := os.WriteFile(legacy, []byte(plist(exe)), 0o600); err != nil {
-				t.Fatalf("writing the legacy plist: %v", err)
+			other := filepath.Join(dir, OtherLabel+".plist")
+			if err := os.WriteFile(other, []byte(plist(exe)), 0o600); err != nil {
+				t.Fatalf("writing the other plist: %v", err)
 			}
 			m := &launchdManager{dir: dir}
 			if on, err := m.Enabled(); err != nil || !on {
-				t.Fatalf("Enabled() with a legacy plist = %v, %v; want true, nil", on, err)
+				t.Fatalf("Enabled() with the other plist = %v, %v; want true, nil", on, err)
 			}
 			if err := tt.act(m); err != nil {
 				t.Fatalf("error = %v", err)

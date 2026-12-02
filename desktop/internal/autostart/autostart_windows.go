@@ -28,7 +28,7 @@ func (registryManager) Enabled() (bool, error) {
 	}
 	defer func() { _ = k.Close() }()
 
-	for _, label := range []string{Label, LegacyLabel} {
+	for _, label := range []string{Label, OtherLabel} {
 		switch _, _, err := k.GetStringValue(label); {
 		case err == nil:
 			return true, nil
@@ -52,10 +52,10 @@ func (registryManager) Enable(exePath string) error {
 	if err := k.SetStringValue(Label, `"`+exePath+`"`); err != nil {
 		return fmt.Errorf("autostart: write HKCU\\%s\\%s: %w", runKey, Label, err)
 	}
-	// One login item, not two: an older build's value would start the
+	// One login item, not two: the other name's value would start the
 	// service a second time at sign-in.
-	if err := k.DeleteValue(LegacyLabel); err != nil && !errors.Is(err, registry.ErrNotExist) {
-		return fmt.Errorf("autostart: delete HKCU\\%s\\%s: %w", runKey, LegacyLabel, err)
+	if err := k.DeleteValue(OtherLabel); err != nil && !errors.Is(err, registry.ErrNotExist) {
+		return fmt.Errorf("autostart: delete HKCU\\%s\\%s: %w", runKey, OtherLabel, err)
 	}
 	return nil
 }
@@ -71,7 +71,7 @@ func (registryManager) Disable() error {
 	defer func() { _ = k.Close() }()
 
 	var errs []error
-	for _, label := range []string{Label, LegacyLabel} {
+	for _, label := range []string{Label, OtherLabel} {
 		if err := k.DeleteValue(label); err != nil && !errors.Is(err, registry.ErrNotExist) {
 			errs = append(errs, fmt.Errorf("autostart: delete HKCU\\%s\\%s: %w", runKey, label, err))
 		}

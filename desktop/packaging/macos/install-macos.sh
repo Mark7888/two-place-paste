@@ -25,6 +25,8 @@ set -eu
 REPO=Mark7888/two-place-paste
 APP_NAME=TwoPlacePaste.app
 BUNDLE_ID=com.mark7888.twoplacepaste.desktop
+# The identifier builds before the change carry; a build with it is the same app.
+OLD_BUNDLE_ID=com.twoplacepaste.desktop
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -89,7 +91,8 @@ ditto -x -k "$tmp/$asset" "$tmp/unpacked"
 new="$tmp/unpacked/$APP_NAME"
 [ -d "$new" ] || die "$asset does not contain $APP_NAME"
 id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$new/Contents/Info.plist")
-[ "$id" = "$BUNDLE_ID" ] || die "$asset contains '$id', not $BUNDLE_ID"
+[ "$id" = "$BUNDLE_ID" ] || [ "$id" = "$OLD_BUNDLE_ID" ] ||
+	die "$asset contains '$id', not $BUNDLE_ID or $OLD_BUNDLE_ID"
 new_version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$new/Contents/Info.plist")
 
 # --- install -----------------------------------------------------------------------

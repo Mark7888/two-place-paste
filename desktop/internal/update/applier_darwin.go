@@ -8,13 +8,25 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
-// bundleID is the CFBundleIdentifier every build carries
+// bundleIDs are the CFBundleIdentifiers an update may carry
 // (desktop/packaging/macos/Info.plist). A download that unpacks into anything
 // else is not installed.
-const bundleID = "com.mark7888.twoplacepaste.desktop"
+//
+// The app's identifier moved from com.twoplacepaste.desktop to
+// com.mark7888.twoplacepaste.desktop. A build only installs updates whose
+// identifier it knows, so a release that accepted both went out first and the
+// change reached it as an ordinary update. Both sides keep accepting the
+// other so a channel switch or a downgrade across the change still works.
+var bundleIDs = []string{"com.mark7888.twoplacepaste.desktop", "com.twoplacepaste.desktop"}
+
+// knownBundleID reports whether id is one of bundleIDs.
+func knownBundleID(id string) bool {
+	return slices.Contains(bundleIDs, id)
+}
 
 // darwinApplier replaces the whole .app bundle the service runs from: the
 // bundle is never edited in place. The LaunchAgent points at the executable
@@ -95,8 +107,8 @@ func (a *darwinApplier) Install(ctx context.Context, path string) error {
 	if err != nil {
 		return fmt.Errorf("read the update's bundle identifier: %w", err)
 	}
-	if id != bundleID {
-		return fmt.Errorf("the update is %q, not %s", id, bundleID)
+	if !knownBundleID(id) {
+		return fmt.Errorf("the update is %q, not %s", id, strings.Join(bundleIDs, " or "))
 	}
 	// The builds are ad-hoc signed; this proves the bundle is the one CI
 	// signed, intact, rather than that Apple knows its signer.

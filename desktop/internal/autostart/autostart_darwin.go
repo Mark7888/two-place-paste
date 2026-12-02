@@ -40,7 +40,7 @@ func (m *launchdManager) plistPathFor(label string) (string, error) {
 }
 
 func (m *launchdManager) Enabled() (bool, error) {
-	for _, label := range []string{Label, LegacyLabel} {
+	for _, label := range []string{Label, OtherLabel} {
 		path, err := m.plistPathFor(label)
 		if err != nil {
 			return false, err
@@ -67,13 +67,13 @@ func (m *launchdManager) Enable(exePath string) error {
 	if err := os.WriteFile(path, []byte(plist(exePath)), 0o600); err != nil {
 		return fmt.Errorf("autostart: write %s: %w", path, err)
 	}
-	// One login item, not two: an older build's agent would start the
+	// One login item, not two: the other name's agent would start the
 	// service a second time at login.
-	return m.remove(LegacyLabel)
+	return m.remove(OtherLabel)
 }
 
 func (m *launchdManager) Disable() error {
-	return errors.Join(m.remove(Label), m.remove(LegacyLabel))
+	return errors.Join(m.remove(Label), m.remove(OtherLabel))
 }
 
 func (m *launchdManager) remove(label string) error {
