@@ -62,7 +62,9 @@ export type TppErrorKind =
    */
   | 'unverified-key'
   /** A device asking to join was turned down, or handing it the key failed. */
-  | 'join-rejected';
+  | 'join-rejected'
+  /** This device gave up waiting to join (Client.cancelJoin). */
+  | 'join-cancelled';
 
 /** TppError is a local failure with a kind a caller can switch on. */
 export class TppError extends Error {
@@ -182,6 +184,9 @@ export function describe(err: unknown): string {
   }
   if (isKind(err, 'relay-outdated')) {
     return 'The relay is too old for this. Ask its operator to update it.';
+  }
+  if (isKind(err, 'join-cancelled')) {
+    return 'Joining was cancelled.';
   }
   if (isJoinTurnedDown(err)) {
     return 'The other device turned this join down. Show a new code there to try again.';

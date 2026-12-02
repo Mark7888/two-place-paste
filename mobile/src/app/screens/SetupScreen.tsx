@@ -35,7 +35,7 @@ import { Camera, CameraType } from 'react-native-camera-kit';
 import QRCode from 'react-native-qrcode-svg';
 
 import type { Offer } from '../../core';
-import { classifyCode, fingerprint, pairingLink } from '../../core';
+import { classifyCode, fingerprint, isKind, pairingLink } from '../../core';
 import { useSession } from '../SessionContext';
 import { enterGroup, failureMessage } from '../session';
 import { Button, Card, CopyButton, LinkButton, Notice, Screen } from '../ui';
@@ -48,6 +48,9 @@ export function SetupScreen(): React.JSX.Element {
   const [typed, setTyped] = useState('');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
+  // joining is true while this phone waits for the other device's user to
+  // confirm it, which can take minutes; the banner offers Cancel meanwhile.
+  const [joining, setJoining] = useState(false);
   const [message, setMessage] = useState('');
   const [ok, setOk] = useState(true);
   const [relayUrl, setRelayUrl] = useState('');
@@ -124,6 +127,7 @@ export function SetupScreen(): React.JSX.Element {
       try {
         setOk(true);
         if (classifyCode(code) === 'pairing-code') {
+          setJoining(true);
           // The other device's user confirms this phone before it hands the
           // key over (SPEC §3.2 step 4), so joining waits on a person.
           setMessage(
@@ -132,9 +136,10 @@ export function SetupScreen(): React.JSX.Element {
         }
         setMessage(await enterGroup(client, code));
       } catch (err) {
-        setOk(false);
+        setOk(isKind(err, 'join-cancelled'));
         setMessage(failureMessage(err));
       } finally {
+        setJoining(false);
         setBusy(false);
         // Success puts the client in a group, which is what swaps this screen
         // for the rest of the app.
@@ -197,6 +202,9 @@ export function SetupScreen(): React.JSX.Element {
         message !== '' || session.error !== '' ? (
           <>
             {message !== '' && <Notice message={message} tone={ok ? 'ok' : 'error'} />}
+            {joining && (
+              <Button label="Cancel" variant="secondary" onPress={() => session.client?.cancelJoin()} />
+            )}
             {session.error !== '' && <Notice message={session.error} tone="error" />}
           </>
         ) : null

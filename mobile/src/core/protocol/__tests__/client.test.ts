@@ -1013,6 +1013,21 @@ describe('a relay that lies (SPEC §3.2 step 4, spec/crypto.md §7.1)', () => {
     expect(relay.joinRejects).toBe(1);
   });
 
+  test('a joiner can give up waiting, and leaves nothing behind', async () => {
+    const { relay, laptop } = await twoDevices();
+    const stranger = await open(relay, new MemoryStore(), 'stranger');
+    const invitation = await laptop.startPairing();
+    const joining = stranger.joinPairing(invitation.payload);
+    await invitation.request;
+
+    stranger.cancelJoin();
+    const err = await joining.catch((e: unknown) => e);
+    expect(err).toMatchObject({ kind: 'join-cancelled' });
+    expect(describeError(err)).toBe('Joining was cancelled.');
+    expect(stranger.inGroup).toBe(false);
+    expect(relay.deviceIds).toHaveLength(2);
+  });
+
   test('a turned-down joiner stops at once and says why', async () => {
     const { relay, laptop } = await twoDevices();
     const stranger = await open(relay, new MemoryStore(), 'stranger');

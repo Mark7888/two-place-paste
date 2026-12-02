@@ -947,6 +947,8 @@ export class Client {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private refusals = 0;
   private invitations = new Map<string, PendingInvitation>();
+  /** joining is the socket a joinPairing in progress waits on, for cancelJoin. */
+  private joining: { conn: Connection; cancelled: boolean } | null = null;
   /** installing runs offered group keys through their check one at a time. */
   private installing: Promise<void> = Promise.resolve();
   /**
@@ -1863,6 +1865,8 @@ export class Client {
     // The socket must stay open afterwards: PairingComplete is pushed to it
     // once the inviter has wrapped the key.
     const conn = await this.dialUnauthenticated(base);
+    const joining = { conn, cancelled: false };
+    this.joining = joining;
     let complete: PairingComplete;
     try {
       // Registered before the request goes out: the inviter can be fast enough
@@ -1878,17 +1882,43 @@ export class Client {
         devicePublicKey: publicKey,
       });
 
-      const env = await Promise.race([completed, failed]);
+      let env: Envelope;
+      try {
+        env = await Promise.race([completed, failed]);
+      } catch (err) {
+        if (joining.cancelled) {
+          throw new TppError('join-cancelled', 'joining was cancelled', { cause: err });
+        }
+        throw err;
+      }
       if (env.type === MessageType.MESSAGE_TYPE_ERROR) {
         const frame = ErrorFrame.decode(env.payload);
         throw new ProtocolError(frame.code, frame.message);
       }
       complete = PairingComplete.decode(env.payload);
     } finally {
+      if (this.joining === joining) {
+        this.joining = null;
+      }
       conn.close('pairing complete');
     }
 
     await this.installPairingComplete(base, complete);
+  }
+
+  /**
+   * cancelJoin gives up a joinPairing that is waiting for the other device's
+   * user: its socket closes, the relay forgets the join, and joinPairing
+   * rejects with a 'join-cancelled' TppError. With no join in progress it does
+   * nothing.
+   */
+  cancelJoin(): void {
+    const joining = this.joining;
+    if (joining === null) {
+      return;
+    }
+    joining.cancelled = true;
+    joining.conn.close('cancelled by the user');
   }
 
   /**
