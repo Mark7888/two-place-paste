@@ -673,9 +673,10 @@ export function protectedEntry(err: unknown): ProtectedEntry | null {
   return null;
 }
 
-function send(method: string, path: string, body?: unknown): Promise<Response> {
+function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   return call(path, {
     method,
+    signal,
     headers: {
       [TOKEN_HEADER]: token,
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
@@ -711,8 +712,8 @@ function failure(status: number, text: string): ApiError {
   return new ApiError(status, message, duplicates, details);
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await send(method, path, body);
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await send(method, path, body, signal);
   const text = await res.text();
   if (!res.ok) throw failure(res.status, text);
   return (text ? JSON.parse(text) : {}) as T;
@@ -764,7 +765,11 @@ export const api = {
   confirmRevoke: (planId: string) =>
     request<RosterView>("POST", "/api/devices/revoke/confirm", { plan_id: planId }),
   startPairing: () => request<Invite>("POST", "/api/pairing/start", {}),
-  joinPairing: (payload: string) => request<{ ok: boolean }>("POST", "/api/pairing/join", { payload }),
+  // joinPairing waits until the other device's user has confirmed this one,
+  // which can take minutes; aborting `signal` gives up the join, and the relay
+  // forgets it.
+  joinPairing: (payload: string, signal?: AbortSignal) =>
+    request<{ ok: boolean }>("POST", "/api/pairing/join", { payload }, signal),
   confirmJoin: (planId: string) =>
     request<DeviceView>("POST", "/api/pairing/join-requests/confirm", { plan_id: planId }),
   rejectJoin: (planId: string) =>
