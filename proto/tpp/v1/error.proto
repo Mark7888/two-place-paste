@@ -96,4 +96,9 @@ enum ErrorCode {
   // revision: another device edited it first. The caller lists the item
   // again, shows the user the newer version, and retries from it.
   ERROR_CODE_REVISION_CONFLICT = 15;
+
+  // The inviting device turned this join down (PairingJoinReject), and the
+  // device record made for it is gone. Sent to the waiting joiner, which tells
+  // its user and does not retry with the same code.
+  ERROR_CODE_JOIN_REJECTED = 16;
 }

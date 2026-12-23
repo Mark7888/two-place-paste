@@ -54,6 +54,12 @@ export enum MessageType {
   MESSAGE_TYPE_PAIRING_OFFER_REQUEST = 26,
   MESSAGE_TYPE_PAIRING_OFFER_RESPONSE = 27,
   MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST = 28,
+  /**
+   * MESSAGE_TYPE_PAIRING_JOIN_REJECT - The inviter turns a join down (SPEC §3.2 step 4). The relay answers with
+   * an empty PairingJoinReject of the same type, as PairingComplete answers
+   * the wrapped key upload.
+   */
+  MESSAGE_TYPE_PAIRING_JOIN_REJECT = 29,
   /** MESSAGE_TYPE_DEVICE_LIST_REQUEST - Devices and rekey (SPEC §3.3). */
   MESSAGE_TYPE_DEVICE_LIST_REQUEST = 30,
   MESSAGE_TYPE_DEVICE_LIST_RESPONSE = 31,
@@ -164,6 +170,9 @@ export function messageTypeFromJSON(object: any): MessageType {
     case 28:
     case "MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST":
       return MessageType.MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST;
+    case 29:
+    case "MESSAGE_TYPE_PAIRING_JOIN_REJECT":
+      return MessageType.MESSAGE_TYPE_PAIRING_JOIN_REJECT;
     case 30:
     case "MESSAGE_TYPE_DEVICE_LIST_REQUEST":
       return MessageType.MESSAGE_TYPE_DEVICE_LIST_REQUEST;
@@ -353,6 +362,8 @@ export function messageTypeToJSON(object: MessageType): string {
       return "MESSAGE_TYPE_PAIRING_OFFER_RESPONSE";
     case MessageType.MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST:
       return "MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST";
+    case MessageType.MESSAGE_TYPE_PAIRING_JOIN_REJECT:
+      return "MESSAGE_TYPE_PAIRING_JOIN_REJECT";
     case MessageType.MESSAGE_TYPE_DEVICE_LIST_REQUEST:
       return "MESSAGE_TYPE_DEVICE_LIST_REQUEST";
     case MessageType.MESSAGE_TYPE_DEVICE_LIST_RESPONSE:

@@ -62,6 +62,11 @@ enum MessageType {
   MESSAGE_TYPE_PAIRING_OFFER_RESPONSE = 27;
   MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST = 28;
 
+  // The inviter turns a join down (SPEC §3.2 step 4). The relay answers with
+  // an empty PairingJoinReject of the same type, as PairingComplete answers
+  // the wrapped key upload.
+  MESSAGE_TYPE_PAIRING_JOIN_REJECT = 29;
+
   // Devices and rekey (SPEC §3.3).
   MESSAGE_TYPE_DEVICE_LIST_REQUEST = 30;
   MESSAGE_TYPE_DEVICE_LIST_RESPONSE = 31;

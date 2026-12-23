@@ -72,6 +72,19 @@ message PairingJoinNotice {
   bytes device_public_key = 4;
 }
 
+// PairingJoinReject is the inviter turning a join down: the user did not
+// confirm the joining device's name and fingerprint (SPEC §3.2 step 4). It is
+// legal only on the inviter's authenticated connection. The relay deletes the
+// device record it made for the joiner and the pairing, and sends the waiting
+// joiner ERROR_CODE_JOIN_REJECTED. Nothing is wrapped. The relay answers the
+// inviter with an empty PairingJoinReject.
+message PairingJoinReject {
+  string pairing_token = 1;
+
+  // The device_id from the PairingJoinNotice being turned down.
+  string device_id = 2;
+}
+
 // PairingWrappedKeyUpload delivers the wrapped group key from the inviter
 // (SPEC §3.2 step 4). The server relays it and cannot unwrap it.
 message PairingWrappedKeyUpload {

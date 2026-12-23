@@ -333,6 +333,65 @@ func (x *PairingJoinNotice) GetDevicePublicKey() []byte {
 	return nil
 }
 
+// PairingJoinReject is the inviter turning a join down: the user did not
+// confirm the joining device's name and fingerprint (SPEC §3.2 step 4). It is
+// legal only on the inviter's authenticated connection. The relay deletes the
+// device record it made for the joiner and the pairing, and sends the waiting
+// joiner ERROR_CODE_JOIN_REJECTED. Nothing is wrapped. The relay answers the
+// inviter with an empty PairingJoinReject.
+type PairingJoinReject struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	PairingToken string                 `protobuf:"bytes,1,opt,name=pairing_token,json=pairingToken,proto3" json:"pairing_token,omitempty"`
+	// The device_id from the PairingJoinNotice being turned down.
+	DeviceId      string `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PairingJoinReject) Reset() {
+	*x = PairingJoinReject{}
+	mi := &file_tpp_v1_pairing_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PairingJoinReject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PairingJoinReject) ProtoMessage() {}
+
+func (x *PairingJoinReject) ProtoReflect() protoreflect.Message {
+	mi := &file_tpp_v1_pairing_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PairingJoinReject.ProtoReflect.Descriptor instead.
+func (*PairingJoinReject) Descriptor() ([]byte, []int) {
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PairingJoinReject) GetPairingToken() string {
+	if x != nil {
+		return x.PairingToken
+	}
+	return ""
+}
+
+func (x *PairingJoinReject) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
 // PairingWrappedKeyUpload delivers the wrapped group key from the inviter
 // (SPEC §3.2 step 4). The server relays it and cannot unwrap it.
 type PairingWrappedKeyUpload struct {
@@ -347,7 +406,7 @@ type PairingWrappedKeyUpload struct {
 
 func (x *PairingWrappedKeyUpload) Reset() {
 	*x = PairingWrappedKeyUpload{}
-	mi := &file_tpp_v1_pairing_proto_msgTypes[5]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -359,7 +418,7 @@ func (x *PairingWrappedKeyUpload) String() string {
 func (*PairingWrappedKeyUpload) ProtoMessage() {}
 
 func (x *PairingWrappedKeyUpload) ProtoReflect() protoreflect.Message {
-	mi := &file_tpp_v1_pairing_proto_msgTypes[5]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -372,7 +431,7 @@ func (x *PairingWrappedKeyUpload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingWrappedKeyUpload.ProtoReflect.Descriptor instead.
 func (*PairingWrappedKeyUpload) Descriptor() ([]byte, []int) {
-	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{5}
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PairingWrappedKeyUpload) GetPairingToken() string {
@@ -413,7 +472,7 @@ type PairingComplete struct {
 
 func (x *PairingComplete) Reset() {
 	*x = PairingComplete{}
-	mi := &file_tpp_v1_pairing_proto_msgTypes[6]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -425,7 +484,7 @@ func (x *PairingComplete) String() string {
 func (*PairingComplete) ProtoMessage() {}
 
 func (x *PairingComplete) ProtoReflect() protoreflect.Message {
-	mi := &file_tpp_v1_pairing_proto_msgTypes[6]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -438,7 +497,7 @@ func (x *PairingComplete) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingComplete.ProtoReflect.Descriptor instead.
 func (*PairingComplete) Descriptor() ([]byte, []int) {
-	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{6}
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PairingComplete) GetGroupId() string {
@@ -503,7 +562,7 @@ type PairingOffer struct {
 
 func (x *PairingOffer) Reset() {
 	*x = PairingOffer{}
-	mi := &file_tpp_v1_pairing_proto_msgTypes[7]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +574,7 @@ func (x *PairingOffer) String() string {
 func (*PairingOffer) ProtoMessage() {}
 
 func (x *PairingOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_tpp_v1_pairing_proto_msgTypes[7]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +587,7 @@ func (x *PairingOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingOffer.ProtoReflect.Descriptor instead.
 func (*PairingOffer) Descriptor() ([]byte, []int) {
-	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{7}
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PairingOffer) GetServerUrl() string {
@@ -587,7 +646,7 @@ type PairingCode struct {
 
 func (x *PairingCode) Reset() {
 	*x = PairingCode{}
-	mi := &file_tpp_v1_pairing_proto_msgTypes[8]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -599,7 +658,7 @@ func (x *PairingCode) String() string {
 func (*PairingCode) ProtoMessage() {}
 
 func (x *PairingCode) ProtoReflect() protoreflect.Message {
-	mi := &file_tpp_v1_pairing_proto_msgTypes[8]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -612,7 +671,7 @@ func (x *PairingCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingCode.ProtoReflect.Descriptor instead.
 func (*PairingCode) Descriptor() ([]byte, []int) {
-	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{8}
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PairingCode) GetCode() isPairingCode_Code {
@@ -678,7 +737,7 @@ type PairingOfferRequest struct {
 
 func (x *PairingOfferRequest) Reset() {
 	*x = PairingOfferRequest{}
-	mi := &file_tpp_v1_pairing_proto_msgTypes[9]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -690,7 +749,7 @@ func (x *PairingOfferRequest) String() string {
 func (*PairingOfferRequest) ProtoMessage() {}
 
 func (x *PairingOfferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tpp_v1_pairing_proto_msgTypes[9]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -703,7 +762,7 @@ func (x *PairingOfferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingOfferRequest.ProtoReflect.Descriptor instead.
 func (*PairingOfferRequest) Descriptor() ([]byte, []int) {
-	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{9}
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PairingOfferRequest) GetDeviceName() string {
@@ -735,7 +794,7 @@ type PairingOfferResponse struct {
 
 func (x *PairingOfferResponse) Reset() {
 	*x = PairingOfferResponse{}
-	mi := &file_tpp_v1_pairing_proto_msgTypes[10]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +806,7 @@ func (x *PairingOfferResponse) String() string {
 func (*PairingOfferResponse) ProtoMessage() {}
 
 func (x *PairingOfferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tpp_v1_pairing_proto_msgTypes[10]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +819,7 @@ func (x *PairingOfferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingOfferResponse.ProtoReflect.Descriptor instead.
 func (*PairingOfferResponse) Descriptor() ([]byte, []int) {
-	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{10}
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PairingOfferResponse) GetOfferCode() string {
@@ -802,7 +861,7 @@ type PairingOfferAcceptRequest struct {
 
 func (x *PairingOfferAcceptRequest) Reset() {
 	*x = PairingOfferAcceptRequest{}
-	mi := &file_tpp_v1_pairing_proto_msgTypes[11]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +873,7 @@ func (x *PairingOfferAcceptRequest) String() string {
 func (*PairingOfferAcceptRequest) ProtoMessage() {}
 
 func (x *PairingOfferAcceptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tpp_v1_pairing_proto_msgTypes[11]
+	mi := &file_tpp_v1_pairing_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +886,7 @@ func (x *PairingOfferAcceptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingOfferAcceptRequest.ProtoReflect.Descriptor instead.
 func (*PairingOfferAcceptRequest) Descriptor() ([]byte, []int) {
-	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{11}
+	return file_tpp_v1_pairing_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PairingOfferAcceptRequest) GetOfferCode() string {
@@ -875,7 +934,10 @@ const file_tpp_v1_pairing_proto_rawDesc = "" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x1f\n" +
 	"\vdevice_name\x18\x03 \x01(\tR\n" +
 	"deviceName\x12*\n" +
-	"\x11device_public_key\x18\x04 \x01(\fR\x0fdevicePublicKey\"\x87\x01\n" +
+	"\x11device_public_key\x18\x04 \x01(\fR\x0fdevicePublicKey\"U\n" +
+	"\x11PairingJoinReject\x12#\n" +
+	"\rpairing_token\x18\x01 \x01(\tR\fpairingToken\x12\x1b\n" +
+	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\"\x87\x01\n" +
 	"\x17PairingWrappedKeyUpload\x12#\n" +
 	"\rpairing_token\x18\x01 \x01(\tR\fpairingToken\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12*\n" +
@@ -923,24 +985,25 @@ func file_tpp_v1_pairing_proto_rawDescGZIP() []byte {
 	return file_tpp_v1_pairing_proto_rawDescData
 }
 
-var file_tpp_v1_pairing_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_tpp_v1_pairing_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_tpp_v1_pairing_proto_goTypes = []any{
 	(*PairingPayload)(nil),            // 0: tpp.v1.PairingPayload
 	(*PairingStartRequest)(nil),       // 1: tpp.v1.PairingStartRequest
 	(*PairingStartResponse)(nil),      // 2: tpp.v1.PairingStartResponse
 	(*PairingJoinRequest)(nil),        // 3: tpp.v1.PairingJoinRequest
 	(*PairingJoinNotice)(nil),         // 4: tpp.v1.PairingJoinNotice
-	(*PairingWrappedKeyUpload)(nil),   // 5: tpp.v1.PairingWrappedKeyUpload
-	(*PairingComplete)(nil),           // 6: tpp.v1.PairingComplete
-	(*PairingOffer)(nil),              // 7: tpp.v1.PairingOffer
-	(*PairingCode)(nil),               // 8: tpp.v1.PairingCode
-	(*PairingOfferRequest)(nil),       // 9: tpp.v1.PairingOfferRequest
-	(*PairingOfferResponse)(nil),      // 10: tpp.v1.PairingOfferResponse
-	(*PairingOfferAcceptRequest)(nil), // 11: tpp.v1.PairingOfferAcceptRequest
+	(*PairingJoinReject)(nil),         // 5: tpp.v1.PairingJoinReject
+	(*PairingWrappedKeyUpload)(nil),   // 6: tpp.v1.PairingWrappedKeyUpload
+	(*PairingComplete)(nil),           // 7: tpp.v1.PairingComplete
+	(*PairingOffer)(nil),              // 8: tpp.v1.PairingOffer
+	(*PairingCode)(nil),               // 9: tpp.v1.PairingCode
+	(*PairingOfferRequest)(nil),       // 10: tpp.v1.PairingOfferRequest
+	(*PairingOfferResponse)(nil),      // 11: tpp.v1.PairingOfferResponse
+	(*PairingOfferAcceptRequest)(nil), // 12: tpp.v1.PairingOfferAcceptRequest
 }
 var file_tpp_v1_pairing_proto_depIdxs = []int32{
 	0, // 0: tpp.v1.PairingCode.invite:type_name -> tpp.v1.PairingPayload
-	7, // 1: tpp.v1.PairingCode.offer:type_name -> tpp.v1.PairingOffer
+	8, // 1: tpp.v1.PairingCode.offer:type_name -> tpp.v1.PairingOffer
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -953,7 +1016,7 @@ func file_tpp_v1_pairing_proto_init() {
 	if File_tpp_v1_pairing_proto != nil {
 		return
 	}
-	file_tpp_v1_pairing_proto_msgTypes[8].OneofWrappers = []any{
+	file_tpp_v1_pairing_proto_msgTypes[9].OneofWrappers = []any{
 		(*PairingCode_Invite)(nil),
 		(*PairingCode_Offer)(nil),
 	}
@@ -963,7 +1026,7 @@ func file_tpp_v1_pairing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tpp_v1_pairing_proto_rawDesc), len(file_tpp_v1_pairing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
