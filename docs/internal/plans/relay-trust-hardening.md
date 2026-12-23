@@ -8,7 +8,7 @@ four paths broke that. §1 describes them as they were before Phase 1.
 **Touches:** Phase 1 — `/pkg/tppclient/**`, `/mobile/**`, `/desktop/**`, one rule in
 `/server/internal/ws`, `docs/site`. Phase 2 — `/spec/**`, `/proto/**`, `/server/**`,
 `/pkg/tppclient/**`, `/desktop/**`, `/mobile/**`, `docs/site`. Phase 2 also carries one small usability change to
-pairing on the phone (§4.7).
+pairing (§4.7).
 
 ---
 
@@ -472,15 +472,16 @@ Notes:
 - Group switching on one device does not matter: the join waits for whichever device of
   that group is in front, as with the held joins of Phase 1.
 
-### 4.7 Show the relay address where a phone reads a code
+### 4.7 Show the relay address where a code is read
 
 A usability fix, not a security one; it rides along because Phase 2 reworks these screens
 anyway. It has no wire or crypto part and could ship earlier on its own.
 
 When the device *without* a group shows the code, its user has to type the relay's
-address first: that device does not know it yet. The device that does know it is the
-phone in their hand, already in the group and about to scan, and it does not say so. The
-user is left to remember the address or dig for it.
+address first: that device does not know it yet. The device that does know it is the one
+already in the group, about to scan or paste the code, and it does not say so. The user is
+left to remember the address or dig for it. It happens with a phone that scans, and with
+a desktop where the code is pasted, such as when pairing two desktops.
 
 On the Android Pairing screen (`PairingScreen.tsx`), under **Or read a code the other
 device is showing**:
@@ -490,8 +491,11 @@ device is showing**:
   device, choose "Show a code" and enter this relay address:*.
 - The scanner shows the same address under the viewfinder, because that is where the user
   is when they find that the other device wants one.
+- On the desktop, the **Accept a code from a device with no group** card
+  (`AcceptOfferPanel` in `PairingPanel.tsx`) shows the same line, address and copy button
+  above the field the code is pasted into. The local UI gets the address from the service.
 - The text on the joining side (`SetupScreen.tsx` on the phone, `PairingPanel.tsx` on the
-  desktop) says where to find it: *It is shown on the Pairing screen of a phone that is
+  desktop) says where to find it: *It is shown under Pairing on a device that is
   already in the group.*
 - In the demo, where no real device can join, the address is left out.
 
@@ -534,8 +538,8 @@ the Phase 2 protocol in the same PR, so no build on `master` speaks only half of
      (§4.5), the rekey and "new device added" notices, the sender confirmation, the "relay
      needs updating" message, and join dialogs on every device that close when another
      device answers (§4.6).
-   - Android: the relay address on the Pairing screen and in the scanner (§4.7), with the
-     hint on both apps' joining side.
+   - Desktop and Android: the relay address where a code is read, in the phone's scanner
+     too, and the hint on the joining side (§4.7).
    - Docs site for all of it, with the affected screenshots retaken.
 
 A Stable release follows 2, with the relay and both apps together (§4.4). This PR is
