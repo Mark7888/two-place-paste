@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -585,5 +586,123 @@ func TestAPIGroupShowsProtocolLevels(t *testing.T) {
 	live.mu.Unlock()
 	if got := read().Devices[0].ProtocolLevel; got == nil || *got != 2 {
 		t.Errorf("online protocol_level = %v, want 2", got)
+	}
+}
+
+// TestAPIScopesKeepTheirMeaning checks every operation in the description
+// against the scope it required in the first release: a key holding read,
+// tokens or admin may still make exactly the calls it could make then, no
+// more and no fewer, now that each operation names a fine scope.
+func TestAPIScopesKeepTheirMeaning(t *testing.T) {
+	t.Parallel()
+
+	// The scope each operation required in the first release.
+	first := map[string]string{
+		"getDashboard": "read", "getHealth": "read", "requestSweep": "admin",
+		"listGroups": "read", "getGroup": "read", "updateGroup": "admin", "deleteGroup": "admin",
+		"purgeGroupEntries": "admin", "purgeGroupStore": "admin",
+		"listTags": "read", "getTag": "read", "createTag": "admin", "updateTag": "admin", "deleteTag": "admin",
+		"listTokens": "tokens", "getToken": "tokens", "createToken": "tokens", "revokeToken": "tokens",
+		"getTokenLink": "tokens", "getTokenQR": "tokens",
+		"getSettings": "read", "updateSettings": "admin", "listAudit": "read",
+	}
+	could := func(have, need string) bool { return have == need || have == "admin" }
+
+	var spec struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.Unmarshal(apiv1.SpecJSON, &spec); err != nil {
+		t.Fatalf("parse description: %v", err)
+	}
+	seen := map[string]bool{}
+	for path, item := range spec.Paths {
+		for method, raw := range item {
+			var op struct {
+				OperationID string                 `json:"operationId"`
+				Security    *[]map[string][]string `json:"security"`
+			}
+			if err := json.Unmarshal(raw, &op); err != nil || op.OperationID == "" {
+				continue // path-level parameters, not an operation
+			}
+			if op.Security != nil && len(*op.Security) == 0 {
+				continue // public: the description itself
+			}
+			was, ok := first[op.OperationID]
+			if !ok {
+				t.Errorf("%s %s (%s) is not in this test; add the scope it would have needed in the first release", method, path, op.OperationID)
+				continue
+			}
+			seen[op.OperationID] = true
+			if op.Security == nil || len(*op.Security) != 1 || len((*op.Security)[0]["apiKey"]) != 1 {
+				t.Errorf("%s: security = %v, want exactly one apiKey scope", op.OperationID, op.Security)
+				continue
+			}
+			need := (*op.Security)[0]["apiKey"][0]
+			if !slices.ContainsFunc(apikey.Scopes, func(s apikey.Scope) bool { return s.Name == need }) {
+				t.Errorf("%s needs %q, want one of apikey.Scopes", op.OperationID, need)
+			}
+			for _, have := range apikey.Bundles {
+				if got, want := apikey.Allows([]string{have}, need), could(have, was); got != want {
+					t.Errorf("%s (needs %s) with a %s key: allowed = %v, want %v", op.OperationID, need, have, got, want)
+				}
+			}
+		}
+	}
+	for id := range first {
+		if !seen[id] {
+			t.Errorf("operation %s is no longer in the description", id)
+		}
+	}
+}
+
+// TestAPIRoles checks that roles reach what their scopes name and nothing
+// else. The scope check runs before the handler, so a call is allowed when
+// it gets anything but 403: an unknown handle's 404, or the fixture's 501
+// for a part it does not wire up, is past the check without creating data.
+func TestAPIRoles(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "https://tpp.example.com")
+	role := func(name string) string {
+		scopes, err := apikey.RoleScopes(name)
+		if err != nil {
+			t.Fatalf("RoleScopes(%q) error = %v", name, err)
+		}
+		return f.newKey(scopes...)
+	}
+	keys := []struct{ name, key string }{
+		{"monitor", role("monitor")},
+		{"auditor", role("auditor")},
+		{"onboarding", role("onboarding")},
+		{"group-operator", role("group-operator")},
+		{"maintenance", role("maintenance")},
+	}
+
+	tests := []struct {
+		method, path string
+		body         any
+		allow        [5]bool // monitor, auditor, onboarding, group-operator, maintenance
+	}{
+		{http.MethodGet, "/api/v1/dashboard", nil, [5]bool{true, true, false, false, true}},
+		{http.MethodGet, "/api/v1/audit", nil, [5]bool{true, true, false, false, false}},
+		{http.MethodGet, "/api/v1/groups", nil, [5]bool{false, true, false, true, true}},
+		{http.MethodGet, "/api/v1/tokens", nil, [5]bool{false, true, true, false, false}},
+		{http.MethodGet, "/api/v1/tokens/nope/link", nil, [5]bool{false, false, true, false, false}},
+		{http.MethodPatch, "/api/v1/groups/nope", map[string]string{"name": "x"}, [5]bool{false, false, false, true, false}},
+		{http.MethodPost, "/api/v1/groups/nope/purge", nil, [5]bool{false, false, false, false, true}},
+		{http.MethodDelete, "/api/v1/groups/nope", nil, [5]bool{false, false, false, false, false}},
+		{http.MethodPost, "/api/v1/sweep", nil, [5]bool{false, false, false, false, true}},
+		{http.MethodPatch, "/api/v1/settings", map[string]int{"stale_after_days": 30}, [5]bool{false, false, false, false, false}},
+	}
+	for _, tt := range tests {
+		for i, k := range keys {
+			resp := f.api(k.key, "", tt.method, tt.path, tt.body)
+			switch {
+			case !tt.allow[i]:
+				wantProblem(t, resp, http.StatusForbidden, "forbidden")
+			case resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnauthorized:
+				t.Errorf("%s %s with a %s key = %d, want it allowed", tt.method, tt.path, k.name, resp.StatusCode)
+			}
+			_ = resp.Body.Close()
+		}
 	}
 }

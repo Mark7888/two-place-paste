@@ -14,6 +14,7 @@ type apiKeyRow struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
 	Scopes     []string `json:"scopes"`
+	Role       string   `json:"role"`
 	ExpiresAt  *string  `json:"expires_at"`
 	LastUsedAt *string  `json:"last_used_at"`
 	Status     string   `json:"status"`
@@ -53,6 +54,10 @@ func TestAPIKeysScreen(t *testing.T) {
 	}
 	if !strings.Contains(body, `"last_used_at":"`) || !strings.Contains(body, `"max":50`) {
 		t.Errorf("key list = %s, want the key's last use and the bound", body)
+	}
+	if !strings.Contains(body, `{"name":"groups:delete","area":"Groups",`) || !strings.Contains(body, `"destructive":true`) ||
+		!strings.Contains(body, `{"name":"monitor","label":"Monitor",`) {
+		t.Errorf("key list = %s, want the scopes and roles a new key can have", body)
 	}
 
 	for _, tt := range []struct {
@@ -111,5 +116,36 @@ func TestAPIKeysScreenShowsExpiry(t *testing.T) {
 	}](t, resp)
 	if len(page.Rows) != 1 || page.Rows[0].Status != "expired" {
 		t.Errorf("rows = %+v, want one expired key", page.Rows)
+	}
+}
+
+func TestAPIKeysScreenRole(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "https://tpp.example.com")
+	c := f.client()
+	csrf := f.login(c)
+
+	// A key made from a role's scopes, in any order, is shown as that role.
+	resp := f.call(c, csrf, http.MethodPost, "/admin/api/api-keys", map[string]any{
+		"name": "uptime", "scopes": []string{"audit:read", "relay:read"}, "expiry_days": 30,
+	})
+	wantStatus(t, resp, http.StatusCreated)
+	monitor := readJSON[struct {
+		APIKey apiKeyRow `json:"api_key"`
+	}](t, resp).APIKey
+	if monitor.Role != "monitor" || strings.Join(monitor.Scopes, ",") != "relay:read,audit:read" {
+		t.Errorf("created = %+v, want the monitor role's scopes, in list order", monitor)
+	}
+
+	// One scope more is no role.
+	resp = f.call(c, csrf, http.MethodPost, "/admin/api/api-keys", map[string]any{
+		"name": "uptime+", "scopes": []string{"audit:read", "relay:read", "tags:read"}, "expiry_days": 30,
+	})
+	wantStatus(t, resp, http.StatusCreated)
+	custom := readJSON[struct {
+		APIKey apiKeyRow `json:"api_key"`
+	}](t, resp).APIKey
+	if custom.Role != "" {
+		t.Errorf("created role = %q, want none", custom.Role)
 	}
 }

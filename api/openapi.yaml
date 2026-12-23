@@ -26,13 +26,32 @@ info:
     with `tpp apikey create`. The API cannot create, list or revoke keys. A key is
     shown once, when it is created; the relay keeps only a hash of it.
 
-    A key has one or more scopes:
+    A key has one or more scopes. Each call needs one, named in its reference as
+    `area:action`; a key without it gets `403` with the code `forbidden`.
 
     | Scope | Allows |
     |---|---|
-    | `read` | Every `GET`, except creation-token links and QR codes |
-    | `tokens` | Listing, creating and revoking creation tokens, and their links and QR codes |
-    | `admin` | Everything, including purging and deleting groups. Implies `read` and `tokens`. |
+    | `relay:read` | The dashboard and the relay's health |
+    | `relay:sweep` | Starting a sweep of expired blobs |
+    | `groups:read` | Listing groups and reading one, with its devices |
+    | `groups:write` | Changing a group's name, tag, storage limit and store |
+    | `groups:purge` | Purging a group's entries or its store. Destructive. |
+    | `groups:delete` | Deleting a group. Destructive. |
+    | `tags:read` | Listing tags and reading one |
+    | `tags:write` | Creating, changing and deleting tags |
+    | `tokens:read` | Listing creation tokens and reading one, never its link |
+    | `tokens:create` | Creating a creation token, whose response carries its link once |
+    | `tokens:reveal` | Reading an existing token's link and QR code |
+    | `tokens:revoke` | Revoking an unused creation token |
+    | `settings:read` | Reading the settings |
+    | `settings:write` | Changing the settings |
+    | `audit:read` | Reading the audit log |
+
+    Keys of the first release carry three broader scopes, which still work and can
+    still be given: `read` is `relay:read`, `groups:read`, `tags:read`,
+    `settings:read` and `audit:read`; `tokens` is every `tokens:` scope; `admin` is
+    everything, including scopes added later. A key's scopes are fixed when it is
+    created: to change them, create a new key and revoke the old one.
 
     ## Rate limits
 
@@ -71,7 +90,7 @@ servers:
   - url: https://tpp.example.com/api/v1
     description: Your relay's public base URL, followed by /api/v1
 security:
-  - apiKey: [read]
+  - apiKey: [admin]
 tags:
   - name: Relay
     description: The dashboard's numbers, the relay's health and the blob sweep.
@@ -97,6 +116,8 @@ paths:
       operationId: getDashboard
       summary: Get the dashboard
       description: Counts and storage, as on the admin page's dashboard.
+      security:
+        - apiKey: [relay:read]
       responses:
         '200':
           description: The dashboard.
@@ -115,6 +136,8 @@ paths:
       description: |
         The running build and whether Redis is set up the way the relay needs it
         (eviction policy and AOF).
+      security:
+        - apiKey: [relay:read]
       responses:
         '200':
           description: The relay's health.
@@ -132,7 +155,7 @@ paths:
       summary: Run a blob sweep now
       description: Queues a sweep of expired blobs. It runs in the background.
       security:
-        - apiKey: [admin]
+        - apiKey: [relay:sweep]
       responses:
         '202':
           description: The sweep was queued, or one was already waiting.
@@ -150,6 +173,8 @@ paths:
       operationId: listGroups
       summary: List groups
       description: One page of the groups, searched, filtered and sorted.
+      security:
+        - apiKey: [groups:read]
       parameters:
         - $ref: '#/components/parameters/Q'
         - name: sort
@@ -187,6 +212,8 @@ paths:
       operationId: getGroup
       summary: Get a group
       description: A group with its devices and its storage and store limits.
+      security:
+        - apiKey: [groups:read]
       responses:
         '200':
           description: The group.
@@ -206,7 +233,7 @@ paths:
         so a request with one bad field changes nothing. A rename reaches the
         group's online devices at once.
       security:
-        - apiKey: [admin]
+        - apiKey: [groups:write]
       requestBody:
         required: true
         content:
@@ -237,7 +264,7 @@ paths:
         Its devices are disconnected at once and told the group was deleted.
         **There is no confirmation and no undo.**
       security:
-        - apiKey: [admin]
+        - apiKey: [groups:delete]
       responses:
         '204':
           description: The group was deleted.
@@ -257,7 +284,7 @@ paths:
         Deletes every clipboard entry of the group now, instead of when it
         expires. The store is not touched. **There is no undo.**
       security:
-        - apiKey: [admin]
+        - apiKey: [groups:purge]
       responses:
         '200':
           description: What the purge freed.
@@ -282,7 +309,7 @@ paths:
         closes at once and is emptied in the background; the switch and the
         limits stay as they are. **There is no undo.**
       security:
-        - apiKey: [admin]
+        - apiKey: [groups:purge]
       responses:
         '202':
           description: The purge was queued. The counts are what the store held.
@@ -301,6 +328,8 @@ paths:
       operationId: listTags
       summary: List tags
       description: One page of the tags, with the groups, devices and storage under each.
+      security:
+        - apiKey: [tags:read]
       parameters:
         - $ref: '#/components/parameters/Q'
         - name: sort
@@ -326,7 +355,7 @@ paths:
       operationId: createTag
       summary: Create a tag
       security:
-        - apiKey: [admin]
+        - apiKey: [tags:write]
       requestBody:
         required: true
         content:
@@ -351,6 +380,8 @@ paths:
       tags: [Tags]
       operationId: getTag
       summary: Get a tag
+      security:
+        - apiKey: [tags:read]
       responses:
         '200':
           description: The tag.
@@ -369,7 +400,7 @@ paths:
         Changes the storage and store limits the tag gives its groups. A group's
         own limit, when on, still wins over its tag's.
       security:
-        - apiKey: [admin]
+        - apiKey: [tags:write]
       requestBody:
         required: true
         content:
@@ -393,7 +424,7 @@ paths:
       summary: Delete a tag
       description: Its groups are left untagged and fall back to their own limits or the defaults.
       security:
-        - apiKey: [admin]
+        - apiKey: [tags:write]
       responses:
         '204':
           description: The tag was deleted.
@@ -408,7 +439,7 @@ paths:
       operationId: listTokens
       summary: List creation tokens
       security:
-        - apiKey: [tokens]
+        - apiKey: [tokens:read]
       parameters:
         - $ref: '#/components/parameters/Q'
         - name: sort
@@ -443,7 +474,7 @@ paths:
         Mints a token and returns its creation URL. Hand the URL to the person who
         will create the group; opening it in the app creates the group.
       security:
-        - apiKey: [tokens]
+        - apiKey: [tokens:create]
       requestBody:
         required: true
         content:
@@ -472,7 +503,7 @@ paths:
       operationId: getToken
       summary: Get a creation token
       security:
-        - apiKey: [tokens]
+        - apiKey: [tokens:read]
       responses:
         '200':
           description: The token.
@@ -491,7 +522,7 @@ paths:
         Deletes an unused token, so its URL creates nothing. A token that already
         created a group cannot be revoked: delete the group instead.
       security:
-        - apiKey: [tokens]
+        - apiKey: [tokens:revoke]
       responses:
         '204':
           description: The token was revoked.
@@ -510,7 +541,7 @@ paths:
       summary: Get a token's creation URL
       description: Only an unused, unexpired token has one.
       security:
-        - apiKey: [tokens]
+        - apiKey: [tokens:reveal]
       responses:
         '200':
           description: The creation URL.
@@ -531,7 +562,7 @@ paths:
       summary: Get a token's QR code
       description: The creation URL as a QR code, for a phone to scan. Only an unused, unexpired token has one.
       security:
-        - apiKey: [tokens]
+        - apiKey: [tokens:reveal]
       responses:
         '200':
           description: A PNG image.
@@ -550,6 +581,8 @@ paths:
       tags: [Settings]
       operationId: getSettings
       summary: Get the settings
+      security:
+        - apiKey: [settings:read]
       responses:
         '200':
           description: The settings.
@@ -564,7 +597,7 @@ paths:
       operationId: updateSettings
       summary: Change the settings
       security:
-        - apiKey: [admin]
+        - apiKey: [settings:write]
       requestBody:
         required: true
         content:
@@ -587,6 +620,8 @@ paths:
       operationId: listAudit
       summary: List audit entries
       description: One page of the audit log, newest first by default.
+      security:
+        - apiKey: [audit:read]
       parameters:
         - $ref: '#/components/parameters/Q'
         - name: sort

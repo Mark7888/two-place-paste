@@ -1362,7 +1362,7 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"audit:read"})
 
 	r = r.WithContext(ctx)
 
@@ -1463,7 +1463,7 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"relay:read"})
 
 	r = r.WithContext(ctx)
 
@@ -1486,7 +1486,7 @@ func (siw *ServerInterfaceWrapper) ListGroups(w http.ResponseWriter, r *http.Req
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"groups:read"})
 
 	r = r.WithContext(ctx)
 
@@ -1612,7 +1612,7 @@ func (siw *ServerInterfaceWrapper) DeleteGroup(w http.ResponseWriter, r *http.Re
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"groups:delete"})
 
 	r = r.WithContext(ctx)
 
@@ -1644,7 +1644,7 @@ func (siw *ServerInterfaceWrapper) GetGroup(w http.ResponseWriter, r *http.Reque
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"groups:read"})
 
 	r = r.WithContext(ctx)
 
@@ -1676,7 +1676,7 @@ func (siw *ServerInterfaceWrapper) UpdateGroup(w http.ResponseWriter, r *http.Re
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"groups:write"})
 
 	r = r.WithContext(ctx)
 
@@ -1708,7 +1708,7 @@ func (siw *ServerInterfaceWrapper) PurgeGroupEntries(w http.ResponseWriter, r *h
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"groups:purge"})
 
 	r = r.WithContext(ctx)
 
@@ -1740,7 +1740,7 @@ func (siw *ServerInterfaceWrapper) PurgeGroupStore(w http.ResponseWriter, r *htt
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"groups:purge"})
 
 	r = r.WithContext(ctx)
 
@@ -1760,7 +1760,7 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"relay:read"})
 
 	r = r.WithContext(ctx)
 
@@ -1808,7 +1808,7 @@ func (siw *ServerInterfaceWrapper) GetSettings(w http.ResponseWriter, r *http.Re
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"settings:read"})
 
 	r = r.WithContext(ctx)
 
@@ -1828,7 +1828,7 @@ func (siw *ServerInterfaceWrapper) UpdateSettings(w http.ResponseWriter, r *http
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"settings:write"})
 
 	r = r.WithContext(ctx)
 
@@ -1848,7 +1848,7 @@ func (siw *ServerInterfaceWrapper) RequestSweep(w http.ResponseWriter, r *http.R
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"relay:sweep"})
 
 	r = r.WithContext(ctx)
 
@@ -1871,7 +1871,7 @@ func (siw *ServerInterfaceWrapper) ListTags(w http.ResponseWriter, r *http.Reque
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tags:read"})
 
 	r = r.WithContext(ctx)
 
@@ -1959,7 +1959,7 @@ func (siw *ServerInterfaceWrapper) CreateTag(w http.ResponseWriter, r *http.Requ
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tags:write"})
 
 	r = r.WithContext(ctx)
 
@@ -1991,7 +1991,7 @@ func (siw *ServerInterfaceWrapper) DeleteTag(w http.ResponseWriter, r *http.Requ
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tags:write"})
 
 	r = r.WithContext(ctx)
 
@@ -2023,7 +2023,7 @@ func (siw *ServerInterfaceWrapper) GetTag(w http.ResponseWriter, r *http.Request
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"read"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tags:read"})
 
 	r = r.WithContext(ctx)
 
@@ -2055,7 +2055,7 @@ func (siw *ServerInterfaceWrapper) UpdateTag(w http.ResponseWriter, r *http.Requ
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"admin"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tags:write"})
 
 	r = r.WithContext(ctx)
 
@@ -2078,7 +2078,7 @@ func (siw *ServerInterfaceWrapper) ListTokens(w http.ResponseWriter, r *http.Req
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens:read"})
 
 	r = r.WithContext(ctx)
 
@@ -2179,7 +2179,7 @@ func (siw *ServerInterfaceWrapper) CreateToken(w http.ResponseWriter, r *http.Re
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens:create"})
 
 	r = r.WithContext(ctx)
 
@@ -2211,7 +2211,7 @@ func (siw *ServerInterfaceWrapper) RevokeToken(w http.ResponseWriter, r *http.Re
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens:revoke"})
 
 	r = r.WithContext(ctx)
 
@@ -2243,7 +2243,7 @@ func (siw *ServerInterfaceWrapper) GetToken(w http.ResponseWriter, r *http.Reque
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens:read"})
 
 	r = r.WithContext(ctx)
 
@@ -2275,7 +2275,7 @@ func (siw *ServerInterfaceWrapper) GetTokenLink(w http.ResponseWriter, r *http.R
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens:reveal"})
 
 	r = r.WithContext(ctx)
 
@@ -2307,7 +2307,7 @@ func (siw *ServerInterfaceWrapper) GetTokenQR(w http.ResponseWriter, r *http.Req
 
 	ctx := r.Context()
 
-	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens"})
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{"tokens:reveal"})
 
 	r = r.WithContext(ctx)
 

@@ -457,9 +457,14 @@ from it.
 - Authenticated only by `Authorization: Bearer tpp_ak_<id>_<secret>`; no cookie is read, and
   no CORS preflight is answered. The relay stores the SHA-256 of a key, never the key, and
   shows a key once, at creation. Keys carry no Redis TTL (§4.2): expiry is a field.
-- Scopes `read`, `tokens` (creation tokens, their links and QR codes) and `admin`
-  (everything; implies the other two). At most 50 keys, each with a required expiry of
-  30, 90 or 365 days or never.
+- Fine scopes, one per kind of call (`relay:read`, `relay:sweep`, `groups:read`,
+  `groups:write`, `groups:purge`, `groups:delete`, `tags:read`, `tags:write`, `tokens:read`,
+  `tokens:create`, `tokens:reveal`, `tokens:revoke`, `settings:read`, `settings:write`,
+  `audit:read`); destructive calls have their own, and a token's link needs
+  `tokens:reveal`. The first release's `read` (the non-token reads), `tokens` (every
+  `tokens:` scope) and `admin` (everything) remain valid bundles. Roles are presets of
+  scopes for the screens and the CLI; a key stores scopes, and never changes once created.
+  At most 50 keys, each with a required expiry of 30, 90 or 365 days or never.
 - Keys are created and revoked only on the admin screens or with `tpp apikey`, never
   through the API, so a key cannot mint or reveal another.
 - A token bucket per key for reads and for writes (`TPP_API_*`), and a fixed per-IP and
