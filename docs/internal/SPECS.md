@@ -744,7 +744,7 @@ already names**:
 
 ```
 https://<that group's relay>/pair#<code>
-tpp://pair#<code>            (the same code, straight into the Android app)
+tpp://pair#<code>            (the same code, straight into the app)
 ```
 
 Three properties, each load-bearing:
@@ -757,11 +757,19 @@ Three properties, each load-bearing:
   intent-filter matches `tpp://pair` — a scheme, not a host. An `https`
   intent-filter is not usable here at all: Android honours `pathPrefix` only
   alongside a concrete `host`, so a host-less one would register the app as a
-  handler for every web link on the device.
+  handler for every web link on the device. The desktop service registers the
+  same scheme for the user who runs it, on every start and not at install: an
+  update runs no installer.
 - **Every form still decodes.** Both clients strip the envelope before
   decoding, so a bare code, an `https` link, a `tpp://` link and any of those
   with whitespace around them are one input. A code from a build that predates
   this is still read, and a code this build shows is still pasteable into one.
+
+**A link is only ever shown.** Any page can open one, so opening a link never
+pairs anything. The app fills the code in, and joining, or admitting the device
+that showed it, takes the same confirmation as a code typed by hand (§3.2). On
+the desktop the service passes the code on in the fragment of its own page's
+URL, and never logs it.
 
 The relay serves `GET /pair`: a static page that reads the fragment client-side
 and offers "Open in TwoPlacePaste", plus the bare code to copy for anyone

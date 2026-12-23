@@ -536,7 +536,7 @@ func encodeCode(code *tppv1.PairingCode) (string, error) {
 // PairPath is the path both link forms use, so one parser reads either.
 const PairPath = "/pair"
 
-// AppScheme is the scheme the mobile app registers for itself.
+// AppScheme is the scheme the Android and desktop apps register for themselves.
 const AppScheme = "tpp"
 
 // AppLinkPrefix is the app's own link, up to the fragment.
@@ -570,7 +570,7 @@ func PairingLink(serverURL, code string) string {
 	return base + PairPath + "#" + code
 }
 
-// AppLink is the same code as a link straight into the mobile app.
+// AppLink is the same code as a link straight into the app.
 func AppLink(code string) string { return AppLinkPrefix + "#" + code }
 
 // StripCodeEnvelope returns the code inside a link, or the text unchanged when

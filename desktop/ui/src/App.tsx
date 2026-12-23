@@ -17,6 +17,7 @@ import { SessionLostDialog } from "./components/SessionLostDialog";
 import { SetupWizard } from "./components/SetupWizard";
 import { SpaceNotices, operatorHost } from "./components/SpaceNotices";
 import { bytes } from "./format";
+import { linkedCode } from "./link";
 import { SyncPanel } from "./panels/SyncPanel";
 import { HistoryPanel } from "./panels/HistoryPanel";
 import { StorePanel } from "./panels/StorePanel";
@@ -63,8 +64,13 @@ export function App() {
   const [joinNotice, setJoinNotice] = useState<string>("");
   // The tray's "Check for updates…" opens #updates when it finds one.
   const [tab, setTab] = useState<Tab>(() =>
-    window.location.hash === "#updates" ? "settings" : "sync",
+    linkedCode ? "pairing" : window.location.hash === "#updates" ? "settings" : "sync",
   );
+
+  // The code of the pairing link that opened this page, until it is used or
+  // dismissed. Kept here because the Pairing tab unmounts, and leaving a group
+  // to use the code means a visit to another tab.
+  const [linked, setLinked] = useState(linkedCode);
 
   // lastEvent is how a panel knows the service did something without each of
   // them opening its own socket. It changes identity on every push, which is
@@ -398,7 +404,14 @@ export function App() {
               onAdded={() => setTab("pairing")}
             />
           ) : null}
-          {tab === "pairing" ? <PairingPanel status={status} onChanged={refresh} /> : null}
+          {tab === "pairing" ? (
+            <PairingPanel
+              status={status}
+              onChanged={refresh}
+              linked={linked}
+              onLinkedDone={() => setLinked(null)}
+            />
+          ) : null}
           {tab === "settings" ? (
             <SettingsPanel
               status={status}

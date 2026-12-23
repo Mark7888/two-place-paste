@@ -81,6 +81,11 @@ Section "Uninstall"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.twoplacepaste.desktop"
   ; The name a build on the other side of the app identifier change uses.
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.mark7888.twoplacepaste.desktop"
+  ; The tpp:// links the app registers when it starts (internal/applink), unless
+  ; they open another copy of it by now.
+  ReadRegStr $0 HKCU "Software\Classes\tpp\shell\open\command" ""
+  StrCmp $0 '"$INSTDIR\tppdesktop.exe" "%1"' 0 +2
+    DeleteRegKey HKCU "Software\Classes\tpp"
   DeleteRegKey HKCU "Software\TwoPlacePaste"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TwoPlacePaste"
 SectionEnd
