@@ -27,7 +27,9 @@ type MemoryStore struct {
 	devices  map[string]Device
 	wrapped  map[string]WrappedKey
 	pairings map[string]Pairing
-	offers   map[string]PairingOffer
+	// heldJoins is HoldJoin's record: inviter device id -> token -> deadline.
+	heldJoins map[string]map[string]time.Time
+	offers    map[string]PairingOffer
 
 	tags       map[string]Tag
 	tombstones map[string]time.Time
@@ -50,14 +52,15 @@ type MemoryStore struct {
 // NewMemoryStore returns an empty in-memory Store.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		now:      func() time.Time { return time.Now().UTC() },
-		tokens:   make(map[string]Token),
-		groups:   make(map[string]Group),
-		members:  make(map[string]map[string]struct{}),
-		devices:  make(map[string]Device),
-		wrapped:  make(map[string]WrappedKey),
-		pairings: make(map[string]Pairing),
-		offers:   make(map[string]PairingOffer),
+		now:       func() time.Time { return time.Now().UTC() },
+		tokens:    make(map[string]Token),
+		groups:    make(map[string]Group),
+		members:   make(map[string]map[string]struct{}),
+		devices:   make(map[string]Device),
+		wrapped:   make(map[string]WrappedKey),
+		pairings:  make(map[string]Pairing),
+		heldJoins: make(map[string]map[string]time.Time),
+		offers:    make(map[string]PairingOffer),
 
 		tags:       make(map[string]Tag),
 		tombstones: make(map[string]time.Time),
@@ -340,17 +343,15 @@ func (m *MemoryStore) ApplyRekey(_ context.Context, groupID, revokedDeviceID str
 			return Group{}, ErrInvalidRekey
 		}
 	}
-	if len(storeLink) == 0 && m.committedItemsLocked(groupID) > 0 {
+	if len(storeLink) == 0 {
 		return Group{}, ErrStoreLinkRequired
 	}
 
 	next := expectedEpoch + 1
-	if len(storeLink) > 0 {
-		if m.storeLinks[groupID] == nil {
-			m.storeLinks[groupID] = make(map[uint64][]byte)
-		}
-		m.storeLinks[groupID][next] = append([]byte(nil), storeLink...)
+	if m.storeLinks[groupID] == nil {
+		m.storeLinks[groupID] = make(map[uint64][]byte)
 	}
+	m.storeLinks[groupID][next] = append([]byte(nil), storeLink...)
 	for _, k := range keys {
 		m.wrapped[k.DeviceID] = WrappedKey{Epoch: next, Key: k.Key}
 	}
@@ -424,6 +425,35 @@ func (m *MemoryStore) DeletePairing(_ context.Context, token string) error {
 
 	delete(m.pairings, token)
 	return nil
+}
+
+// HoldJoin implements Store.
+func (m *MemoryStore) HoldJoin(_ context.Context, inviterDeviceID, token string, until time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.heldJoins[inviterDeviceID] == nil {
+		m.heldJoins[inviterDeviceID] = make(map[string]time.Time)
+	}
+	m.heldJoins[inviterDeviceID][token] = until
+	return nil
+}
+
+// TakeHeldJoins implements Store.
+func (m *MemoryStore) TakeHeldJoins(_ context.Context, inviterDeviceID string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	now := m.now()
+	var tokens []string
+	for token, until := range m.heldJoins[inviterDeviceID] {
+		if now.Before(until) {
+			tokens = append(tokens, token)
+		}
+	}
+	delete(m.heldJoins, inviterDeviceID)
+	slices.Sort(tokens)
+	return tokens, nil
 }
 
 // CreateOffer implements Store.

@@ -424,7 +424,7 @@ func (s *RedisStore) ApplyRekey(ctx context.Context, groupID, revokedDeviceID st
 	}
 
 	code, err := s.applyRekey.Run(ctx, s.rdb,
-		[]string{groupKey(groupID), groupDevicesKey(groupID), storeLinksKey(groupID), storeIndexKey(groupID)}, argv...).Int64()
+		[]string{groupKey(groupID), groupDevicesKey(groupID), storeLinksKey(groupID)}, argv...).Int64()
 	if err != nil {
 		return Group{}, fmt.Errorf("apply rekey for group %s: %w", groupID, err)
 	}
@@ -510,6 +510,34 @@ func (s *RedisStore) DeletePairing(ctx context.Context, token string) error {
 		return fmt.Errorf("delete pairing: %w", err)
 	}
 	return nil
+}
+
+// HoldJoin implements Store.
+func (s *RedisStore) HoldJoin(ctx context.Context, inviterDeviceID, token string, until time.Time) error {
+	key := heldJoinsKey(inviterDeviceID)
+	pipe := s.rdb.TxPipeline()
+	pipe.SAdd(ctx, key, token)
+	// The set lives as long as its latest pairing. NX sets the first
+	// deadline, GT only ever moves it later: a second join must not cut the
+	// first one short.
+	pipe.Do(ctx, "PEXPIREAT", key, until.UnixMilli(), "NX")
+	pipe.Do(ctx, "PEXPIREAT", key, until.UnixMilli(), "GT")
+	if _, err := pipe.Exec(ctx); err != nil {
+		return fmt.Errorf("hold join for device %s: %w", inviterDeviceID, err)
+	}
+	return nil
+}
+
+// TakeHeldJoins implements Store.
+func (s *RedisStore) TakeHeldJoins(ctx context.Context, inviterDeviceID string) ([]string, error) {
+	key := heldJoinsKey(inviterDeviceID)
+	pipe := s.rdb.TxPipeline()
+	members := pipe.SMembers(ctx, key)
+	pipe.Del(ctx, key)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return nil, fmt.Errorf("take held joins for device %s: %w", inviterDeviceID, err)
+	}
+	return members.Val(), nil
 }
 
 // CreateOffer implements Store.

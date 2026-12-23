@@ -49,6 +49,8 @@ func (s *Server) dispatch(ctx context.Context, c *conn, env *tppv1.Envelope) ([]
 		return s.handlePairingStart(ctx, env, deviceID, groupID)
 	case tppv1.MessageType_MESSAGE_TYPE_PAIRING_WRAPPED_KEY_UPLOAD:
 		return s.handlePairingWrappedKey(ctx, env, deviceID, groupID)
+	case tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT:
+		return s.handlePairingJoinReject(ctx, env, deviceID, groupID)
 	case tppv1.MessageType_MESSAGE_TYPE_PAIRING_OFFER_ACCEPT_REQUEST:
 		return s.handlePairingOfferAccept(ctx, env, groupID)
 	case tppv1.MessageType_MESSAGE_TYPE_DEVICE_LIST_REQUEST:
@@ -205,18 +207,32 @@ func (s *Server) handlePairingJoin(ctx context.Context, c *conn, env *tppv1.Enve
 	// device yet, step 5 would be dropped as undeliverable and the joiner
 	// would wait forever for a key that was already sent.
 	c.setIdentity(device.ID, pairing.GroupID)
+	c.setJoining(pairing.Token)
 	s.hub.register(c)
 
 	if !s.hub.sendTo(pairing.InviterDeviceID, notice) {
-		// Step 4 needs the inviter online: only it holds the group key. The
-		// join is undone so the user can simply try again, and the socket goes
-		// back to being unauthenticated rather than staying bound to a device
-		// that no longer exists.
-		s.hub.unregister(c)
-		c.setIdentity("", "")
-		s.removeDevice(ctx, pairing.GroupID, device.ID)
-		_ = s.store.DeletePairing(ctx, pairing.Token)
-		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_NOT_FOUND, "the inviting device is not connected")
+		// Step 4 needs the inviter, which is often offline right now: Android
+		// drops its socket the moment the app leaves the screen (SPEC §5.2),
+		// and the user has just left it to carry the code to this device. The
+		// join is held instead of failed, the joiner keeps waiting on this
+		// socket, and the notice goes out when the inviter connects
+		// (deliverHeldJoins), as long as the pairing lives.
+		if err := s.store.HoldJoin(ctx, pairing.InviterDeviceID, pairing.Token, pairing.ExpiresAt); err != nil {
+			return nil, fmt.Errorf("hold the join until the inviter connects: %w", err)
+		}
+		// The inviter may have connected between the failed send and the
+		// hold, and found nothing held. One more send covers that; if both
+		// arrive, the inviter acts on the first and drops the second.
+		if s.hub.sendTo(pairing.InviterDeviceID, notice) {
+			s.logger.InfoContext(ctx, "device joined pairing",
+				slog.String("group_id", pairing.GroupID),
+				slog.String("device_id", device.ID))
+			return nil, nil
+		}
+		s.logger.InfoContext(ctx, "device joined pairing; held until the inviting device connects",
+			slog.String("group_id", pairing.GroupID),
+			slog.String("device_id", device.ID))
+		return nil, nil
 	}
 	if s.afterPairingNotice != nil {
 		s.afterPairingNotice()
@@ -226,6 +242,47 @@ func (s *Server) handlePairingJoin(ctx context.Context, c *conn, env *tppv1.Enve
 		slog.String("group_id", pairing.GroupID),
 		slog.String("device_id", device.ID))
 	return nil, nil
+}
+
+// handlePairingJoinReject is the inviter turning a join down (SPEC §3.2 step
+// 4). The device record made for the joiner at join time and the pairing are
+// deleted, and the waiting joiner is told, so it stops at once rather than
+// at its own timeout and leaves no keyless row in the roster.
+func (s *Server) handlePairingJoinReject(ctx context.Context, env *tppv1.Envelope, deviceID, groupID string) ([]byte, error) {
+	var req tppv1.PairingJoinReject
+	if err := decode(env, &req); err != nil {
+		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, "payload could not be decoded")
+	}
+	pairing, err := s.store.GetPairing(ctx, req.GetPairingToken())
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_TOKEN_EXPIRED, "pairing token is expired or unknown")
+	case err != nil:
+		return nil, fmt.Errorf("look up pairing: %w", err)
+	}
+	if pairing.InviterDeviceID != deviceID {
+		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_PERMISSION_DENIED, "only the inviting device may turn this join down")
+	}
+	if pairing.JoinerDeviceID == "" || pairing.JoinerDeviceID != req.GetDeviceId() {
+		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_NOT_FOUND, "no device has joined with this pairing token")
+	}
+
+	if err := s.store.DeletePairing(ctx, pairing.Token); err != nil {
+		return nil, fmt.Errorf("delete the turned-down pairing: %w", err)
+	}
+	s.removeDevice(ctx, groupID, pairing.JoinerDeviceID)
+
+	frame, err := errorFrame("", tppv1.ErrorCode_ERROR_CODE_JOIN_REJECTED, "the inviting device turned this join down")
+	if err != nil {
+		return nil, err
+	}
+	// Best effort: a joiner that already gave up has nothing to be told.
+	s.hub.sendTo(pairing.JoinerDeviceID, frame)
+
+	s.logger.InfoContext(ctx, "join turned down",
+		slog.String("group_id", groupID),
+		slog.String("device_id", pairing.JoinerDeviceID))
+	return encode(env.GetId(), tppv1.MessageType_MESSAGE_TYPE_PAIRING_JOIN_REJECT, &tppv1.PairingJoinReject{})
 }
 
 // handlePairingWrappedKey relays the inviter's wrapped group key to the joiner
@@ -492,8 +549,9 @@ func (s *Server) handleRekey(ctx context.Context, env *tppv1.Envelope, deviceID,
 		}
 		keys = append(keys, store.RekeyKey{DeviceID: k.GetDeviceId(), Key: k.GetWrappedGroupKey()})
 	}
-	// The link is opaque here; its length is fixed (/spec/crypto.md §7a.2),
-	// and a client that predates the store sends none.
+	// The link is opaque here; its length is fixed (/spec/crypto.md §7a.2).
+	// A client that predates the store sends none, and the store refuses
+	// that once it has checked everything else.
 	if n := len(req.GetStoreLink()); n != 0 && n != storeLinkSize {
 		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT,
 			"store_link must be empty or %d bytes", storeLinkSize)
@@ -502,10 +560,11 @@ func (s *Server) handleRekey(ctx context.Context, env *tppv1.Envelope, deviceID,
 	group, err := s.store.ApplyRekey(ctx, groupID, req.GetRevokedDeviceId(), req.GetExpectedEpoch(), keys, req.GetStoreLink())
 	switch {
 	case errors.Is(err, store.ErrStoreLinkRequired):
-		// A client that predates the store cannot seal the link, and
-		// applying its rekey would leave every store item unreadable.
+		// A client that predates the store cannot seal the link. Its rekey
+		// would leave store items unreadable, and the remaining devices
+		// would refuse the key it made (/spec/crypto.md §7.1).
 		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_CLIENT_OUTDATED,
-			"this group has store items; update the app to revoke devices in it")
+			"update the app to revoke devices in this group")
 	case errors.Is(err, store.ErrEpochConflict):
 		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_EPOCH_CONFLICT,
 			"the group has moved past epoch %d; refetch the roster and retry", req.GetExpectedEpoch())

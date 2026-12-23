@@ -68,7 +68,12 @@ export function PairingPanel({ status, onChanged }: { status: Status | null; onC
       ) : (
         <>
           <ShowOfferPanel guard={guard} setNotice={setNotice} onChanged={onChanged} />
-          <JoinPanel guard={guard} setNotice={setNotice} onChanged={onChanged} />
+          <JoinPanel
+            guard={guard}
+            setNotice={setNotice}
+            onChanged={onChanged}
+            fingerprint={status?.fingerprint ?? ""}
+          />
           <CreateGroupPanel guard={guard} setNotice={setNotice} onChanged={onChanged} />
         </>
       )}
@@ -172,6 +177,8 @@ function InvitePanel({ guard, setNotice }: { guard: Guard; setNotice: SetNotice 
       <div className="card">
         <p className="muted">
           Show this to the joining device. The token is short-lived and pairs exactly one device.
+          When the device uses it, this window asks you to check its fingerprint before it gets
+          anything.
         </p>
         <button
           className="action primary"
@@ -373,16 +380,52 @@ function ShowOfferPanel({
 }
 
 // Joining with a code a member is showing (SPEC §3.2, the original direction).
+//
+// The member's user has to confirm this device's fingerprint before it hands
+// the key over, so joining waits on a person, not only on the network: the
+// fingerprint is shown here for them to compare, and the button says what it
+// is waiting for.
 function JoinPanel({
   guard,
   setNotice,
   onChanged,
+  fingerprint,
 }: {
   guard: Guard;
   setNotice: SetNotice;
   onChanged: () => void;
+  fingerprint: string;
 }) {
   const [payload, setPayload] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  // The join in flight, so Cancel (or leaving this tab) can give it up: the
+  // request is aborted, the service closes its socket to the relay, and the
+  // relay forgets the join, so the other device has nothing left to add.
+  const inFlight = useRef<AbortController | null>(null);
+
+  useEffect(() => () => inFlight.current?.abort(), []);
+
+  const join = () =>
+    void guard(async () => {
+      const controller = new AbortController();
+      inFlight.current = controller;
+      setWaiting(true);
+      try {
+        await api.joinPairing(payload.trim(), controller.signal);
+      } catch (err) {
+        if (controller.signal.aborted) {
+          setNotice("Joining was cancelled.");
+          return;
+        }
+        throw err;
+      } finally {
+        inFlight.current = null;
+        setWaiting(false);
+      }
+      setPayload("");
+      setNotice("Paired. This device now holds the group key.");
+      onChanged();
+    });
 
   return (
     <section className="group">
@@ -394,23 +437,30 @@ function JoinPanel({
           value={payload}
           onChange={(e) => setPayload(e.target.value)}
           placeholder="tpp pairing payload"
+          disabled={waiting}
         />
         <div className="row">
-          <button
-            className="action primary"
-            disabled={!payload.trim()}
-            onClick={() =>
-              void guard(async () => {
-                await api.joinPairing(payload.trim());
-                setPayload("");
-                setNotice("Paired. The group key arrives from the inviting device.");
-                onChanged();
-              })
-            }
-          >
-            Join
+          <button className="action primary" disabled={!payload.trim() || waiting} onClick={join}>
+            {waiting ? <span className="spinner" /> : null}
+            {waiting ? "Waiting for the other device…" : "Join"}
           </button>
+          {waiting ? (
+            <button className="action" onClick={() => inFlight.current?.abort()}>
+              Cancel
+            </button>
+          ) : null}
         </div>
+        {fingerprint ? (
+          <>
+            <p className="muted small">
+              The other device will ask its user to check this device&apos;s fingerprint before it
+              hands anything over. This device&apos;s fingerprint is:
+            </p>
+            <div className="copy-row">
+              <code className="value mono">{fingerprint}</code>
+            </div>
+          </>
+        ) : null}
       </div>
     </section>
   );

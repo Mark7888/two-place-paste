@@ -13,11 +13,14 @@ const (
 	groupPrefix   = "group:"
 	devicePrefix  = "device:"
 	pairingPrefix = "pairing:"
-	offerPrefix   = "offer:"
-	tagPrefix     = "tag:"
-	tagIndexKey   = "tags"
-	settingsKey   = "settings"
-	auditKey      = "audit"
+	// heldJoinsPrefix keys, per inviting device, the pairing tokens whose
+	// join arrived while that device was offline (HoldJoin).
+	heldJoinsPrefix = "pairing-held:"
+	offerPrefix     = "offer:"
+	tagPrefix       = "tag:"
+	tagIndexKey     = "tags"
+	settingsKey     = "settings"
+	auditKey        = "audit"
 
 	// API keys for the admin REST API (apikeys.go).
 	apiKeyPrefix   = "apikey:"
@@ -49,6 +52,7 @@ func groupDevicesKey(id string) string { return groupPrefix + id + devicesSuffix
 func deviceKey(id string) string       { return devicePrefix + id }
 func wrappedKeyKey(id string) string   { return devicePrefix + id + wrappedKeySuffix }
 func pairingKey(token string) string   { return pairingPrefix + token }
+func heldJoinsKey(id string) string    { return heldJoinsPrefix + id }
 func offerKey(code string) string      { return offerPrefix + code }
 func tagKey(name string) string        { return tagPrefix + name }
 func tombstoneKey(id string) string    { return tombstonePrefix + id }

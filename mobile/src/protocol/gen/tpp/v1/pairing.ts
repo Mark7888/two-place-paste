@@ -89,6 +89,20 @@ export interface PairingJoinNotice {
 }
 
 /**
+ * PairingJoinReject is the inviter turning a join down: the user did not
+ * confirm the joining device's name and fingerprint (SPEC §3.2 step 4). It is
+ * legal only on the inviter's authenticated connection. The relay deletes the
+ * device record it made for the joiner and the pairing, and sends the waiting
+ * joiner ERROR_CODE_JOIN_REJECTED. Nothing is wrapped. The relay answers the
+ * inviter with an empty PairingJoinReject.
+ */
+export interface PairingJoinReject {
+  pairingToken: string;
+  /** The device_id from the PairingJoinNotice being turned down. */
+  deviceId: string;
+}
+
+/**
  * PairingWrappedKeyUpload delivers the wrapped group key from the inviter
  * (SPEC §3.2 step 4). The server relays it and cannot unwrap it.
  */
@@ -737,6 +751,99 @@ export const PairingJoinNotice: MessageFns<PairingJoinNotice> = {
     message.deviceId = object.deviceId ?? "";
     message.deviceName = object.deviceName ?? "";
     message.devicePublicKey = object.devicePublicKey ?? new Uint8Array(0);
+    return message;
+  },
+};
+
+function createBasePairingJoinReject(): PairingJoinReject {
+  return { pairingToken: "", deviceId: "" };
+}
+
+export const PairingJoinReject: MessageFns<PairingJoinReject> = {
+  encode(message: PairingJoinReject, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.pairingToken !== "") {
+      writer.uint32(10).string(message.pairingToken);
+    }
+    if (message.deviceId !== "") {
+      writer.uint32(18).string(message.deviceId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): PairingJoinReject {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBasePairingJoinReject();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.pairingToken = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.deviceId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): PairingJoinReject {
+    return {
+      pairingToken: isSet(object.pairingToken)
+        ? globalThis.String(object.pairingToken)
+        : isSet(object.pairing_token)
+        ? globalThis.String(object.pairing_token)
+        : "",
+      deviceId: isSet(object.deviceId)
+        ? globalThis.String(object.deviceId)
+        : isSet(object.device_id)
+        ? globalThis.String(object.device_id)
+        : "",
+    };
+  },
+
+  toJSON(message: PairingJoinReject): unknown {
+    const obj: any = {};
+    if (message.pairingToken !== "") {
+      obj.pairingToken = message.pairingToken;
+    }
+    if (message.deviceId !== "") {
+      obj.deviceId = message.deviceId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<PairingJoinReject>, I>>(base?: I): PairingJoinReject {
+    return PairingJoinReject.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<PairingJoinReject>, I>>(object: I): PairingJoinReject {
+    const message = createBasePairingJoinReject();
+    message.pairingToken = object.pairingToken ?? "";
+    message.deviceId = object.deviceId ?? "";
     return message;
   },
 };
