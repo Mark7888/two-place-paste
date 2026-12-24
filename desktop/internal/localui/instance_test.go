@@ -61,7 +61,7 @@ func TestShowRunningOpensTheRunningCopy(t *testing.T) {
 		}
 	}
 
-	if err := ShowRunning(context.Background(), path, srv.Port()); err != nil {
+	if err := ShowRunning(context.Background(), path, srv.Port(), ""); err != nil {
 		t.Fatalf("ShowRunning() error = %v, want nil", err)
 	}
 	select {
@@ -111,7 +111,7 @@ func TestShowRunningWithoutARunningCopy(t *testing.T) {
 		{"a key from another launch", wrong, srv.Port()},
 		{"nothing on the port", right, idlePort},
 	} {
-		err := ShowRunning(context.Background(), tc.path, tc.port)
+		err := ShowRunning(context.Background(), tc.path, tc.port, "")
 		if !errors.Is(err, ErrNotRunning) {
 			t.Errorf("%s: ShowRunning() error = %v, want ErrNotRunning", tc.name, err)
 		}
@@ -145,7 +145,7 @@ func TestTheInstanceRouteRefusesBrowsers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			opened := 0
-			sh := &shower{key: "k", show: func() { opened++ }, now: time.Now}
+			sh := &shower{key: "k", show: func(string) { opened++ }, now: time.Now}
 			if got := ask(sh, tc.headers); got != tc.want {
 				t.Errorf("status = %d, want %d", got, tc.want)
 			}
@@ -164,7 +164,7 @@ func TestTheInstanceRouteOpensAtMostOncePerInterval(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
 	opened := 0
-	sh := &shower{key: "k", show: func() { opened++ }, now: func() time.Time { return now }}
+	sh := &shower{key: "k", show: func(string) { opened++ }, now: func() time.Time { return now }}
 	key := map[string]string{instanceHeader: "k"}
 	for _, step := range []struct {
 		advance time.Duration
@@ -193,5 +193,45 @@ func TestTheInstanceRouteIsOffWithoutAKey(t *testing.T) {
 	srv.handler.ServeHTTP(rec, req)
 	if rec.Code == http.StatusNoContent {
 		t.Fatalf("status = %d with no instance key configured", rec.Code)
+	}
+}
+
+func TestShowRunningHandsOverALinksCode(t *testing.T) {
+	t.Parallel()
+	key := "a-key"
+	srv, shown := instanceServer(t, key)
+	path := filepath.Join(t.TempDir(), InstanceKeyFile)
+	if _, err := WriteInstanceKey(path, key); err != nil {
+		t.Fatal(err)
+	}
+
+	// The app itself first: a link right behind it is not a repeat, and the
+	// same link again is.
+	for _, code := range []string{"", "Ab9", "Ab9", "Cd8"} {
+		if err := ShowRunning(context.Background(), path, srv.Port(), code); err != nil {
+			t.Fatalf("ShowRunning(%q) error = %v, want nil", code, err)
+		}
+	}
+	// Each open runs in its own goroutine, so in no particular order.
+	want := map[string]bool{srv.URL(): true, srv.URL() + "#pair=Ab9": true, srv.URL() + "#pair=Cd8": true}
+	for range 3 {
+		select {
+		case got := <-shown:
+			if !want[got] {
+				t.Errorf("opened an unexpected URL, or one twice")
+			}
+			delete(want, got)
+		case <-time.After(5 * time.Second):
+			t.Fatal("the running copy did not open every link")
+		}
+	}
+
+	if err := ShowRunning(context.Background(), path, srv.Port(), "a&token=b"); !errors.Is(err, ErrNotRunning) {
+		t.Errorf("ShowRunning() with text that is no code: error = %v, want ErrNotRunning", err)
+	}
+	select {
+	case <-shown:
+		t.Error("text that is no code opened the app")
+	default:
 	}
 }

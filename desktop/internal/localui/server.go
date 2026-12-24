@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/applink"
 )
 
 // Options configures a Server.
@@ -34,7 +36,8 @@ type Options struct {
 
 	// InstanceKey and OnShow let a second copy of the service ask this one
 	// to open the app (instance.go): a request carrying InstanceKey calls
-	// OnShow with the app's URL. Either empty turns the route off.
+	// OnShow with the app's URL, which carries the pairing code of the link
+	// that copy was started for, if any. Either empty turns the route off.
 	InstanceKey string
 	OnShow      func(url string)
 
@@ -128,7 +131,7 @@ func Listen(ctx context.Context, opts Options) (*Server, error) {
 	if opts.InstanceKey != "" && opts.OnShow != nil {
 		onShow := opts.OnShow
 		// Opening a browser waits on another program; the request does not.
-		s.shower = &shower{key: opts.InstanceKey, show: func() { go onShow(s.URL()) }, now: time.Now}
+		s.shower = &shower{key: opts.InstanceKey, show: func(code string) { go onShow(s.URL() + applink.Fragment(code)) }, now: time.Now}
 	}
 	s.handler = s.routes()
 	return s, nil

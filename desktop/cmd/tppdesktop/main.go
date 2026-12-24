@@ -17,9 +17,11 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/Mark7888/two-place-paste/desktop/internal/applink"
 	"github.com/Mark7888/two-place-paste/desktop/internal/autostart"
 	"github.com/Mark7888/two-place-paste/desktop/internal/buildinfo"
 	"github.com/Mark7888/two-place-paste/desktop/internal/clipboard"
@@ -56,6 +58,11 @@ const shutdownTimeout = 5 * time.Second
 // the service, when the screen is not locked.
 const idleAfter = 10 * time.Minute
 
+// launchLinkGrace is how long a first launch waits for the link that may have
+// caused it before it opens the plain UI. Long enough for the event loop to
+// start, short enough not to look like nothing happened.
+const launchLinkGrace = time.Second
+
 // main exists only to turn start's exit code into a process exit.
 //
 // The split is not ceremony: os.Exit does not run deferred functions, so an
@@ -87,7 +94,15 @@ func run(logger *slog.Logger) error {
 	// An update relaunches the new build while the old one still holds the
 	// localhost port (internal/update). Binding before it has gone would land
 	// this process in the "port in use" failure, so it waits first.
-	waitPID := update.ParseWaitPID(os.Args[1:])
+	//
+	// A process the system started for a tpp:// link reads no flags at all
+	// (applink.FromArgs).
+	args := os.Args[1:]
+	linkCode, linked := applink.FromArgs(args)
+	if linked {
+		args = nil
+	}
+	waitPID := update.ParseWaitPID(args)
 	if pid := waitPID; pid > 0 {
 		logger.Info("waiting for the build this one replaces to exit", "pid", pid)
 		if !update.WaitForExit(pid, update.WaitPIDTimeout) {
@@ -121,11 +136,12 @@ func run(logger *slog.Logger) error {
 
 	// Only one copy runs. Starting the app again while it is running is how
 	// people look for it, so this copy asks the running one to open the app
-	// in the browser, as its tray would, and leaves. Not after an update: the
+	// in the browser, as its tray would, and leaves. A link's code goes along
+	// with the request. Not after an update: the
 	// copy still running then is the one this build replaces.
 	keyPath := filepath.Join(filepath.Dir(settingsPath), localui.InstanceKeyFile)
 	if waitPID == 0 {
-		if err := localui.ShowRunning(ctx, keyPath, settings.ListenPort()); err == nil {
+		if err := localui.ShowRunning(ctx, keyPath, settings.ListenPort(), linkCode); err == nil {
 			logger.Info("TwoPlacePaste is already running; asked it to open the app")
 			return nil
 		}
@@ -241,6 +257,15 @@ func run(logger *slog.Logger) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
+	// Only now that this copy is the one that stays, and on every start: an
+	// update runs no installer that could do it (internal/applink). A build
+	// from a checkout leaves the links to the installed app.
+	if !buildinfo.Local() {
+		if err := applink.Register(); err != nil {
+			logger.Warn("tpp:// links will not open this app", "error", err)
+		}
+	}
+
 	go func() {
 		if err := srv.Serve(runCtx); err != nil {
 			logger.Error("the localhost UI stopped", "error", err)
@@ -260,7 +285,7 @@ func run(logger *slog.Logger) error {
 	// with --show-ui: the page they were on belonged to the old build and its
 	// token, so they get a fresh one, which says what happened. An automatic
 	// update passes nothing and starts quietly like any other launch.
-	show := update.ParseShowUI(os.Args[1:])
+	show := update.ParseShowUI(args)
 
 	if client.InGroup() {
 		if err := client.Connect(runCtx); err != nil {
@@ -270,7 +295,16 @@ func run(logger *slog.Logger) error {
 			logger.Warn("could not connect to the relay yet", "error", err)
 		}
 	}
+	// opened is closed once a link has opened the app, so that the launch
+	// below does not open a second tab beside it.
+	opened := make(chan struct{})
+	var openedOnce sync.Once
 	switch {
+	case linked:
+		logger.Info("started by a link; opening it")
+		if err := openUI(runCtx, srv.URL()+applink.Fragment(linkCode), logger); err != nil {
+			logger.Warn("could not open the browser", "error", err)
+		}
 	case show != "":
 		logger.Info("opening the UI after an update", "reason", show)
 		if err := openUI(runCtx, srv.URL()+"#"+show, logger); err != nil {
@@ -283,9 +317,22 @@ func run(logger *slog.Logger) error {
 		// background service, and a service that throws a browser tab at the
 		// user on every login is one they turn off.
 		logger.Info("this device is not in a group yet; opening the UI to pair or create one")
-		if err := openUI(runCtx, srv.URL(), logger); err != nil {
-			logger.Warn("could not open the browser", "error", err)
-		}
+		go func() {
+			// On macOS the link that started the app arrives only once the
+			// tray runs, so whether there is one is not known yet.
+			grace := time.NewTimer(launchLinkGrace)
+			defer grace.Stop()
+			select {
+			case <-opened:
+				return
+			case <-runCtx.Done():
+				return
+			case <-grace.C:
+			}
+			if err := openUI(runCtx, srv.URL(), logger); err != nil {
+				logger.Warn("could not open the browser", "error", err)
+			}
+		}()
 	}
 
 	// The tray owns the main goroutine: the macOS menu bar is only addressable
@@ -318,6 +365,14 @@ func run(logger *slog.Logger) error {
 				return
 			}
 			if err := openUI(runCtx, srv.URL()+"#updates", logger); err != nil {
+				logger.Warn("could not open the browser", "error", err)
+			}
+		},
+		OpenLink: func(link string) {
+			openedOnce.Do(func() { close(opened) })
+			// The link carries a pairing code, so it is not logged.
+			logger.Info("a link was opened; opening the app")
+			if err := openUI(runCtx, srv.URL()+applink.Fragment(applink.Code(link)), logger); err != nil {
 				logger.Warn("could not open the browser", "error", err)
 			}
 		},
