@@ -111,6 +111,14 @@ func (s *Service) Limits() UploadLimits {
 // is reserved — and older entries evicted to make it — here, so a full relay
 // refuses before a single chunk is sent.
 func (s *Service) BeginUpload(ctx context.Context, groupID, deviceID string, epoch uint64, entryID string, size int64) (UploadInfo, error) {
+	info, err := s.beginUpload(ctx, groupID, deviceID, epoch, entryID, size)
+	if err != nil {
+		s.observeRefusal(err)
+	}
+	return info, err
+}
+
+func (s *Service) beginUpload(ctx context.Context, groupID, deviceID string, epoch uint64, entryID string, size int64) (UploadInfo, error) {
 	switch {
 	case size <= s.inlineMax:
 		return UploadInfo{}, fmt.Errorf("begin upload: %w: %d bytes; send entries of at most %d bytes in one frame", ErrNotChunked, size, s.inlineMax)
@@ -202,7 +210,7 @@ func (s *Service) WriteChunk(ctx context.Context, groupID, deviceID, handle stri
 	if err := sess.up.Write(ctx, data); err != nil {
 		// The staging blob is in an unknown state now; the upload cannot
 		// continue from it.
-		s.endSession(context.WithoutCancel(ctx), sess, "chunk write failed")
+		s.endSession(context.WithoutCancel(ctx), sess, UploadFailed, "chunk write failed")
 		return 0, fmt.Errorf("upload chunk %d of %s: %w", index, sess.entryID, err)
 	}
 	sess.next++
@@ -240,7 +248,7 @@ func (s *Service) CommitUploadWithHeader(ctx context.Context, groupID, deviceID,
 	bg := context.WithoutCancel(ctx)
 	ref, err := sess.up.Complete(ctx)
 	if err != nil {
-		s.endSession(bg, sess, "")
+		s.endSession(bg, sess, UploadFailed, "")
 		if errors.Is(err, blob.ErrExists) {
 			return Meta{}, fmt.Errorf("commit upload %s: %w", sess.entryID, ErrEntryExists)
 		}
@@ -260,11 +268,13 @@ func (s *Service) CommitUploadWithHeader(ctx context.Context, groupID, deviceID,
 	}
 	if err := s.store.Put(ctx, meta, nil); err != nil {
 		_ = s.blobs.Delete(bg, ref)
-		s.endSession(bg, sess, "")
+		s.endSession(bg, sess, UploadFailed, "")
 		return Meta{}, fmt.Errorf("commit upload %s: %w", sess.entryID, err)
 	}
 	s.commit(bg, sess.entryID)
 	s.forget(sess)
+	s.metrics.EntryUploadEnded(UploadCompleted)
+	s.metrics.EntryStored(StoredChunked, meta.Size)
 	return meta, nil
 }
 
@@ -279,7 +289,7 @@ func (s *Service) AbortUpload(ctx context.Context, groupID, deviceID, handle str
 		return err
 	}
 	defer sess.mu.Unlock()
-	s.endSession(context.WithoutCancel(ctx), sess, "")
+	s.endSession(context.WithoutCancel(ctx), sess, UploadAborted, "")
 	return nil
 }
 
@@ -298,7 +308,7 @@ func (s *Service) ReapUploads(ctx context.Context, now time.Time) int {
 	for _, u := range all {
 		u.mu.Lock()
 		if !u.done && s.expired(u, now) {
-			s.endSession(context.WithoutCancel(ctx), u, "timed out")
+			s.endSession(context.WithoutCancel(ctx), u, UploadTimedOut, "timed out")
 			n++
 		}
 		u.mu.Unlock()
@@ -331,7 +341,7 @@ func (s *Service) AbortAllUploads(ctx context.Context) {
 	for _, u := range all {
 		u.mu.Lock()
 		if !u.done {
-			s.endSession(ctx, u, "server shutting down")
+			s.endSession(ctx, u, UploadShutdown, "server shutting down")
 		}
 		u.mu.Unlock()
 	}
@@ -361,6 +371,7 @@ func (s *Service) FetchRange(ctx context.Context, groupID, entryID string, offse
 		if int64(len(body)) < offset+length {
 			return Meta{}, nil, fmt.Errorf("read entry %s: inline body is %d bytes, record says %d", meta.ID, len(body), meta.Size)
 		}
+		s.metrics.EntryServed(length, offset == 0)
 		return meta, body[offset : offset+length], nil
 	}
 
@@ -383,6 +394,7 @@ func (s *Service) FetchRange(ctx context.Context, groupID, entryID string, offse
 	if int64(len(data)) != length {
 		return Meta{}, nil, fmt.Errorf("read entry %s: %w", meta.ID, io.ErrUnexpectedEOF)
 	}
+	s.metrics.EntryServed(length, offset == 0)
 	return meta, data, nil
 }
 
@@ -401,7 +413,7 @@ func (s *Service) session(ctx context.Context, groupID, deviceID, handle string)
 		return nil, fmt.Errorf("upload: %w", ErrUploadNotFound)
 	}
 	if s.expired(sess, s.now()) {
-		s.endSession(context.WithoutCancel(ctx), sess, "timed out")
+		s.endSession(context.WithoutCancel(ctx), sess, UploadTimedOut, "timed out")
 		sess.mu.Unlock()
 		return nil, fmt.Errorf("upload: %w", ErrUploadNotFound)
 	}
@@ -412,8 +424,10 @@ func (s *Service) expired(u *uploadSession, now time.Time) bool {
 	return now.Sub(u.lastActive) > s.uploadTTL || now.Sub(u.started) > MaxUploadLifetime
 }
 
-// endSession aborts an upload and releases its room. The caller holds u.mu.
-func (s *Service) endSession(ctx context.Context, u *uploadSession, why string) {
+// endSession aborts an upload and releases its room, and reports it as
+// result. why, when not empty, is logged. The caller holds u.mu.
+func (s *Service) endSession(ctx context.Context, u *uploadSession, result, why string) {
+	s.metrics.EntryUploadEnded(result)
 	if err := u.up.Abort(ctx); err != nil {
 		s.logger.WarnContext(ctx, "abort upload failed; the blob sweep will clean up after it",
 			slog.String("entry_id", u.entryID), slog.Any("error", err))

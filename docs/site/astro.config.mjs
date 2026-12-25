@@ -85,6 +85,7 @@ export default defineConfig({
 						'self-hosting/api',
 						'self-hosting/blob-storage',
 						'self-hosting/operations',
+						'self-hosting/monitoring',
 					],
 				},
 				// The generated reference is a group of its own pages, so it is a

@@ -177,6 +177,7 @@ func (s *Service) Delete(ctx context.Context, groupID, deviceID, itemID string) 
 		return fmt.Errorf("delete item %s: %w", itemID, err)
 	}
 	s.deleteBlob(context.WithoutCancel(ctx), groupID, it.ID)
+	s.metrics.ItemDeleted()
 	s.logger.InfoContext(ctx, "store item deleted",
 		slog.String("group_id", groupID), slog.String("item_id", itemID), slog.Int64("size", it.Size))
 	if s.hooks.OnDeleted != nil {
