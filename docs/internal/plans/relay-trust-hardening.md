@@ -1,6 +1,6 @@
 # Plan — keep a hostile relay out of pairing and rekeys
 
-**Status:** proposed.
+**Status:** Phase 1 implemented (#54, #55; released in `v1.5.0`). Phase 2 (§4) not started.
 **Raised by:** a security review of what a modified relay can do. The threat model
 (SPEC §2.1) says the design does not require trusting the server for confidentiality;
 today four paths break that.

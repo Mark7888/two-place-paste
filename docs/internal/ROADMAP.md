@@ -18,11 +18,11 @@ request. Phases run in numeric order; only one pair of phases may overlap.
 | **P5** | Go client core — `pkg/tppclient` | ✅ **Done** (#7) | P4 |
 | **P6** | Desktop app — Windows + macOS | ✅ **Done** (#8) | P5 |
 | **P7** | Android app | ✅ **Done** (#9) | P5 (server from P4 for tests) |
-| **P8** | Release — E2E, hardening, docs, artefacts | 🟡 **Mostly done** — releases, docs and interop tests shipped; drills and `SECURITY.md` open | P6, P7 |
+| **P8** | Release — E2E, hardening, docs, artefacts | 🟡 **Mostly done** — releases, docs and interop tests shipped; some drills and `SECURITY.md` open | P6, P7 |
 | **P9** | Storage — S3/MinIO blobs, storage limits, chunked transfer, admin dashboard | ✅ **Done** (#26) | P3–P7 |
 | **P10** | Admin group management — rename, tags, limits, purge, delete, health, audit | ✅ **Done** (#35, #36) | P9 |
 | **P11** | Persistent store — items kept beyond the 24-hour history, per group | ✅ **Done** (#40, #42–#49) | P10 |
-| — | Relay trust hardening — confirmed joins, key checks against store links | 🔍 **In review** (#54, #55) | P11, protocol compatibility |
+| — | Relay trust hardening — keep a hostile relay out of pairing and rekeys | 🟡 **Phase 1 done** (#54, #55); Phase 2 ▶ **next**, not started | P11, protocol levels |
 
 **Only P6 and P7 were allowed to run at the same time** (different languages, disjoint
 directories, no shared file). Every numbered phase has now landed except what is left of
@@ -32,8 +32,8 @@ step (see [Work beyond the phases](#work-beyond-the-phases) below).
 
 When a phase or feature merges, update its row here and in that table.
 
-The project ships: `v1.0.0` was tagged on 2026-10-13 and the latest release is `v1.4.0`
-(2026-11-13). Builds on `master` publish the rolling Beta channel.
+The project ships: `v1.0.0` was tagged on 2026-10-13 and the latest release is `v1.5.0`
+(2026-12-23). Builds on `master` publish the rolling Beta channel.
 
 P9 is a cross-cutting change rather than a phase in the sequence above: it touches
 `/proto`, `/server`, `/pkg/tppclient`, `/desktop`, `/mobile` and `/deploy` together,
@@ -126,6 +126,7 @@ Fixed in P0, not renegotiated later. Phase ownership is expressed in terms of it
   internal/localui/          localhost HTTP server, token + Origin guard, embed
   internal/tray/
   internal/autostart/
+  internal/applink/          registers tpp:// links for the desktop app
   ui/                        React app for the localhost UI
 /mobile/                     React Native app
   src/core/                  crypto + protocol client, free of React Native imports
@@ -964,7 +965,7 @@ The phase never landed as one PR; its parts arrived piecemeal with other work.
 - **Tagged releases.** `release.yml` builds and publishes a GitHub Release from a
   `vX.Y.Z` tag: the Windows `.exe` and installer, the macOS app, a signed release APK and
   the relay image on GHCR (#22, #24). `v1.0.0` shipped on 2026-10-13; the latest is
-  `v1.4.0`. Desktop builds update themselves from signed manifests, with Stable, Beta and
+  `v1.5.0`. Desktop builds update themselves from signed manifests, with Stable, Beta and
   Nightly channels ([`plans/versioning-releases-and-updates.md`](plans/versioning-releases-and-updates.md)).
 - **Docs.** The Starlight site in `docs/site/` (#29, kept current since) covers install on
   every platform, updates and uninstall, creating a group, adding a device, devices and
@@ -974,14 +975,18 @@ The phase never landed as one PR; its parts arrived piecemeal with other work.
   pairing both ways, entries in both directions, chunked transfers, the store, and a
   revocation that locks the phone out. `pkg/tppclient/integration_test.go` drives pair,
   sync, rekey and revoke in Go.
+- **The revocation drill.** `TestPairSyncRekeyRevoke` in that file revokes one of three
+  devices while another is offline: the offline one collects its wrapped key when it
+  reconnects and reads the next entry, and the revoked one is refused.
 - **Hardening.** CodeQL for Go, JavaScript, Java/Kotlin and Actions (#30, #65, #75),
   Dependabot fixes, and pinned npm dependencies.
 
 **Still open**
-- A dedicated `/e2e/` suite with the drills above: the three-device revocation with one
-  device offline, Redis restart and AOF recovery, downtime longer than a bucket, the size
-  boundaries, and the assertion that the relay's stored bytes and logs hold no plaintext,
-  content type or filename.
+- The drills no test covers yet: a Redis restart with AOF recovery, and an assertion that
+  the relay's stored bytes and its log hold no plaintext, content type or filename.
+  The startup sweep and the size limits have unit tests in `server/internal/blob` and
+  `server/internal/entries`, but no end-to-end run. There is no `/e2e/` directory; the
+  tests above live beside the code they drive.
 - `SECURITY.md` (how to report a vulnerability). The docs site's security page explains
   the model but is not a reporting policy.
 
@@ -989,8 +994,9 @@ The phase never landed as one PR; its parts arrived piecemeal with other work.
 
 ## Work beyond the phases
 
-Everything after P7 that changed behaviour across areas, in merge order. Each has a plan
-in `docs/internal/plans/` that records its decisions and where the build differs.
+Everything after P7 that changed behaviour across areas, in merge order, then what is
+open. Most have a plan in `docs/internal/plans/` that records the decisions and where the
+build differs.
 
 | Feature | PRs | Status | Plan |
 |---|---|---|---|
@@ -1006,7 +1012,11 @@ in `docs/internal/plans/` that records its decisions and where the build differs
 | Admin REST API with API keys | #64 | ✅ Done | [`admin-rest-api.md`](plans/admin-rest-api.md) |
 | Relay operator URL and out-of-space warnings | #68, #69 | ✅ Done | — |
 | Protocol levels and Hello — relays and apps tell when they no longer fit | #70–#73 | ✅ Done | [`protocol-compatibility.md`](plans/protocol-compatibility.md) |
-| Relay trust hardening — confirmed joins, new keys checked against store links | #54, #55 | 🔍 In review | `relay-trust-hardening.md` (on the #54 branch) |
+| Relay trust hardening, Phase 1 — confirmed joins, new keys checked against store links | #54, #55 | ✅ Done (`v1.5.0`) | [`relay-trust-hardening.md`](plans/relay-trust-hardening.md) §3 |
+| Pairing links open in the desktop app (`tpp://`) | #80 | ✅ Done (after `v1.5.0`) | — |
+| App identifier becomes `com.mark7888.twoplacepaste` | #78, #77 | 🔍 #78 done (`v1.4.1`), #77 in review | [`versioning-releases-and-updates.md`](plans/versioning-releases-and-updates.md) |
+| Fine scopes and roles for admin API keys | #82 | 🔍 In review | [`admin-rest-api.md`](plans/admin-rest-api.md) |
+| Relay trust hardening, Phase 2 — authenticated pairing and membership | — | ▶ Next, not started | [`relay-trust-hardening.md`](plans/relay-trust-hardening.md) §4 |
 
 Smaller app work that needed no plan also landed in this period: file previews in the
 desktop history (#32), save-or-open and share for received files on Android (#28, #56),
@@ -1043,12 +1053,27 @@ page, an API key or the command line. Protocol levels were added to it later (#7
 
 ### Relay trust hardening
 
-🔍 **In review** (#54 spec, #55 implementation, stacked). Closes two ways a modified
-relay could obtain a group key with no user action: an inviter now wraps the key only
-after its user confirms the joining device's name and fingerprint, and a device installs
-a new epoch's key only after the store links lead from it back to the key it holds
-(spec/crypto.md §7.1). It builds on the protocol levels above, because it cannot be made
-fully backwards compatible: the relay and the apps must be updated together.
+🟡 **Phase 1 done** (#54 spec, #55 implementation; shipped in `v1.5.0`). It closes two
+ways a modified relay could obtain a group key with no user action: an inviter now wraps
+the key only after its user confirms the joining device's name and fingerprint, and a
+device installs a new epoch's key only after the store links lead from it back to the key
+it holds (spec/crypto.md §7.1). Every rekey must therefore carry a store link, so apps
+older than `v1.2.0` can no longer revoke devices. The same PRs hold a join for an inviter
+that is offline, and tell the joiner when it is turned down.
+
+▶ **Phase 2 is next and not started.** It makes the wrapped keys prove which device sent
+them and gives every device a certificate, so a joiner can tell who admitted it and a
+forged roster row fails a check instead of relying on the user's eye. It is a full break
+on protocol level 2: the relay refuses every level-1 app at the connection, and a new app
+never falls back to the old pairing, so the relay and all apps are updated together. It
+lands as two PRs, spec and proto first (plan §4.7).
+
+### App identifier
+
+🔍 **In review** (#77). Changes `com.twoplacepaste` to `com.mark7888.twoplacepaste` on
+Android and the desktop. #78 went out first, in `v1.4.1`, so that Macs accept the renamed
+build as an ordinary update; #77 waits until Mac users have had time to install it. On
+Android the renamed app is a separate install, and users pair again.
 
 ---
 
