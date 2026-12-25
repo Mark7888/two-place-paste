@@ -37,6 +37,7 @@ desktop/                Go module: tray service + embedded React UI
   internal/localui      localhost server: token, Origin check, JSON API, events
   internal/clipboard    per-OS clipboard, watcher, self-write suppression
   internal/tray         tray icon and status, menu, notifications
+  internal/applink      tpp:// pairing links: registering the scheme, reading a link
   internal/autostart    launchd agent (macOS), HKCU Run key (Windows)
   internal/update       the auto-updater
   ui/                   the React app; builds into internal/localui/dist

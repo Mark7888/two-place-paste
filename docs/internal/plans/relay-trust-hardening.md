@@ -1,7 +1,8 @@
 # Plan — keep a hostile relay out of pairing and rekeys
 
-**Status:** Phase 1 implemented (#54, #55), not yet in a release. Phase 2 planned; its
-design was checked against `master` and revised on 2026-12-23.
+**Status:** Phase 1 done (#54, #55), shipped in `v1.5.0`. Phase 2 not started; its design
+was checked against `master` and revised on 2026-12-23, and it lands in the two PRs of
+§4.8.
 **Raised by:** a security review of what a modified relay can do. The threat model
 (SPEC §2.1) says the design does not require trusting the server for confidentiality;
 four paths broke that. §1 describes them as they were before Phase 1.
@@ -259,7 +260,7 @@ byte-identical. Below, `lp(x) = u32be(len(x)) || x`, the length prefix `spec/cry
 | `CreateGroupRequest` | `device_cert` for the first device, at epoch 1 |
 | `Device` (roster row) | `cert` |
 | `WrappedKey` (in `RekeyRequest`) | `device_cert` for that device at the new epoch |
-| `RekeyRequest`, `EpochChanged` | `revoked_device_ids`, a list that may be empty (§4.5). It replaces the single `revoked_device_id`, whose number is retired. `DeviceRevoked` is still sent once per device. |
+| `RekeyRequest`, `EpochChanged` | `revoked_device_ids`, a list that may be empty (§4.5). It replaces the single `revoked_device_id`, which stays in the schema, unused at level 2, so that the contract PR builds without touching code. `DeviceRevoked` is still sent once per device. |
 | `WrappedKeyAvailable` | `sender_device_public_key`, stored with the waiting key, so a device that was offline learns it too |
 | new `PairingJoinSettled` (event) | `pairing_token`: the join was answered or abandoned; the others close their dialog |
 | `Capability` | `CAPABILITY_PAIRING_V2 = 1`, advertised in `HelloResponse` by a relay that speaks this phase |
@@ -390,7 +391,7 @@ every app before this phase, level 2 is a Phase 2 app.
 
 Order for an operator: update the relay and every app together. Protocol levels shipped
 in v1.4.0 (2026-11-13); the Phase 2 release should come a while after it, so that few
-apps from before them are still in use. Phase 1 is released on its own before Phase 2.
+apps from before them are still in use. Phase 1 shipped on its own in `v1.5.0`.
 
 None of the relay's refusals protect against a hostile relay, which can simply not make
 them. They keep an honest deployment consistent and tell people what to update. The
@@ -503,47 +504,63 @@ It is the full base URL, scheme included, exactly as the other device's field ta
 
 ### 4.8 Phase 2 work, in landing order
 
-Two PRs again: both contracts together, then the implementation. Both apps switch to
-the Phase 2 protocol in the same PR, so no build on `master` speaks only half of it.
+Two PRs. The first is everything the clients and the relay have to agree on, and changes
+no behaviour. The second is everything else in one go, so no build on `master` speaks
+only half of the new protocol. The numbered steps are commits, in order.
 
-0. **Before either:** release Phase 1.
-1. **Spec and proto** — `spec/crypto.md` 1.6 (§4.1 here, the trusted list and the new-epoch
-   rule of §4.3; its header still says 1.4 and is corrected too), the reference generator
-   in `spec/vectors/gen` and the new vectors; SPEC §2.1, §3.1 (no `POST /<token>`) and
-   §3.2–§3.3; the roster, joining-device and revoked-device rows of §11.4 changed to what
-   this phase guarantees; SPEC §5.3 (level 2, `CAPABILITY_PAIRING_V2`, and the one
-   exception to "a newer app always works with an older relay": no pairing or key change
-   without the capability); the messages of §4.2, with `make proto` and both generated
-   trees.
-2. **Implementation** — after 1 is merged:
-   - Server: store and return certs, proofs, notes and senders; a rekey that revokes any
-     number of devices, or none; `ProtocolMin` and `ProtocolMax` 2 and the capability
-     (§4.4); `POST /<token>` removed; join notices sent and held for every member, joins
-     settled atomically, `PairingJoinSettled` (§4.6). Both stores, Redis and memory. Tests
-     against Redis, including a level-1 connection refused with the 426 body, two members
-     answering one join at once, and a join answered on one member while the others are
-     told it is settled.
-   - Go and TypeScript clients: `proto=2`; wrap v2, proofs, certs and notes against the
-     vectors; the trusted list and verified flag in the stored state, where state from an
-     older app loads as an empty list and an unverified group; the rules of §4.3 with no
-     version-0x01 path left in either client; the capability check of §4.4. Tests: an old
-     relay, a relay that leaves the capability out, a relay that advertises it and then
-     forges, and an old peer each make pairing and rekeys fail rather than fall back; a
-     key from an unlisted sender is held until confirmed; a revoked device with a forged
-     cert under another name is asked about, not installed; a device that missed several
-     rekeys catches up; the interop test in both pairing directions and across a rekey.
-   - The Android demo relay (`mobile/src/core/demo/relay.ts`) and its simulated device
-     speak level 2, or the demo stops pairing.
-   - Desktop and Android: the "not verified" banner, unverified rows, Verify devices
-     (§4.5), the rekey and "new device added" notices, the sender confirmation, the "relay
-     needs updating" message, and join dialogs on every device that close when another
-     device answers (§4.6).
-   - Desktop and Android: the relay address where a code is read, in the phone's scanner
-     too, and the hint on the joining side (§4.7).
-   - Docs site for all of it, with the affected screenshots retaken.
+**PR 1 — contracts and crypto.** Additive: nothing calls it yet, the protocol level stays
+1, and `master` keeps working and can be released.
 
-A Stable release follows 2, with the relay and both apps together (§4.4). This PR is
-large (most of the estimate in §6); it is reviewed in one go, commit by commit.
+1. **Spec text.** `spec/crypto.md` 1.6: §4.1 here, the trusted list and new-epoch rule of
+   §4.3, the roster, joining-device and revoked-device rows of §11.4, and the header,
+   which still says 1.4. SPEC §2.1, §3.1 (no `POST /<token>`), §3.2–§3.3 and §5.3 (level
+   2, `CAPABILITY_PAIRING_V2`, and the one exception to "a newer app always works with an
+   older relay": no pairing or key change without the capability).
+2. **Vectors.** The reference generator in `spec/vectors/gen`, the new suites and
+   `verify.mjs`. The existing suites stay byte-identical.
+3. **Proto.** The messages of §4.2, additions only, with `make proto` and both generated
+   trees. `CAPABILITY_PAIRING_V2` exists but no relay advertises it.
+4. **Crypto primitives** in `pkg/tppclient/tppcrypto` and `mobile/src/core/crypto`: the
+   authenticated wrap, both proofs, certs and the invite note, run against the vectors.
+   They belong here rather than in PR 2 because the Go tests fail on a vector suite no
+   test runs (`TestVectorCorpusIsFullyCovered`), and because two implementations agreeing
+   is the best check on the spec before anything depends on it.
+
+**PR 2 — implementation.** After PR 1 is merged. The commits are for review; the branch
+is only expected to work end to end from step 5 on.
+
+1. **Relay storage** (Redis and memory): certs, proofs, notes and the sender of a waiting
+   key; a rekey that revokes any number of devices, or none; joins held per group; one
+   atomic operation that settles a join (§4.6).
+2. **Relay protocol:** the new fields through the handlers, join notices to every member,
+   `PairingJoinSettled`, epoch checks on an answer, `ProtocolMin` and `ProtocolMax` 2 and
+   the capability (§4.4), `POST /<token>` removed. Tests against Redis, including a
+   level-1 connection refused with the 426 body, two members answering one join at once,
+   and a join answered on one member while the others are told it is settled.
+3. **Go client:** `proto=2`; the trusted list and verified flag in the stored state, where
+   state from an older app loads as an empty list and an unverified group; the V2 codes;
+   the rules of §4.3 and the capability check, with the version-`0x01` wrap path deleted.
+4. **TypeScript client:** the same, plus the Android demo relay
+   (`mobile/src/core/demo/relay.ts`) and its simulated device, or the demo stops pairing.
+5. **Hostile-relay and interop tests,** for both clients. An old relay, one that leaves
+   the capability out, one that advertises it and then forges, and an old peer each make
+   pairing and rekeys fail rather than fall back; a key from an unlisted sender is held
+   until confirmed; a revoked device with a forged cert under another name is asked about,
+   not installed; a device that missed several rekeys catches up; `npm run interop` pairs
+   in both directions and rekeys.
+6. **Desktop:** Verify devices and the "not verified" banner (§4.5), unverified rows, the
+   rekey and "new device added" notices, the sender confirmation, the "relay needs
+   updating" message, join dialogs that close when another device answers (§4.6), and the
+   relay address (§4.7). A pairing link that opens the app (`internal/applink`) sorts the
+   V2 codes into invite and offer like the old ones.
+7. **Android:** the same screens, and the relay address in the scanner too.
+8. **Docs site:** pairing, devices, security, troubleshooting and upgrade pages, the
+   reverse-proxy table, retaken screenshots; the roadmap row.
+
+A Stable release follows PR 2, with the relay and both apps together (§4.4). From the
+merge of PR 2 until then, Beta apps cannot pair or change keys on a released relay, and
+released apps cannot connect to a `beta` relay, so the release should not wait long. PR 2
+is most of the estimate in §6 and is reviewed commit by commit.
 
 ## 5. What stays out of scope
 
