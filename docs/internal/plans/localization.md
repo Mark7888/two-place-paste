@@ -1,7 +1,7 @@
 # Plan — Localization of the desktop and Android apps
 
-**Status:** proposed, for review. Nothing is built yet. §7 records the review
-answers so far; Q5 is still open.
+**Status:** agreed in review; nothing is built yet. §7 records the review
+answers, and no questions remain open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
 (a translation check), `.github/workflows/` (a new `i18n.yml`, in its own PR),
@@ -86,7 +86,7 @@ follow the OS rather than the app's language.
 | D3 | **Keys are nested by area**, written dotted in code: `sync.uploadButton`, `errors.relay.tokenExpired`, `tray.menu.quit`. Interpolation is i18next's `{{name}}`. Plurals use i18next's suffixes (`_one`, `_other`, plus `_few` / `_many` where a language needs them). | Reviewers can find a screen's strings; translators get context from the path. |
 | D4 | **Each file names itself**: a top-level `"_meta": { "name": "Magyar", "englishName": "Hungarian" }`. The picker lists the files it finds, each in its own name. | Adding a language needs no code and no list to edit. |
 | D5 | **Language detection and default.** The best match is: the OS's preferred languages, in order, first by exact tag, then by base language (`hu-HU` → `hu`); else `en`. That match is only a **preselection** in the first-run picker. A saved choice always wins. | As requested: a new user starts in their language, and one tap confirms or changes it. |
-| D6 | **Existing installs stay on English.** Desktop: `Settings.Language` (`"language"`, `omitempty`). When it is empty, the language is `en` if `setup_done` is true, and the OS match while setup is still unfinished. Mobile: the language is the app's Android locale (D13). At startup, if none is set and the device counts as an existing install, `en` is set once. Otherwise the picker is shown. **Existing install** means the `everJoined` entry `DemoGate` already writes (this device has been in a real group at some point), or the device being in a group or holding parked groups now (proposed; §7 Q5). | Matches review answer 3 without a migration step anyone has to run. |
+| D6 | **Existing installs stay on English.** Desktop: `Settings.Language` (`"language"`, `omitempty`). When it is empty, the language is `en` if `setup_done` is true, and the OS match while setup is still unfinished. Mobile: the language is the app's Android locale (D13). At startup, if none is set and the device counts as an existing install, `en` is set once. Otherwise the picker is shown. **Existing install** means the `everJoined` entry `DemoGate` already writes (this device has been in a real group at some point), or the device being in a group or holding parked groups now (§7, A5). | Matches review answer 3 without a migration step anyone has to run. |
 | D7 | **Desktop: the Go service sends codes and parameters, never sentences.** Every message the service produces for a person becomes `{ "code": "sync.autoPaused", "params": { "kind": "image", "bytes": 1048576 } }`, in error bodies, sync results, notices and events. The UI renders it with `t(code, params)`. Parameters are raw values (byte counts, ISO times, `kind` codes); the UI formats them in the chosen language. | Preferred in review. The service and UI ship in one binary, so the local API can change shape in one step with no compatibility period. Sentences built in Go could never be translated well (word order, plurals, Hungarian suffixes on numbers). |
 | D8 | **Desktop catalogs live in Go and are served to the UI.** `desktop/internal/i18n` embeds `locales/*.json` (`go:embed`), renders tray and notification text itself, and serves `GET /api/i18n` (the list: tag + `_meta`) and `GET /api/i18n/{lang}` (one catalog) behind the usual token and Origin checks. The UI loads `en` plus the chosen language at startup and when the language changes. | One copy of the desktop catalog, used by both the tray and the UI. The UI build needs no list of languages, so a new file is picked up with no code change, as asked. |
 | D9 | **Desktop Go renderer is deliberately small**: `{{name}}` interpolation and plural suffixes, with the plural category from `golang.org/x/text/feature/plural` (BSD, `x/text`). It is used only for tray and OS notifications, whose keys stay simple; the UI uses full i18next. A Go test keeps tray keys inside that subset. | No second full i18n library in the binary. |
@@ -269,24 +269,20 @@ Where it runs:
   and in the release notes, and missing keys fall back to English (§4.6).
 - **A4 — Android system language setting.** Adopted: the Android app locale
   is the single source of truth (D13a).
-- **A6 — Local catalog overrides.** Not now. Building to test a translation is
-  fine. Recorded as a follow-up in §8.
-
-### 7.2 Still open
-
-- **Q5 — Mobile "existing install".** The phone has no `setup_done` flag like
+- **A5 — Mobile "existing install".** The phone has no `setup_done` flag like
   the desktop's, so D6 needs another sign that a person has already used the
-  app. The candidates, and who each would show the picker to after updating:
+  app. Chosen: **(b)**.
 
   | Signal | Picker shown after the update to… |
   |---|---|
   | (a) In a group or holding parked groups now | Never paired; **and** used the app but are out of a group right now (left it, revoked, group deleted by the admin) |
-  | (b) (a), or the `everJoined` entry (*proposed*) | Never paired only. `everJoined` is written the first time a device is in a real group (demo groups don't count), and is never removed |
+  | **(b) (a), or the `everJoined` entry — chosen** | Never paired only. `everJoined` is written the first time a device is in a real group (demo groups don't count), and is never removed |
   | (c) A stored device identity | Nobody who opened any earlier build, because the keypair is generated on first launch, before any pairing |
 
-  (b) is proposed. A person who installed but never got past the setup screen
-  hasn't really set the app up, so asking them is consistent with "new users
-  choose". (c) is the strictest reading of "existing installs stay English".
+  A person who installed but never got past the setup screen hasn't really
+  set the app up, so asking them is consistent with "new users choose".
+- **A6 — Local catalog overrides.** Not now. Building to test a translation is
+  fine. Recorded as a follow-up in §8.
 
 ## 8. Follow-ups (not in this plan)
 
