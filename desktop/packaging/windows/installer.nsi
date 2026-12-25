@@ -78,9 +78,9 @@ Section "Uninstall"
 
   ; The login item is this installer's to remove; the user's settings and keys
   ; are not, and are left where they are.
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.twoplacepaste.desktop"
-  ; The name a build on the other side of the app identifier change uses.
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.mark7888.twoplacepaste.desktop"
+  ; The name builds before the app identifier change gave it.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.twoplacepaste.desktop"
   ; The tpp:// links the app registers when it starts (internal/applink), unless
   ; they open another copy of it by now.
   ReadRegStr $0 HKCU "Software\Classes\tpp\shell\open\command" ""
