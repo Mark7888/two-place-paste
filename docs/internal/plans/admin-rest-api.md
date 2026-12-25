@@ -51,7 +51,7 @@ API (no CORS), and managing API keys through the API.
 | D3 | Key format: **`tpp_ak_<id>_<secret>`**. `<id>` is 8 characters of lowercase base32 (40 bits, public, shown in lists, logs and the audit log). `<secret>` is 32 bytes of `crypto/rand` in lowercase base32 (52 characters). | The fixed prefix lets GitHub secret scanning and similar tools spot a leaked key; base32 keeps `_` a safe separator; the id lets the server find the key without scanning and lets logs name it without leaking it. |
 | D4 | Redis stores **SHA-256 of the secret**, never the secret. Comparison is `crypto/subtle.ConstantTimeCompare`. The full key is shown **once**, at creation. | 256 bits of entropy needs no slow hash; a Redis dump does not hand out working keys. |
 | D5 | Keys live in `apikey:<id>` hashes plus an `apikeys` set, **without a Redis TTL**. Expiry is an `expires_at` field checked on every request. | The deployment runs `volatile-lru` (SPEC §4.2): a key with a TTL is evictable, and an evicted API key would silently stop working. Same reason tokens keep their expiry in a field. |
-| D6 | Three scopes: **`read`** (every `GET` except token links and QR codes), **`tokens`** (list, create, revoke creation tokens, and read their links and QR codes), **`admin`** (everything, including purge and delete). A key holds one or more; `admin` implies the other two. | Covers the real uses — monitoring, onboarding automation, full control — without a per-resource matrix. A token link is a credential, so plain `read` does not get it. |
+| D6 | *(Superseded by D28.)* Three scopes: **`read`** (every `GET` except token links and QR codes), **`tokens`** (list, create, revoke creation tokens, and read their links and QR codes), **`admin`** (everything, including purge and delete). A key holds one or more; `admin` implies the other two. | Covers the real uses — monitoring, onboarding automation, full control — without a per-resource matrix. A token link is a credential, so plain `read` does not get it. |
 | D7 | API keys are **created and revoked only from the admin UI (signed-in session) or the `tpp apikey` command**. The API has no key-management endpoints. | A leaked key cannot mint itself a successor or a stronger sibling. |
 | D8 | Expiry is **required**: 30, 90 (default) or 365 days, or never. At most **50** keys, enforced atomically in the create script. | Forgotten keys stop working on their own; the bound keeps the list and the per-key limiter maps small. |
 | D9 | Revoking **deletes** the key at once. Its history stays in the audit log. Expired keys stay listed as expired until deleted, like expired tokens. | Nothing to un-revoke; no cache means revocation takes effect on the next request. |
@@ -73,6 +73,7 @@ API (no CORS), and managing API keys through the API.
 | D25 | Writes made with a key are audited like the UI's, with a new **actor**: `AuditEntry.Actor` is empty for an admin session (so old entries read correctly), `apikey:<id>` for a key (the key's name is shown beside it), `cli` for the command line. Reads are not audited. | The audit log has to answer "who did this" once there is more than one kind of admin. |
 | D26 | Shared logic moves out of the UI handlers into methods that return results and package errors (`errNotFound`, `errConflict`, an `invalidError` with its message). The UI handlers turn those into their sentences, the API handlers into problem codes. | The UI and the API cannot drift apart in what they allow. |
 | D27 | Docs use **`starlight-openapi`** (MIT): it renders the description into native Starlight pages under `/two-place-paste/api/`, with our theme, search and link validator. An **API docs** button in the site header links to it. | Answer 10: no Swagger UI, and it looks like the rest of the docs. |
+| D28 | **Fine scopes**, one per kind of call, as `area:action`: `relay:read`, `relay:sweep`, `groups:read`, `groups:write`, `groups:purge`, `groups:delete`, `tags:read`, `tags:write`, `tokens:read`, `tokens:create`, `tokens:reveal`, `tokens:revoke`, `settings:read`, `settings:write`, `audit:read`. Each operation's security requirement names exactly one. D6's scopes stay valid as **bundles**, expanded in `apikey.Allows`: `read` is the five non-token read scopes (not `tokens:read`, so existing keys gain nothing), `tokens` every `tokens:` scope, `admin` everything including later scopes. **Roles** (monitor, auditor, onboarding, group-operator, maintenance, admin) are presets for the UI and `tpp apikey create --role`; a key stores scopes, never a role, and keys are immutable — new access means a new key. The spec's global default security is `admin`, so an operation added without one is admin-only. | D6's `admin` was the only way to automate any write, so a quota script could also delete groups. Destructive calls get scopes of their own; bundles keep `/api/v1` add-only; storing scopes rather than roles means editing a role never widens an existing key. |
 
 ## 4. Work items
 
@@ -87,26 +88,27 @@ API (no CORS), and managing API keys through the API.
   Tokens, Settings, Audit, Relay) that becomes the reference's sidebar.
 - `api/README.md`: what the folder is, that it is MPL-2.0, and `make api`.
 
-Endpoints (scope in brackets):
+Endpoints, with the scope each needs (D28; D6's bundles map onto these):
 
 | Method and path | Scope |
 |---|---|
 | `GET /openapi.yaml`, `GET /openapi.json` | public |
-| `GET /dashboard` — storage, counts, last sweep | read |
-| `GET /health` — build, uptime, Redis policy, AOF, memory | read |
-| `POST /sweep` | admin |
-| `GET /groups`, `GET /groups/{handle}` (with devices) | read |
-| `PATCH /groups/{handle}` — name, tag, limit, store, store limit | admin |
-| `POST /groups/{handle}/purge`, `POST /groups/{handle}/store/purge`, `DELETE /groups/{handle}` | admin |
-| `GET /tags`, `GET /tags/{name}` | read |
-| `POST /tags`, `PATCH /tags/{name}` (limits), `DELETE /tags/{name}` | admin |
-| `GET /tokens`, `GET /tokens/{handle}` | tokens |
-| `POST /tokens` — returns the creation URL once | tokens |
-| `GET /tokens/{handle}/link`, `GET /tokens/{handle}/qr.png` | tokens |
-| `DELETE /tokens/{handle}` — unused tokens only, else 409 | tokens |
-| `GET /settings` | read |
-| `PATCH /settings` | admin |
-| `GET /audit` | read |
+| `GET /dashboard` — storage, counts, last sweep | relay:read |
+| `GET /health` — build, uptime, Redis policy, AOF, memory | relay:read |
+| `POST /sweep` | relay:sweep |
+| `GET /groups`, `GET /groups/{handle}` (with devices) | groups:read |
+| `PATCH /groups/{handle}` — name, tag, limit, store, store limit | groups:write |
+| `POST /groups/{handle}/purge`, `POST /groups/{handle}/store/purge` | groups:purge |
+| `DELETE /groups/{handle}` | groups:delete |
+| `GET /tags`, `GET /tags/{name}` | tags:read |
+| `POST /tags`, `PATCH /tags/{name}` (limits), `DELETE /tags/{name}` | tags:write |
+| `GET /tokens`, `GET /tokens/{handle}` | tokens:read |
+| `POST /tokens` — returns the creation URL once | tokens:create |
+| `GET /tokens/{handle}/link`, `GET /tokens/{handle}/qr.png` | tokens:reveal |
+| `DELETE /tokens/{handle}` — unused tokens only, else 409 | tokens:revoke |
+| `GET /settings` | settings:read |
+| `PATCH /settings` | settings:write |
+| `GET /audit` | audit:read |
 
 ### 4.2 Store — `server/internal/store`
 

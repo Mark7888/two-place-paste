@@ -8,7 +8,7 @@
       "name": "MPL-2.0",
       "identifier": "MPL-2.0"
     },
-    "description": "The admin API does over HTTP what the relay's [admin page](https://mark7888.github.io/two-place-paste/self-hosting/admin/)\ndoes in a browser: mint creation tokens, watch storage, manage groups, tags and\nsettings, and read the audit log. Like the admin page it never shows content —\nthe relay has none to show.\n\nThe guide, with examples, is [The admin API](https://mark7888.github.io/two-place-paste/self-hosting/api/).\n\n## Authentication\n\nEvery request but the two that return this description carries an API key:\n\n```http\nAuthorization: Bearer tpp_ak_xxxxxxxx_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n```\n\nKeys are created on the admin page's **API keys** screen, or on the relay's host\nwith `tpp apikey create`. The API cannot create, list or revoke keys. A key is\nshown once, when it is created; the relay keeps only a hash of it.\n\nA key has one or more scopes:\n\n| Scope | Allows |\n|---|---|\n| `read` | Every `GET`, except creation-token links and QR codes |\n| `tokens` | Listing, creating and revoking creation tokens, and their links and QR codes |\n| `admin` | Everything, including purging and deleting groups. Implies `read` and `tokens`. |\n\n## Rate limits\n\nEach key has its own budget, refilled continuously: by default 10 reads a second\nwith bursts of 60, and 2 changes a second with bursts of 10. Every authenticated\nresponse carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`\n(seconds until the budget is full again). A request over the budget gets `429`\nwith `Retry-After`. Failed authentication is limited per client address as well.\n\n## Errors\n\nErrors are `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457))\nwith a stable `code` to branch on: `unauthorized`, `forbidden`, `not_found`,\n`invalid_request`, `conflict`, `rate_limited`, `unavailable` or `internal`. The\n`detail` sentence is for people and may change.\n\n## Names\n\nA group's id is the creation token that made it, which is a credential, so the\nAPI never shows one. Groups and tokens are named by a **handle** instead: an\nopaque string the relay derives from the id. A token and the group it created\nhave the same handle. Tags are named by their name.\n\n## Changes and versions\n\nWithin `/api/v1`, changes only add: new endpoints, new optional request fields,\nnew response fields and new error codes. Ignore fields you do not know. Anything\nthat would break a caller waits for `/api/v2`.\n\nDestructive calls — purging and deleting — happen at once. There is no\nconfirmation step and no undo.\n"
+    "description": "The admin API does over HTTP what the relay's [admin page](https://mark7888.github.io/two-place-paste/self-hosting/admin/)\ndoes in a browser: mint creation tokens, watch storage, manage groups, tags and\nsettings, and read the audit log. Like the admin page it never shows content —\nthe relay has none to show.\n\nThe guide, with examples, is [The admin API](https://mark7888.github.io/two-place-paste/self-hosting/api/).\n\n## Authentication\n\nEvery request but the two that return this description carries an API key:\n\n```http\nAuthorization: Bearer tpp_ak_xxxxxxxx_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n```\n\nKeys are created on the admin page's **API keys** screen, or on the relay's host\nwith `tpp apikey create`. The API cannot create, list or revoke keys. A key is\nshown once, when it is created; the relay keeps only a hash of it.\n\nA key has one or more scopes. Each call needs one, named in its reference as\n`area:action`; a key without it gets `403` with the code `forbidden`.\n\n| Scope | Allows |\n|---|---|\n| `relay:read` | The dashboard and the relay's health |\n| `relay:sweep` | Starting a sweep of expired blobs |\n| `groups:read` | Listing groups and reading one, with its devices |\n| `groups:write` | Changing a group's name, tag, storage limit and store |\n| `groups:purge` | Purging a group's entries or its store. Destructive. |\n| `groups:delete` | Deleting a group. Destructive. |\n| `tags:read` | Listing tags and reading one |\n| `tags:write` | Creating, changing and deleting tags |\n| `tokens:read` | Listing creation tokens and reading one, never its link |\n| `tokens:create` | Creating a creation token, whose response carries its link once |\n| `tokens:reveal` | Reading an existing token's link and QR code |\n| `tokens:revoke` | Revoking an unused creation token |\n| `settings:read` | Reading the settings |\n| `settings:write` | Changing the settings |\n| `audit:read` | Reading the audit log |\n\nKeys of the first release carry three broader scopes, which still work and can\nstill be given: `read` is `relay:read`, `groups:read`, `tags:read`,\n`settings:read` and `audit:read`; `tokens` is every `tokens:` scope; `admin` is\neverything, including scopes added later. A key's scopes are fixed when it is\ncreated: to change them, create a new key and revoke the old one.\n\n## Rate limits\n\nEach key has its own budget, refilled continuously: by default 10 reads a second\nwith bursts of 60, and 2 changes a second with bursts of 10. Every authenticated\nresponse carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`\n(seconds until the budget is full again). A request over the budget gets `429`\nwith `Retry-After`. Failed authentication is limited per client address as well.\n\n## Errors\n\nErrors are `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457))\nwith a stable `code` to branch on: `unauthorized`, `forbidden`, `not_found`,\n`invalid_request`, `conflict`, `rate_limited`, `unavailable` or `internal`. The\n`detail` sentence is for people and may change.\n\n## Names\n\nA group's id is the creation token that made it, which is a credential, so the\nAPI never shows one. Groups and tokens are named by a **handle** instead: an\nopaque string the relay derives from the id. A token and the group it created\nhave the same handle. Tags are named by their name.\n\n## Changes and versions\n\nWithin `/api/v1`, changes only add: new endpoints, new optional request fields,\nnew response fields and new error codes. Ignore fields you do not know. Anything\nthat would break a caller waits for `/api/v2`.\n\nDestructive calls — purging and deleting — happen at once. There is no\nconfirmation step and no undo.\n"
   },
   "externalDocs": {
     "description": "The admin API guide",
@@ -23,7 +23,7 @@
   "security": [
     {
       "apiKey": [
-        "read"
+        "admin"
       ]
     }
   ],
@@ -66,6 +66,13 @@
         "operationId": "getDashboard",
         "summary": "Get the dashboard",
         "description": "Counts and storage, as on the admin page's dashboard.",
+        "security": [
+          {
+            "apiKey": [
+              "relay:read"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "The dashboard.",
@@ -97,6 +104,13 @@
         "operationId": "getHealth",
         "summary": "Get the relay's health",
         "description": "The running build and whether Redis is set up the way the relay needs it\n(eviction policy and AOF).\n",
+        "security": [
+          {
+            "apiKey": [
+              "relay:read"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "The relay's health.",
@@ -131,7 +145,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "relay:sweep"
             ]
           }
         ],
@@ -169,6 +183,13 @@
         "operationId": "listGroups",
         "summary": "List groups",
         "description": "One page of the groups, searched, filtered and sorted.",
+        "security": [
+          {
+            "apiKey": [
+              "groups:read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/Q"
@@ -253,6 +274,13 @@
         "operationId": "getGroup",
         "summary": "Get a group",
         "description": "A group with its devices and its storage and store limits.",
+        "security": [
+          {
+            "apiKey": [
+              "groups:read"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "The group.",
@@ -288,7 +316,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "groups:write"
             ]
           }
         ],
@@ -351,7 +379,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "groups:delete"
             ]
           }
         ],
@@ -390,7 +418,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "groups:purge"
             ]
           }
         ],
@@ -439,7 +467,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "groups:purge"
             ]
           }
         ],
@@ -480,6 +508,13 @@
         "operationId": "listTags",
         "summary": "List tags",
         "description": "One page of the tags, with the groups, devices and storage under each.",
+        "security": [
+          {
+            "apiKey": [
+              "tags:read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/Q"
@@ -541,7 +576,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "tags:write"
             ]
           }
         ],
@@ -596,6 +631,13 @@
         ],
         "operationId": "getTag",
         "summary": "Get a tag",
+        "security": [
+          {
+            "apiKey": [
+              "tags:read"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "The tag.",
@@ -631,7 +673,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "tags:write"
             ]
           }
         ],
@@ -686,7 +728,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "tags:write"
             ]
           }
         ],
@@ -719,7 +761,7 @@
         "security": [
           {
             "apiKey": [
-              "tokens"
+              "tokens:read"
             ]
           }
         ],
@@ -796,7 +838,7 @@
         "security": [
           {
             "apiKey": [
-              "tokens"
+              "tokens:create"
             ]
           }
         ],
@@ -856,7 +898,7 @@
         "security": [
           {
             "apiKey": [
-              "tokens"
+              "tokens:read"
             ]
           }
         ],
@@ -895,7 +937,7 @@
         "security": [
           {
             "apiKey": [
-              "tokens"
+              "tokens:revoke"
             ]
           }
         ],
@@ -937,7 +979,7 @@
         "security": [
           {
             "apiKey": [
-              "tokens"
+              "tokens:reveal"
             ]
           }
         ],
@@ -983,7 +1025,7 @@
         "security": [
           {
             "apiKey": [
-              "tokens"
+              "tokens:reveal"
             ]
           }
         ],
@@ -1021,6 +1063,13 @@
         ],
         "operationId": "getSettings",
         "summary": "Get the settings",
+        "security": [
+          {
+            "apiKey": [
+              "settings:read"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "The settings.",
@@ -1052,7 +1101,7 @@
         "security": [
           {
             "apiKey": [
-              "admin"
+              "settings:write"
             ]
           }
         ],
@@ -1100,6 +1149,13 @@
         "operationId": "listAudit",
         "summary": "List audit entries",
         "description": "One page of the audit log, newest first by default.",
+        "security": [
+          {
+            "apiKey": [
+              "audit:read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/Q"

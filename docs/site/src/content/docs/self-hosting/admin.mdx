@@ -240,10 +240,13 @@ group's page.
 ## API keys
 
 **API keys** creates, lists and revokes the keys of the [admin API](/two-place-paste/self-hosting/api/),
-which lets scripts do over HTTP what these screens do. Give a key a name, its scopes (`read`,
-`tokens` or `admin`) and when it expires, and press **Create key**: the key is shown once, in a
-dialog, and never again. The list shows each key's scopes, its id, when it expires and when and
-from where it was last used; **Revoke** stops a key at once. Keys made on the relay's host with
+which lets scripts do over HTTP what these screens do. Give a key a name, its **Access** — a
+[role](/two-place-paste/self-hosting/api/#roles) such as **Monitor** or **Group operator**, or
+**Custom** [scopes](/two-place-paste/self-hosting/api/#scopes), ticked by area — and when it
+expires, and press **Create key**: the key is shown once, in a dialog, and never again. Scopes that
+delete data are marked **Deletes data**. The list shows each key's role or scopes, its id, when it
+expires and when and from where it was last used; **Revoke** stops a key at once. A key's access
+cannot be changed afterwards: create a new key and revoke the old one. Keys made on the relay's host with
 `tpp apikey create` appear here too. See [The admin API](/two-place-paste/self-hosting/api/).
 
 ## Settings

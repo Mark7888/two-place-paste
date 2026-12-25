@@ -25,27 +25,31 @@ itself, so a leaked key cannot make itself a successor.
 
 <Steps>
 
-1. Open **API keys**. Type a name that says what the key is for, choose its
-   [scopes](#scopes) and when it expires: in 30 days, 90 days (the default), a year, or never.
+1. Open **API keys**. Type a name that says what the key is for, choose its **Access** — a
+   [role](#roles), or **Custom** to tick [scopes](#scopes) one by one — and when it expires: in
+   30 days, 90 days (the default), a year, or never. Picking a role ticks its scopes; changing a
+   tick by hand makes the key custom.
 2. Press **Create key**. The key opens in a dialog: **Copy** it now. It is shown this once; the
    relay keeps only a hash of it, so nobody can show it to you again.
 
 </Steps>
 
-<Image src={keys} alt="The API keys screen with a new key shown once in a dialog" class="screenshot" />
+<Image src={keys} alt="The API keys screen: a new key's access set to the Group operator role, its scopes ticked by area, and the list of keys with their roles" class="screenshot" />
 
 **On the relay's host**, with the `tpp` command, which reads the same configuration as the relay
 and needs no restart of it:
 
 ```sh
 # Docker Compose
-docker compose exec tpp tpp apikey create --name "Backup script" --scope read --expires 90
-# From source
-./tpp apikey create --name "Backup script" --scope read,tokens --expires never
+docker compose exec tpp tpp apikey create --name "Uptime check" --role monitor --expires 90
+# From source, with scopes of your own
+./tpp apikey create --name "Quota script" --scope groups:read,groups:write --expires never
 ```
 
 The key is the only thing printed on standard output, so `KEY=$(tpp apikey create …)` works.
-`tpp apikey list` shows every key without its secret, and `tpp apikey revoke ID` revokes one.
+Give `--role` or `--scope`, not both. `tpp apikey help` lists the roles and scopes, `tpp apikey list`
+shows every key with its role, if it has one, and without its secret, and `tpp apikey revoke ID`
+revokes one.
 
 A relay holds at most 50 keys. A key looks like `tpp_ak_xxxxxxxx_xxxx…`: the eight characters after
 `tpp_ak_` are its public **id**, which names it in lists and the audit log; the rest is the secret.
@@ -54,14 +58,56 @@ somewhere it should not be.
 
 ## Scopes
 
+Each call needs one scope, named `area:action`; the [reference](/two-place-paste/api/) shows it
+on every endpoint. A key without it gets `403` with the code `forbidden`.
+
 | Scope | Allows |
 |---|---|
-| `read` | Every `GET`: dashboard, health, groups, tags, settings and the audit log. Not creation-token links or QR codes. |
-| `tokens` | Listing, creating and revoking creation tokens, and their links and QR codes. |
-| `admin` | Everything, including purging and deleting groups. Includes `read` and `tokens`. |
+| `relay:read` | The dashboard and the relay's health. |
+| `relay:sweep` | Starting a sweep of expired blobs now. |
+| `groups:read` | Listing groups and reading one, with its devices and storage. |
+| `groups:write` | Changing a group's name, tag, storage limit and store. |
+| `groups:purge` | Purging a group's entries or its store; the group stays. **Deletes data.** |
+| `groups:delete` | Deleting a group with everything in it. **Deletes data.** |
+| `tags:read` | Listing tags and reading one. |
+| `tags:write` | Creating, changing and deleting tags. |
+| `tokens:read` | Listing creation tokens and reading one: name, note, tag and status, never its link. |
+| `tokens:create` | Creating a creation token. The response carries its link, once. |
+| `tokens:reveal` | Reading an existing token's link and QR code. |
+| `tokens:revoke` | Revoking an unused creation token. |
+| `settings:read` | Reading the settings. |
+| `settings:write` | Changing the settings. |
+| `audit:read` | Reading the audit log. |
 
-Give each key the least it needs: a monitoring check needs `read`, an onboarding script `tokens`.
-A token's link is a credential — it creates a group — so `read` alone does not get it.
+Give each key the least it needs. A token's link is a credential — it creates a group — so
+`tokens:reveal` is a scope of its own, and none of the read-only roles has it.
+
+A key's scopes are fixed when it is created. To give a script other access, create a new key with
+it, switch the script over, and revoke the old key.
+
+### Roles
+
+A role is a ready-made list of scopes. The key stores the scopes; the list shows the role's name
+for any key whose scopes are exactly a role's.
+
+| Role | Scopes | For |
+|---|---|---|
+| Monitor (`monitor`) | `relay:read`, `audit:read` | Uptime and metrics checks. |
+| Auditor (`auditor`) | every `:read` scope | Read-only dashboards and reviews; no token links. |
+| Onboarding (`onboarding`) | `tags:read` and every `tokens:` scope | Scripts that hand out creation tokens. |
+| Group operator (`group-operator`) | `groups:read`, `groups:write`, `tags:read` | Changing limits, tags and stores; cannot delete anything. |
+| Maintenance (`maintenance`) | `relay:read`, `relay:sweep`, `groups:read`, `groups:purge` | Cleanup jobs. |
+| Full admin (`admin`) | `admin` | Everything, including deleting groups and changing settings. |
+
+### Keys from before fine scopes
+
+Keys made before scopes were split up hold `read`, `tokens` or `admin`. They keep working exactly
+as before, and these three can still be given with `--scope`:
+
+- `read` is `relay:read`, `groups:read`, `tags:read`, `settings:read` and `audit:read` — no
+  token endpoints at all.
+- `tokens` is every `tokens:` scope.
+- `admin` is everything, including any scope a later release adds.
 
 ## Use it
 

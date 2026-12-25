@@ -1,5 +1,5 @@
 import { useCallback, useId, useState } from "react";
-import { api, type ApiKey, type ApiKeyList, type ApiScope, type NewApiKey } from "../api";
+import { api, type ApiKey, type ApiKeyList, type ApiRole, type ApiScope, type ApiScopeInfo, type NewApiKey } from "../api";
 import { ApiKeyDialog, type ShownApiKey } from "../components/ApiKeyDialog";
 import { Badge } from "../components/Badge";
 import { Dash } from "../components/Dash";
@@ -12,12 +12,12 @@ import { apiDocsURL } from "../lib/paths";
 
 const defaultSort: DefaultSort = { key: "created", dir: "desc" };
 
-/** What each scope allows, as the create form explains it. */
-const scopeText: Record<ApiScope, string> = {
-  read: "Read the dashboard, groups, tags, settings and audit log.",
-  tokens: "List, create and revoke creation tokens, and read their links.",
-  admin: "Everything, including deleting groups. Includes read and tokens.",
-};
+/** A key with more scopes than this, and no role, shows a count instead of
+ *  a badge per scope, which would crowd the row. */
+const maxScopeBadges = 3;
+
+/** The scope that stands for everything; the Full admin role holds only it. */
+const adminScope = "admin";
 
 const lifetimes: { days: number; label: string }[] = [
   { days: 30, label: "30 days" },
@@ -60,12 +60,7 @@ export function ApiKeysPage() {
       render: (k) => (
         <span className="stack">
           <span>
-            {k.name}{" "}
-            {k.scopes.map((s) => (
-              <span key={s}>
-                <Badge kind={s === "admin" ? "warn" : "open"}>{s}</Badge>{" "}
-              </span>
-            ))}
+            {k.name} <KeyAccess apiKey={k} roles={meta?.roles ?? []} scopes={meta?.scopes ?? []} />
           </span>
           <span className="muted note">
             <code>{k.id}</code>
@@ -126,14 +121,18 @@ export function ApiKeysPage() {
         it is created; the relay keeps only a hash of it. See the <a href={apiDocsURL}>API docs</a>.
       </p>
 
-      <CreateKeyForm
-        key={created}
-        defaultDays={meta?.default_expiry_days ?? 90}
-        full={full}
-        max={meta?.max ?? 50}
-        action={action}
-        onCreate={create}
-      />
+      {meta && (
+        <CreateKeyForm
+          key={created}
+          defaultDays={meta.default_expiry_days}
+          full={full}
+          max={meta.max}
+          roles={meta.roles}
+          scopes={meta.scopes}
+          action={action}
+          onCreate={create}
+        />
+      )}
 
       <SmartTable<ApiKey, ApiKeyList>
         id="api-keys"
@@ -159,25 +158,76 @@ export function ApiKeysPage() {
   );
 }
 
+/** KeyAccess shows what a key may do: its role, or else its scopes. */
+function KeyAccess({ apiKey: k, roles, scopes }: { apiKey: ApiKey; roles: ApiRole[]; scopes: ApiScopeInfo[] }) {
+  const role = roles.find((r) => r.name === k.role);
+  if (role) return <Badge kind={k.role === adminScope ? "warn" : "open"}>{role.label}</Badge>;
+  const risky = (s: ApiScope) => s === adminScope || scopes.some((i) => i.name === s && i.destructive);
+  if (k.scopes.length > maxScopeBadges) {
+    return (
+      <span title={k.scopes.join(", ")}>
+        <Badge kind={k.scopes.some(risky) ? "warn" : "open"}>custom: {k.scopes.length} scopes</Badge>
+      </span>
+    );
+  }
+  return (
+    <>
+      {k.scopes.map((s) => (
+        <span key={s}>
+          <Badge kind={risky(s) ? "warn" : "open"}>{s}</Badge>{" "}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** sameScopes reports whether two lists hold the same scopes, in any order. */
+function sameScopes(a: ApiScope[], b: ApiScope[]) {
+  return a.length === b.length && a.every((s) => b.includes(s));
+}
+
+const custom = "custom";
+
 function CreateKeyForm({
   defaultDays,
   full,
   max,
+  roles,
+  scopes: catalog,
   action,
   onCreate,
 }: {
   defaultDays: number;
   full: boolean;
   max: number;
+  roles: ApiRole[];
+  scopes: ApiScopeInfo[];
   action: Action;
   onCreate: (key: NewApiKey) => void;
 }) {
   const [name, setName] = useState("");
-  const [scopes, setScopes] = useState<ApiScope[]>(["read"]);
+  // A new key starts as the role with the least access; picking a role fills
+  // in its scopes, and changing a scope by hand makes the key custom unless
+  // the result happens to be a role again.
+  const [mode, setMode] = useState(roles[0]?.name ?? custom);
+  const [scopes, setScopes] = useState<ApiScope[]>(roles[0]?.scopes ?? []);
   const [days, setDays] = useState(defaultDays);
   const id = useId();
-  const toggle = (s: ApiScope, on: boolean) =>
-    setScopes((cur) => (on ? [...cur.filter((x) => x !== s), s] : cur.filter((x) => x !== s)));
+  const everything = scopes.includes(adminScope);
+  const role = roles.find((r) => r.name === mode);
+
+  const pick = (value: string) => {
+    setMode(value);
+    const r = roles.find((x) => x.name === value);
+    if (r) setScopes(r.scopes);
+    else if (everything) setScopes([]);
+  };
+  const toggle = (s: ApiScope, on: boolean) => {
+    const next = on ? [...scopes.filter((x) => x !== s), s] : scopes.filter((x) => x !== s);
+    setScopes(next);
+    setMode(roles.find((r) => sameScopes(r.scopes, next))?.name ?? custom);
+  };
+  const areas = [...new Set(catalog.map((s) => s.area))];
 
   return (
     <form
@@ -206,17 +256,18 @@ function CreateKeyForm({
       </div>
       {full && <span className="hint">There are already {max} keys. Revoke one you no longer use first.</span>}
       <div className="form-grid">
-        <fieldset className="field scopes">
-          <legend>Scopes</legend>
-          {(Object.keys(scopeText) as ApiScope[]).map((s) => (
-            <label key={s} className="check">
-              <input type="checkbox" checked={scopes.includes(s)} onChange={(e) => toggle(s, e.target.checked)} />
-              <span>
-                <strong>{s}</strong> <span className="muted">{scopeText[s]}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <div className="field">
+          <label htmlFor={`${id}-role`}>Access</label>
+          <select id={`${id}-role`} value={mode} onChange={(e) => pick(e.target.value)}>
+            {roles.map((r) => (
+              <option key={r.name} value={r.name}>
+                {r.label}
+              </option>
+            ))}
+            <option value={custom}>Custom</option>
+          </select>
+          <span className="hint">{role ? role.text : "Only the scopes ticked below."}</span>
+        </div>
         <div className="field">
           <label htmlFor={`${id}-expires`}>Expires</label>
           <select id={`${id}-expires`} value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -226,8 +277,38 @@ function CreateKeyForm({
               </option>
             ))}
           </select>
+          <span className="hint">
+            A key's access never changes: to change it, create a new key and revoke this one.
+          </span>
         </div>
       </div>
+      <fieldset className="scopes">
+        <legend>Scopes</legend>
+        {everything && <span className="hint">Full admin holds every scope, including any a later release adds.</span>}
+        <div className="scope-areas">
+          {areas.map((area) => (
+            <div key={area} className="scope-area" role="group" aria-label={area}>
+              <span className="scope-area-name">{area}</span>
+              {catalog
+                .filter((s) => s.area === area)
+                .map((s) => (
+                  <label key={s.name} className="check">
+                    <input
+                      type="checkbox"
+                      checked={everything || scopes.includes(s.name)}
+                      disabled={everything}
+                      onChange={(e) => toggle(s.name, e.target.checked)}
+                    />
+                    <span>
+                      <code>{s.name}</code> {s.destructive && <Badge kind="warn">deletes data</Badge>}{" "}
+                      <span className="muted">{s.text}</span>
+                    </span>
+                  </label>
+                ))}
+            </div>
+          ))}
+        </div>
+      </fieldset>
     </form>
   );
 }
