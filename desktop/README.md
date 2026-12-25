@@ -50,6 +50,7 @@ environment.
 | `internal/sensitive` | What counts as sensitive: the OS marker, built-in detectors and the user's filters (`docs/internal/plans/auto-upload-filters.md`). |
 | `internal/tray` | Tray icon, its status glyphs, the menu, notifications (the sync-direction and protected-entry prompts), and the visible bind failure. |
 | `internal/autostart` | launchd agent (macOS) and the HKCU Run key (Windows). |
+| `internal/applink` | `tpp://pair#<code>` links (SPEC §6a): registering the scheme, reading a link. |
 | `internal/config` | The settings file. Non-secret by design: the port must be editable by hand. |
 | `internal/update` | The auto-updater: Stable, Beta and Nightly sources, manifest signatures, the in-place swap. |
 | `internal/buildinfo` | The version CI stamps into the binary. |
@@ -101,7 +102,7 @@ UI is the only place to do it. A paired device starts quietly into the tray: it
 is a background service, and one that throws a browser tab at you on every
 login is one you turn off. The tray's "Open UI" is how you reach it after that.
 
-Two other launches open it, because each is someone asking for the app:
+Three other launches open it, because each is someone asking for the app:
 
 - **Starting the app while it runs.** Only one copy runs (the second cannot
   bind the port), so the second asks the first to open the UI and exits. On
@@ -113,6 +114,15 @@ Two other launches open it, because each is someone asking for the app:
   use it, and it opens at most one tab every 2 seconds. On macOS, opening a
   running app does not start a second process at all: the running one gets a
   reopen Apple Event, which the tray handles the same way.
+- **Opening a pairing link.** The app registers `tpp://` for the current user
+  on every start, so an update is enough to get it: under
+  `HKCU\Software\Classes\tpp` on Windows, and on macOS through
+  `CFBundleURLTypes` in `Info.plist`, which it asks Launch Services to read
+  again. Windows starts a second process with the link as its argument, and
+  that sends the code along in its `POST /instance/show`; macOS sends the
+  running app a "get URL" Apple Event. Either way the UI opens with the code
+  filled in and nothing done with it. A local build does not register, so it
+  never takes the links from the installed app.
 - **An update or rollback started from the UI**, which relaunches with
   `--show-ui` (internal/update). An automatic update opens nothing.
 

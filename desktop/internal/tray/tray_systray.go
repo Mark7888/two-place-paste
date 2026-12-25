@@ -57,6 +57,9 @@ func run(ctx context.Context, t *Tray, opts Options) {
 		}
 		runMenu(ctx, t, opts)
 	}
+	if opts.OpenLink != nil {
+		watchLinks(opts.OpenLink)
+	}
 	systray.Run(onReady, func() {})
 }
 

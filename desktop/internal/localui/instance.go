@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/applink"
 )
 
 // One copy of the service runs at a time: the second one cannot bind the
@@ -27,6 +29,9 @@ import (
 // a file only this user can read, and that key does one thing — open the app
 // in this user's own browser. Whoever sends it learns nothing; the URL with
 // the launch token goes to the browser, not back to them.
+//
+// On Windows a tpp:// link starts a second copy too, so the request may carry
+// that link's pairing code (internal/applink). The page only shows it.
 
 // InstanceKeyFile is the name of the instance key's file, beside the settings.
 const InstanceKeyFile = "instance.key"
@@ -75,9 +80,10 @@ func removeInstanceKey(path, key string) {
 }
 
 // ShowRunning asks the copy running on port to open the app in the browser,
-// with the instance key in the file at keyPath. It returns ErrNotRunning when
+// with the instance key in the file at keyPath. code is the pairing code of
+// the link this process was started for, or empty. It returns ErrNotRunning when
 // there is no key or nothing answered as a running copy would.
-func ShowRunning(ctx context.Context, keyPath string, port int) error {
+func ShowRunning(ctx context.Context, keyPath string, port int, code string) error {
 	b, err := os.ReadFile(keyPath)
 	if err != nil {
 		return fmt.Errorf("%w: read the instance key: %w", ErrNotRunning, err)
@@ -90,7 +96,7 @@ func ShowRunning(ctx context.Context, keyPath string, port int) error {
 	ctx, cancel := context.WithTimeout(ctx, showTimeout)
 	defer cancel()
 	u := "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) + instancePath
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, strings.NewReader(code))
 	if err != nil {
 		return fmt.Errorf("localui: build the request to show the running copy: %w", err)
 	}
@@ -113,12 +119,16 @@ func ShowRunning(ctx context.Context, keyPath string, port int) error {
 // shower opens the app when a second copy asks, at most once per showInterval.
 type shower struct {
 	key string
-	// show opens the app. It must not block: it runs in the request.
-	show func()
+	// show opens the app, on a pairing code unless it is empty. It must not
+	// block: it runs in the request.
+	show func(code string)
 	now  func() time.Time
 
 	mu   sync.Mutex
 	last time.Time
+	// lastCode is the code of the last open, so a link opened right after
+	// the app is not taken for a repeat of it.
+	lastCode string
 }
 
 // ServeHTTP answers a second copy's request to show the app.
@@ -138,15 +148,21 @@ func (sh *shower) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "missing or invalid instance key")
 		return
 	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, applink.MaxCode+1))
+	code := string(b)
+	if err != nil || (code != "" && !applink.ValidCode(code)) {
+		writeError(w, http.StatusBadRequest, "not a pairing code")
+		return
+	}
 	sh.mu.Lock()
 	now := sh.now()
-	due := sh.last.IsZero() || now.Sub(sh.last) >= showInterval
+	due := sh.last.IsZero() || now.Sub(sh.last) >= showInterval || (code != "" && code != sh.lastCode)
 	if due {
-		sh.last = now
+		sh.last, sh.lastCode = now, code
 	}
 	sh.mu.Unlock()
 	if due {
-		sh.show()
+		sh.show(code)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

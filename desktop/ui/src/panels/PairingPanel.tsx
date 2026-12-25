@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { api, type Invite, type Offer, type OfferPlan, type Status } from "../api";
 import { useExpiry, when } from "../format";
+import type { LinkedCode } from "../link";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 
@@ -22,7 +23,19 @@ import { Modal } from "../components/Modal";
 // Unpaired, it can show an offer of its own — which is how a desktop with no
 // camera pairs from a phone that is already in a group — or take a code from a
 // device that is.
-export function PairingPanel({ status, onChanged }: { status: Status | null; onChanged: () => void }) {
+export function PairingPanel({
+  status,
+  onChanged,
+  linked,
+  onLinkedDone,
+}: {
+  status: Status | null;
+  onChanged: () => void;
+  /** The code of the pairing link that opened the app, if one did. */
+  linked: LinkedCode | null;
+  /** onLinkedDone forgets it: it was used, or the user dismissed it. */
+  onLinkedDone: () => void;
+}) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -37,6 +50,9 @@ export function PairingPanel({ status, onChanged }: { status: Status | null; onC
   };
 
   const inGroup = status?.in_group ?? false;
+  // A code of the other kind has no field to go in here; the notice says so.
+  const forJoin = linked && linked.kind !== "offer" ? linked.code : "";
+  const forAccept = linked && linked.kind !== "invite" ? linked.code : "";
 
   return (
     <>
@@ -60,10 +76,25 @@ export function PairingPanel({ status, onChanged }: { status: Status | null; onC
         </div>
       ) : null}
 
+      {linked && status ? (
+        <LinkedNotice
+          usable={(inGroup ? forAccept : forJoin) !== ""}
+          inGroup={inGroup}
+          multiGroup={status.multi_group ?? false}
+          onDismiss={onLinkedDone}
+        />
+      ) : null}
+
       {inGroup ? (
         <>
           <InvitePanel guard={guard} setNotice={setNotice} />
-          <AcceptOfferPanel guard={guard} setNotice={setNotice} onChanged={onChanged} />
+          <AcceptOfferPanel
+            guard={guard}
+            setNotice={setNotice}
+            onChanged={onChanged}
+            linkedCode={forAccept}
+            onAccepted={onLinkedDone}
+          />
         </>
       ) : (
         <>
@@ -73,12 +104,66 @@ export function PairingPanel({ status, onChanged }: { status: Status | null; onC
             setNotice={setNotice}
             onChanged={onChanged}
             fingerprint={status?.fingerprint ?? ""}
+            linkedCode={forJoin}
+            onJoined={onLinkedDone}
           />
           <CreateGroupPanel guard={guard} setNotice={setNotice} onChanged={onChanged} />
         </>
       )}
     </>
   );
+}
+
+/** LinkedNotice says what the pairing link that opened the app is for, and
+ *  what to do when this device cannot use it as it is. */
+function LinkedNotice({
+  usable,
+  inGroup,
+  multiGroup,
+  onDismiss,
+}: {
+  usable: boolean;
+  inGroup: boolean;
+  multiGroup: boolean;
+  onDismiss: () => void;
+}) {
+  const text = usable
+    ? inGroup
+      ? "The code from the pairing link is filled in below. Press Connect if you opened that link to add a device of yours."
+      : "The code from the pairing link is filled in below. Press Join if the link came from a device of yours."
+    : inGroup
+      ? "That pairing link is for joining a group, and this device is already in one. " +
+        (multiGroup
+          ? "To join the other group as well, use “Add a group…” in the Groups tab."
+          : "To move it to the other group, first use “Leave the group…” in Settings.")
+      : "That pairing link is from a device that is not in a group either. Open it on a device that is already in the group.";
+
+  return (
+    <div className={`notice ${usable ? "info" : "warn"}`} role="status">
+      <Icon name={usable ? "link" : "alert"} />
+      <span className="grow">{text}</span>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Dismiss"
+        title="Dismiss"
+        onClick={onDismiss}
+      >
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  );
+}
+
+/** useLinkedCode is a code field's text. A link's code fills it, and scrolls
+ *  the field into view: it is halfway down the tab. */
+function useLinkedCode(linkedCode: string) {
+  const [value, setValue] = useState(linkedCode);
+  const field = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    if (linkedCode) field.current?.scrollIntoView({ block: "center" });
+  }, [linkedCode]);
+  return { value, setValue, field };
 }
 
 type Guard = (fn: () => Promise<void>) => Promise<void>;
@@ -209,12 +294,16 @@ function AcceptOfferPanel({
   guard,
   setNotice,
   onChanged,
+  linkedCode,
+  onAccepted,
 }: {
   guard: Guard;
   setNotice: SetNotice;
   onChanged: () => void;
+  linkedCode: string;
+  onAccepted: () => void;
 }) {
-  const [code, setCode] = useState("");
+  const { value: code, setValue: setCode, field } = useLinkedCode(linkedCode);
   const [plan, setPlan] = useState<OfferPlan | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -226,6 +315,7 @@ function AcceptOfferPanel({
           For a device that cannot read this screen. It shows a code; paste it below.
         </p>
         <textarea
+          ref={field}
           className="mono"
           value={code}
           onChange={(e) => {
@@ -271,6 +361,7 @@ function AcceptOfferPanel({
                     const device = await api.confirmAcceptOffer(plan.id);
                     setPlan(null);
                     setCode("");
+                    onAccepted();
                     setNotice(`${device.name} was added to the group.`);
                     onChanged();
                   } finally {
@@ -390,13 +481,17 @@ function JoinPanel({
   setNotice,
   onChanged,
   fingerprint,
+  linkedCode,
+  onJoined,
 }: {
   guard: Guard;
   setNotice: SetNotice;
   onChanged: () => void;
   fingerprint: string;
+  linkedCode: string;
+  onJoined: () => void;
 }) {
-  const [payload, setPayload] = useState("");
+  const { value: payload, setValue: setPayload, field } = useLinkedCode(linkedCode);
   const [waiting, setWaiting] = useState(false);
   // The join in flight, so Cancel (or leaving this tab) can give it up: the
   // request is aborted, the service closes its socket to the relay, and the
@@ -423,6 +518,7 @@ function JoinPanel({
         setWaiting(false);
       }
       setPayload("");
+      onJoined();
       setNotice("Paired. This device now holds the group key.");
       onChanged();
     });
@@ -433,6 +529,7 @@ function JoinPanel({
       <div className="card stack" style={{ gap: "0.7rem" }}>
         <p className="muted">Paste the payload shown by a device that is already in the group.</p>
         <textarea
+          ref={field}
           className="mono"
           value={payload}
           onChange={(e) => setPayload(e.target.value)}

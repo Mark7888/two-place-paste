@@ -60,6 +60,11 @@ type Options struct {
 	// Nil hides the item.
 	CheckUpdates func()
 
+	// OpenLink is called with each tpp:// link the system asks this process
+	// to open, on its own goroutine. Only macOS does that: elsewhere a link
+	// starts a process of its own.
+	OpenLink func(link string)
+
 	// Quit stops the service. The tray calls it before returning.
 	Quit func()
 

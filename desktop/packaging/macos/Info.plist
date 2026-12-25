@@ -20,6 +20,21 @@
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
 	<string>0.1.0</string>
+	<!-- tpp://pair#<code>, the link the relay's pairing page opens
+	     (SPEC §6a, internal/applink). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>TwoPlacePaste pairing link</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tpp</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<!-- An agent, not an application: the service lives in the menu bar and
