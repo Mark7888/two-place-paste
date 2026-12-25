@@ -1,6 +1,7 @@
 # Plan — Localization of the desktop and Android apps
 
-**Status:** proposed, for review. Nothing is built yet.
+**Status:** proposed, for review. Nothing is built yet. §7 records the review
+answers so far; Q5 is still open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
 (a translation check), `.github/workflows/` (a new `i18n.yml`, in its own PR),
@@ -24,7 +25,8 @@
 5. **Hungarian** is the first translation.
 6. A CI check on `master` reports, per language, the keys `en.json` has and the
    translation lacks. It fails its own job but **does not block the Beta
-   publish** (review answer 1a).
+   publish** (review answer 1a). On pull requests it is informational, and on
+   release tags it warns without blocking (§7, A2 and A3).
 
 Not in scope: the relay's pairing page and the admin UI (a later, separate
 plan); right-to-left layout; translating logs, CLI output, `TPP_*` settings
@@ -84,14 +86,15 @@ follow the OS rather than the app's language.
 | D3 | **Keys are nested by area**, written dotted in code: `sync.uploadButton`, `errors.relay.tokenExpired`, `tray.menu.quit`. Interpolation is i18next's `{{name}}`. Plurals use i18next's suffixes (`_one`, `_other`, plus `_few` / `_many` where a language needs them). | Reviewers can find a screen's strings; translators get context from the path. |
 | D4 | **Each file names itself**: a top-level `"_meta": { "name": "Magyar", "englishName": "Hungarian" }`. The picker lists the files it finds, each in its own name. | Adding a language needs no code and no list to edit. |
 | D5 | **Language detection and default.** The best match is: the OS's preferred languages, in order, first by exact tag, then by base language (`hu-HU` → `hu`); else `en`. That match is only a **preselection** in the first-run picker. A saved choice always wins. | As requested: a new user starts in their language, and one tap confirms or changes it. |
-| D6 | **Existing installs stay on English.** Desktop: `Settings.Language` (`"language"`, `omitempty`). When it is empty, the language is `en` if `setup_done` is true, and the OS match while setup is still unfinished. Mobile: a `language` key in `secureStore`. At startup, if it is absent and the device has finished setup (it is in a group, or has parked groups), `en` is written once. Otherwise the picker is shown. | Matches review answer 3 without a migration step anyone has to run. |
+| D6 | **Existing installs stay on English.** Desktop: `Settings.Language` (`"language"`, `omitempty`). When it is empty, the language is `en` if `setup_done` is true, and the OS match while setup is still unfinished. Mobile: the language is the app's Android locale (D13). At startup, if none is set and the device counts as an existing install, `en` is set once. Otherwise the picker is shown. **Existing install** means the `everJoined` entry `DemoGate` already writes (this device has been in a real group at some point), or the device being in a group or holding parked groups now (proposed; §7 Q5). | Matches review answer 3 without a migration step anyone has to run. |
 | D7 | **Desktop: the Go service sends codes and parameters, never sentences.** Every message the service produces for a person becomes `{ "code": "sync.autoPaused", "params": { "kind": "image", "bytes": 1048576 } }`, in error bodies, sync results, notices and events. The UI renders it with `t(code, params)`. Parameters are raw values (byte counts, ISO times, `kind` codes); the UI formats them in the chosen language. | Preferred in review. The service and UI ship in one binary, so the local API can change shape in one step with no compatibility period. Sentences built in Go could never be translated well (word order, plurals, Hungarian suffixes on numbers). |
 | D8 | **Desktop catalogs live in Go and are served to the UI.** `desktop/internal/i18n` embeds `locales/*.json` (`go:embed`), renders tray and notification text itself, and serves `GET /api/i18n` (the list: tag + `_meta`) and `GET /api/i18n/{lang}` (one catalog) behind the usual token and Origin checks. The UI loads `en` plus the chosen language at startup and when the language changes. | One copy of the desktop catalog, used by both the tray and the UI. The UI build needs no list of languages, so a new file is picked up with no code change, as asked. |
 | D9 | **Desktop Go renderer is deliberately small**: `{{name}}` interpolation and plural suffixes, with the plural category from `golang.org/x/text/feature/plural` (BSD, `x/text`). It is used only for tray and OS notifications, whose keys stay simple; the UI uses full i18next. A Go test keeps tray keys inside that subset. | No second full i18n library in the binary. |
 | D10 | **Desktop OS language** comes from the Go side, a new `desktop/internal/oslocale`. On Windows, `GetUserPreferredUILanguages` via the existing `golang.org/x/sys/windows`. On macOS, `CFLocaleCopyPreferredLanguages` through cgo, which the darwin build already uses. It is exposed as `os_languages` in the settings view. `navigator.languages` is the fallback. | The UI runs in a browser whose language may differ from the OS, and the tray needs the answer before any browser opens. |
 | D11 | **Mobile: `src/core` stays free of text a person reads.** `describe()` moves out of core into `src/app/i18n/errors.ts`, which maps a `TppError.kind` or a relay `ErrorCode` to a key. `TppError.message` stays as English developer text for logs. Where one kind covers several situations a user must tell apart (`'invalid'`: "not a pairing code" vs "not a URL"), `TppError` gains an optional `reason` code next to `kind`. | Keeps the core / app boundary of the conventions: core has no React Native, and now no UI language either. |
 | D12 | **Mobile catalogs are discovered by the bundler**: `require.context('./', false, /\.json$/)` in `src/locales/index.ts`, with Metro's `unstable_allowRequireContext` turned on in `metro.config.js`. Jest maps that one module to a Node `fs`-based twin. | Dropping `xx.json` into the folder is the whole change. (Fallback if `require.context` proves fragile: a generated, committed `index.ts`, with a CI check that it is current, like `make proto-check`.) |
-| D13 | **Android native text follows the app's language.** JS calls a new `setAppLanguage(tag)` in `AppInfoModule`, which calls `AppCompatDelegate.setApplicationLocales` (`MainActivity` is already an `AppCompatActivity` through `ReactActivity`). Native strings (channel name and description, "Upload finished" / "Upload failed", the tile label) move to `res/values/strings.xml`. A Gradle task generates `res/values-<lang>/strings.xml` and `res/xml/locales_config.xml` from the mobile catalogs' `android.*` keys, the same way `notices.gradle` generates the notices. | Notifications appear when the JS bundle may not be running (the share flow). As a side effect, Android 13's per-app language setting lists the app's languages, generated from the same folder. Whether a change made *there* should flow back into the app is open question Q4. |
+| D13 | **Android native text follows the app's language.** JS calls a new `setAppLanguage(tag)` in `AppInfoModule`, which calls `AppCompatDelegate.setApplicationLocales` (`MainActivity` is already an `AppCompatActivity` through `ReactActivity`). Native strings (channel name and description, "Upload finished" / "Upload failed", the tile label) move to `res/values/strings.xml`. A Gradle task generates `res/values-<lang>/strings.xml` and `res/xml/locales_config.xml` from the mobile catalogs' `android.*` keys, the same way `notices.gradle` generates the notices. | Notifications appear when the JS bundle may not be running (the share flow). As a side effect, Android 13's per-app language setting lists the app's languages, generated from the same folder. |
+| D13a | **The Android app locale is the single source of truth** (review answer 4). JS reads it with `getAppLanguage()` (`AppCompatDelegate.getApplicationLocales()`) at start and whenever the app returns to the foreground. The in-app picker writes it with `setAppLanguage`. A change made in Android's system settings (*Apps → TwoPlacePaste → Language*) is therefore adopted with no extra code path. Before Android 13, AppCompat keeps the choice itself (`AppLocalesMetadataHolderService` with `autoStoreLocales` in the manifest). No `language` entry in `secureStore`. | One place holds the answer, so the app and the system setting can never disagree. `locale` is not in the activities' `configChanges`, so Android recreates the activity on a change. The React host survives that, which is why JS re-reads on foreground rather than relying on a reload. |
 | D14 | **Dates, times and sizes go through `Intl`** with the app's language: `Intl.DateTimeFormat(lang)`, `Intl.NumberFormat(lang)` and an i18next formatter for bytes (`{{size, bytes}}`). The unit names (`kB`, `MB`) are catalog keys. | `toLocaleString()` follows the OS, not the app. |
 | D15 | **Unexpected errors** keep a translated frame around untranslated detail: `errors.unexpected` = "Something went wrong: {{detail}}". `detail` is only ever a **local** error's text (an OS clipboard error, a file system error), never a relay's. | Review answer: unknown or unexpected errors may stay as they are. The frame is still in the user's language. |
 | D16 | **Two kinds of check, with different weight.** (a) *English is complete*, which **blocks PRs**. Desktop UI and mobile get typed keys (react-i18next's `CustomTypeOptions` with `resources` typed from `en.json`), so `t('typo')` fails `npm run typecheck`. A Go test checks that every code the service and tray use is a key in `en.json`. (b) *Translations are complete*, which is **reported**: the new `i18n.yml` (§4.6) fails its own job on `master`, and nothing else waits for it. | A missing English key is a bug (the user sees a raw key). A missing Hungarian key is a gap, and English fills it until it is translated. |
@@ -137,10 +140,11 @@ Independent of localization, and worth having first (review answer 7):
 **Mobile**
 - `src/locales/en.json`, `src/locales/index.ts` (D12), `src/app/i18n/` (init,
   formatter, typed keys, the startup rule of D6).
-- `platform/appInfo.*`: `preferredLanguages()` (from `LocaleList.getDefault()`)
-  and `setAppLanguage(tag)` (D13).
-- A `LanguageScreen` shown before `SetupScreen` when no language is saved.
-  Settings gains a "Language" row.
+- `platform/appInfo.*`: `preferredLanguages()` (from `LocaleList.getDefault()`),
+  `getAppLanguage()` and `setAppLanguage(tag)` (D13, D13a), and the
+  `AppLocalesMetadataHolderService` entry in the manifest.
+- A `LanguageScreen` shown before `SetupScreen` when no app language is set and
+  the device is not an existing install (D6). Settings gains a "Language" row.
 
 **Checks**
 - `scripts/i18n/check.mjs` and `scripts/i18n_test.sh` (§4.6).
@@ -187,8 +191,9 @@ concatenations. Retake the docs screenshots only where layout changed.
 ### 4.5 Phase 5 — Hungarian
 
 `desktop/internal/i18n/locales/hu.json` and `mobile/src/locales/hu.json`,
-complete, so the check is green. Who writes the first draft is open question
-Q1.
+translated by hand by the maintainer (review answer 1). The code PRs add no
+`hu.json` and no machine-drafted text. Until the files exist, the check has
+nothing to compare and passes.
 
 ### 4.6 The translation check
 
@@ -206,16 +211,21 @@ Q1.
 
 Output: one GitHub annotation per problem, plus a job summary table with each
 language's completeness, for example `hu — desktop 412/415 (99%), mobile 380/380`.
-It exits non-zero if any error was found. `scripts/i18n_test.sh` runs it
-against fixtures in `scripts/i18n/testdata/`, following the existing scripts.
+It exits non-zero if any error was found, unless it is given `--warn-only`:
+then every problem is reported as a warning annotation and it always exits 0.
+`scripts/i18n_test.sh` runs it against fixtures in `scripts/i18n/testdata/`,
+following the existing scripts.
 
-`.github/workflows/i18n.yml`:
-- `push` to `master` with a path filter on both locale folders and
-  `scripts/i18n/**`, plus `workflow_dispatch`. It fails its own job, and the
-  Beta jobs in `desktop.yml` and `android.yml` do not depend on it (review
-  answer 1a).
-- `pull_request`: open question Q2.
-- `scripts.yml` also runs `i18n_test.sh`, like the other script tests.
+Where it runs:
+
+| Trigger | Mode | Effect |
+|---|---|---|
+| `push` to `master` (path filter on both locale folders and `scripts/i18n/**`), plus `workflow_dispatch` | strict | `i18n.yml` fails its own job. The Beta jobs in `desktop.yml` and `android.yml` do not depend on it (review answer 1a). |
+| `pull_request` (same path filter) | `--warn-only` | Informational (review answer 2): warnings on the PR's changed lines and the summary table, never a red check. |
+| Release tag `v*` | `--warn-only`, as a step in `release.yml`'s publish job, before `gh release create --generate-notes`, whose notes it extends through `--notes-file` | Never blocks a release (review answer 3). Warning annotations and the summary table on the release run, plus a "Translations" section appended to the GitHub Release notes, listing each incomplete language with its percentage ("Hungarian is 97% translated; the rest shows in English"). Missing keys fall back to English in the shipped apps, as everywhere. |
+
+`scripts.yml` also runs `i18n_test.sh`, like the other script tests. Adding
+`i18n.yml` and the `release.yml` step is one shared-contract PR.
 
 ### 4.7 Docs
 
@@ -246,27 +256,42 @@ against fixtures in `scripts/i18n/testdata/`, following the existing scripts.
 3. Phase 1, one PR per app.
 4. Phases 2 and 3 (desktop), then phase 4 (mobile). Each is one or more PRs
    by area; each leaves the app fully working in English.
-5. Phase 5, Hungarian, last, so it is translated against final keys.
+5. Phase 5, Hungarian, translated by hand once the keys have settled.
 
-## 7. Open questions for review
+## 7. Review
 
-- **Q1 — Hungarian draft.** Should the first `hu.json` be drafted with the
-  code, for you to correct, or will you translate from `en.json` yourself?
-- **Q2 — PRs.** Should `i18n.yml` also run on pull requests: blocking,
-  informational (never fails), or not at all? Suggested: informational, so a PR
-  that adds English keys shows what it leaves untranslated without being blocked.
-- **Q3 — Release tags.** Should a `vX.Y.Z` release require complete
-  translations, or ship with English fallback like the Beta does? Suggested:
-  ship, and list the gaps in the release job summary.
-- **Q4 — Android system language setting.** On Android 13+, the system
-  settings will list the app's languages (D13). If the user changes it there,
-  should the app adopt it? Suggested: yes. The app reads
-  `AppCompatDelegate.getApplicationLocales()` at start, so there is one source
-  of truth.
-- **Q5 — Mobile "existing install".** D6 treats "in a group, or has parked
-  groups" as set up. A user who installed an earlier build but never paired
-  would see the language picker. Is that right?
-- **Q6 — Local catalog overrides.** For your own translation tool later:
-  should the desktop also load `<config dir>/locales/*.json` over the
-  embedded ones, so a translator can test a file without a build? Suggested:
-  not now. The format allows adding it later.
+### 7.1 Answers
+
+- **A1 — Hungarian.** Translated by hand by the maintainer. No drafted
+  `hu.json` comes with the code (§4.5).
+- **A2 — Pull requests.** The check runs on PRs in informational mode (§4.6).
+- **A3 — Release tags.** Never blocks a release. It warns in the release run
+  and in the release notes, and missing keys fall back to English (§4.6).
+- **A4 — Android system language setting.** Adopted: the Android app locale
+  is the single source of truth (D13a).
+- **A6 — Local catalog overrides.** Not now. Building to test a translation is
+  fine. Recorded as a follow-up in §8.
+
+### 7.2 Still open
+
+- **Q5 — Mobile "existing install".** The phone has no `setup_done` flag like
+  the desktop's, so D6 needs another sign that a person has already used the
+  app. The candidates, and who each would show the picker to after updating:
+
+  | Signal | Picker shown after the update to… |
+  |---|---|
+  | (a) In a group or holding parked groups now | Never paired; **and** used the app but are out of a group right now (left it, revoked, group deleted by the admin) |
+  | (b) (a), or the `everJoined` entry (*proposed*) | Never paired only. `everJoined` is written the first time a device is in a real group (demo groups don't count), and is never removed |
+  | (c) A stored device identity | Nobody who opened any earlier build, because the keypair is generated on first launch, before any pairing |
+
+  (b) is proposed. A person who installed but never got past the setup screen
+  hasn't really set the app up, so asking them is consistent with "new users
+  choose". (c) is the strictest reading of "existing installs stay English".
+
+## 8. Follow-ups (not in this plan)
+
+- Desktop catalog overrides from `<config dir>/locales/*.json`, to test a
+  translation without a build (A6). The file format already allows it.
+- Localizing the relay's pairing page and the admin UI: a separate plan.
+- A hosted or self-written translation tool. It reads and writes the same
+  JSON files, so the apps need no change.
