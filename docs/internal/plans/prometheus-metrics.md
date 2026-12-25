@@ -1,6 +1,6 @@
 # Plan — Prometheus metrics listener for the relay
 
-**Status:** planned, not started.
+**Status:** implemented. §10 lists where the build differs from this plan.
 **Touches:** `/server/**` (`internal/config`, new `internal/metrics`, `internal/ws`,
 `internal/entries`, `internal/items`, `internal/httpapi`, `cmd/tpp`), `/deploy/**`,
 `/docs/site/**`, SPEC §4.
@@ -219,3 +219,34 @@ nil, so the cost is one interface call against a no-op.
 - Per-group series (a `group_id` label on usage gauges). They cost 2–3 Redis
   calls per group per scrape; if added later, gate them behind their own
   opt-in variable and cache the snapshot for a short TTL.
+
+## 10. Where the build differs from this plan
+
+- **No `groups_created` or `rekeys` counters.** Both would only repeat
+  `tpp_ws_messages_total{type="create_group_request"|"rekey_request",result="ok"}`,
+  which every request already feeds.
+- **Refusals got their own counters**: `tpp_entries_refused_total{reason}`
+  (`quota`, `too_large`) and `tpp_store_saves_refused_total{reason}` (`full`,
+  `too_large`). They answer "is the relay turning work away", which the
+  message counter only answers per message type.
+- **Upload endings are one counter** for both kinds,
+  `tpp_uploads_total{kind="entry"|"item",result}`, with the results
+  `completed`, `aborted`, `timed_out`, `failed`, `purged` and `shutdown`.
+- **Pairings** are counted where they end: `completed` when the wrapped key is
+  delivered, `rejected` when the inviting device turns a join down, and
+  `abandoned` when either side leaves before the end.
+- **State sources are a plain struct** (`metrics.State`) of functions, set
+  once in `main` after every component exists, instead of a collector
+  registered with interfaces. Each scrape builds the state series into a
+  throwaway registry with the request's context, which `prometheus.Collector`
+  cannot give.
+- **The listener binds synchronously** in `main`, before the relay serves,
+  rather than reporting a bind error through `serveErr`: the result is the same
+  (a taken port stops the relay with an error that names it) without a race
+  against the first request. A listener that fails after startup is logged and
+  the relay carries on.
+- **The compose file also pins `TPP_METRICS_PORT: "9090"`** beside
+  `TPP_METRICS_HOST`, so a port set in `.env` cannot break the container-side
+  mapping; the host side moves with `TPP_METRICS_HOST_PORT`.
+- **`cmd/tpp` has a smoke test** that serves the metrics on `127.0.0.1:0`,
+  checks the token and a state value, and one that a taken port is refused.

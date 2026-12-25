@@ -86,6 +86,9 @@ COPY --from=build /out/THIRD_PARTY_NOTICES.txt /usr/share/doc/tpp/THIRD_PARTY_NO
 USER 10001:10001
 WORKDIR /var/lib/tpp
 EXPOSE 8080
+# The optional Prometheus metrics listener (TPP_METRICS_ENABLED); nothing
+# listens here unless it is turned on.
+EXPOSE 9090
 
 ENTRYPOINT ["/usr/local/bin/tpp"]
 CMD ["serve"]

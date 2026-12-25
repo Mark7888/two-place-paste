@@ -602,6 +602,33 @@ items; turning it on again brings them back as they were. Deleting them is **Pur
 store**. A disabled store still holds its link chain, the links are still served, and
 a rekey still has to carry a link (§3.3).
 
+### 4.7 Metrics
+
+The relay can expose Prometheus metrics at `/metrics`. It is **off by default**
+(`TPP_METRICS_ENABLED`), and when on it is served by **a listener of its own**
+(`TPP_METRICS_HOST`, `TPP_METRICS_PORT`, default `127.0.0.1:9090`), never on the relay's
+port, so a reverse proxy that publishes the relay cannot publish the metrics with it. The
+port must differ from the relay's; a port that is taken stops the relay at startup, but a
+listener that fails later is only logged, since a relay that cannot be scraped still relays.
+An optional bearer token (`TPP_METRICS_TOKEN`) is compared in constant time; without one, the
+relay warns when the listener is reachable beyond loopback.
+
+**What the metrics may carry.** The metrics follow §2.3 and add nothing to what the relay sees.
+Every series is relay-wide: no label holds a group, device, entry or item id, a group name, a
+request path or anything a device chose. Labels come from a short fixed list — message type,
+error code, route *pattern*, status class, result, reason, scope, storage path — and a value
+outside it (an unknown enum, an unmatched route) is counted under one catch-all value, so no
+client can grow the label set. Sizes are ciphertext sizes, as everywhere on the relay.
+
+**Kinds.** Counters and histograms are updated as events happen (connections, requests,
+pairings, entries stored, fetched, evicted and refused, uploads ended, store saves and
+deletes, HTTP requests). Gauges of state — what blob storage and the store hold, uploads in
+progress, the last sweep, whether Redis answers — are read from their sources during each
+scrape, with the scrape's context and a short timeout; a source that fails is left out of that
+scrape and counted in `tpp_scrape_errors_total`. Go runtime and process metrics are included.
+The domain packages report through small interfaces they declare themselves; they do not
+depend on the metrics library, and with the listener off they report to a no-op.
+
 ---
 
 ## 5. Transport

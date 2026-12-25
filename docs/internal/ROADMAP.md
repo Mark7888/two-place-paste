@@ -991,6 +991,19 @@ page, an API key or the command line. Plan and decisions are in
 
 ---
 
+## Relay feature — Prometheus metrics
+
+🔍 **In review** (one PR). An optional `/metrics` endpoint for Prometheus, off by default
+and served by a listener of its own (`TPP_METRICS_ENABLED`, `TPP_METRICS_HOST`,
+`TPP_METRICS_PORT`, an optional bearer token), never on the relay's port. Runtime and
+process metrics, gauges of storage and uploads read at scrape time, and counters and
+histograms of connections, requests, entries, store items and HTTP routes — all relay-wide,
+with no group or device ids (SPEC §4.7). Per-group series are deferred. Plan, decisions and
+what was built differently are in
+[`docs/internal/plans/prometheus-metrics.md`](plans/prometheus-metrics.md).
+
+---
+
 ## Deferred backlog — do not let agents start these
 
 | Item | Spec ref |
