@@ -41,7 +41,7 @@ and needs no restart of it:
 
 ```sh
 # Docker Compose
-docker compose exec tpp tpp apikey create --name "Uptime check" --role monitor --expires 90
+docker compose exec server tpp apikey create --name "Uptime check" --role monitor --expires 90
 # From source, with scopes of your own
 ./tpp apikey create --name "Quota script" --scope groups:read,groups:write --expires never
 ```
