@@ -10,12 +10,14 @@
  */
 
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, type SettingsPatch, type SettingsView } from "../api";
+import { languages, setLanguage } from "../i18n";
 import { ChoiceButtons, onOff } from "./ChoiceButtons";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
-type Step = "autostart" | "updates" | "sync" | "name" | "done";
+type Step = "language" | "autostart" | "updates" | "sync" | "name" | "done";
 
 export function SetupWizard({
   open,
@@ -27,10 +29,14 @@ export function SetupWizard({
   /** onDone gets the settings as saved. */
   onDone: (saved: SettingsView) => void;
 }) {
+  const { t } = useTranslation();
+
   // A page for something this build cannot do would be a question with no
   // answer, so it is left out.
   const steps = useMemo(() => {
     const s: Step[] = [];
+    // First, so that the rest of the setup is already in it.
+    if (languages().length > 1) s.push("language");
     if (settings.autostart_supported) s.push("autostart");
     s.push("updates");
     if (settings.clipboard_supported) s.push("sync");
@@ -40,6 +46,15 @@ export function SetupWizard({
 
   const [index, setIndex] = useState(0);
   const step = steps[index];
+
+  // Picking one switches the app at once, and like every answer it is saved
+  // on the last page.
+  const [language, pickLanguage] = useState(settings.language);
+  const switchLanguage = (tag: string) => {
+    pickLanguage(tag);
+    setError("");
+    setLanguage(tag).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  };
 
   // null is "not answered yet": these two have to be picked on purpose.
   const [autostart, setAutostart] = useState<boolean | null>(null);
@@ -79,6 +94,7 @@ export function SetupWizard({
       device_name: name.trim(),
       setup_done: true,
     };
+    if (steps.includes("language")) patch.language = language;
     if (settings.autostart_supported) patch.autostart = autostart ?? false;
     if (settings.clipboard_supported) {
       patch.auto_watch = watch;
@@ -104,13 +120,13 @@ export function SetupWizard({
   return (
     <Modal
       open={open}
-      title="Set up TwoPlacePaste"
+      title={t("setup.title")}
       onClose={() => undefined}
       dismissable={false}
       footer={
         <>
           <span className="muted small grow-left">
-            Step {index + 1} of {steps.length}
+            {t("setup.step", { current: index + 1, total: steps.length })}
           </span>
           {index > 0 ? (
             <button
@@ -122,7 +138,7 @@ export function SetupWizard({
                 setIndex((i) => i - 1);
               }}
             >
-              Back
+              {t("setup.back")}
             </button>
           ) : null}
           <button
@@ -132,7 +148,7 @@ export function SetupWizard({
             onClick={next}
           >
             {saving ? <span className="spinner" /> : null}
-            {step === "done" ? (error ? "Try again" : "Pair this device") : "Continue"}
+            {step === "done" ? (error ? "Try again" : "Pair this device") : t("setup.continue")}
           </button>
         </>
       }
@@ -144,6 +160,25 @@ export function SetupWizard({
           next();
         }}
       >
+        {step === "language" ? (
+          <>
+            <h3>{t("language.title")}</h3>
+            <p className="muted">{t("language.why")}</p>
+            <ChoiceButtons
+              label={t("language.label")}
+              options={languages().map((l) => ({ value: l.tag, label: l.name }))}
+              value={language}
+              onChange={switchLanguage}
+            />
+            {error ? (
+              <div className="notice error">
+                <Icon name="alert" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
         {step === "autostart" ? (
           <>
             <h3>Start TwoPlacePaste when you log in?</h3>

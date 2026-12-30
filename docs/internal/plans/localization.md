@@ -140,6 +140,25 @@ Independent of localization, and worth having first (review answer 7). As built:
   items such as "Sync now" and "Quit" once at start, so those gain a relabel
   step for a language change).
 
+As built, desktop:
+
+- The rule for the language (D6) is `i18n.Catalogs.Resolve`. A device that is
+  in a group also counts as an existing install, not only one with
+  `setup_done`: one paired before there was a setup never finishes it, and
+  would otherwise have changed language on its own.
+- English is built into the UI as well as served by the service, so the page
+  has texts even when the service does not answer. Other languages are
+  fetched.
+- The settings view carries `language`, the effective one. It has no
+  `os_languages`: the service matches them itself, and `navigator.languages`
+  is not used. When the system gives no languages, the preselection is English.
+- The wizard's language page and the Settings picker are hidden while there is
+  only one catalog. They appear by themselves with the second.
+- Moved to the phase that first uses them: the Go renderer (D9) and the tray's
+  relabel step to phase 3, the `bytes` formatter (D14) to phase 2.
+- `useTranslation` of react-i18next is used directly, without a `useT` hook.
+- The UI has unit tests now (`npm test`, vitest).
+
 **Mobile**
 - `src/locales/en.json`, `src/locales/index.ts` (D12), `src/app/i18n/` (init,
   formatter, typed keys, the startup rule of D6).

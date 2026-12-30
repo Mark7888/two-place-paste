@@ -506,6 +506,10 @@ type SettingsView struct {
 	// the Groups tab.
 	MultiGroup bool `json:"multi_group"`
 
+	// Language is the language the app is in, whether the user picked it or
+	// it was worked out for them.
+	Language string `json:"language"`
+
 	// HideSpaceBanners is whether the out-of-space banners are hidden.
 	HideSpaceBanners bool `json:"hide_space_banners"`
 
@@ -703,6 +707,9 @@ type SettingsPatch struct {
 	// MultiGroup turns keeping several groups on or off. Off keeps every
 	// group; it only hides the tab.
 	MultiGroup *bool `json:"multi_group"`
+
+	// Language picks the app's language, by the tag of one of its catalogs.
+	Language *string `json:"language"`
 
 	// HideSpaceBanners hides or shows the out-of-space banners.
 	HideSpaceBanners *bool `json:"hide_space_banners"`

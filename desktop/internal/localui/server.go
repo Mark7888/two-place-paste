@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/applink"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // Options configures a Server.
@@ -26,6 +27,10 @@ type Options struct {
 	// Store is the group's store. Nil means this build has none, and the
 	// store routes answer 501.
 	Store StoreAPI
+
+	// Catalogs are the app's languages, which the UI loads from here. Nil
+	// means none, and the UI stays in the English it was built with.
+	Catalogs *i18n.Catalogs
 
 	// Port is the TCP port on 127.0.0.1 to bind. Zero lets the operating
 	// system choose, which is what tests want and no product should ship.
@@ -56,6 +61,7 @@ type Server struct {
 	api      API
 	updates  UpdateAPI
 	store    StoreAPI
+	catalogs *i18n.Catalogs
 	token    string
 	port     int
 	origins  []string
@@ -95,6 +101,11 @@ func Listen(ctx context.Context, opts Options) (*Server, error) {
 		logger = slog.Default()
 	}
 
+	catalogs := opts.Catalogs
+	if catalogs == nil {
+		catalogs = &i18n.Catalogs{}
+	}
+
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(opts.Port))
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp4", addr)
@@ -110,6 +121,7 @@ func Listen(ctx context.Context, opts Options) (*Server, error) {
 		api:      opts.API,
 		updates:  opts.Updates,
 		store:    opts.Store,
+		catalogs: catalogs,
 		token:    token,
 		port:     port,
 		origins:  allowedOrigins(port),
@@ -231,6 +243,8 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/groups/remove", s.handleRemoveGroup)
 	api("GET /api/settings", s.handleGetSettings)
 	api("POST /api/settings", s.handleUpdateSettings)
+	api("GET /api/i18n", s.handleLanguages)
+	api("GET /api/i18n/{lang}", s.handleCatalog)
 	api("GET /api/update", s.handleUpdateStatus)
 	api("POST /api/update/check", s.handleCheckUpdate)
 	api("POST /api/update/install", s.handleInstallUpdate)

@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 // The build lands directly in the Go package that embeds it, so a UI build
@@ -27,5 +27,12 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // The English catalog lives with the Go package that serves the others.
+    fs: { allow: [".", "../internal/i18n/locales"] },
+  },
+  // `npm test`.
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
   },
 });

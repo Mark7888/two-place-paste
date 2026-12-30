@@ -36,8 +36,10 @@ The token and Origin checks apply in dev mode too.
 | `TPP_DESKTOP_UPDATE_ALLOW_LOCAL` | `1` lets a build from a checkout install updates, to test the updater. Otherwise it never replaces itself. |
 
 Everything a user changes — the port, clipboard auto-watch, applying other
-devices' entries, autostart — is in the settings file and in the UI, not in the
-environment.
+devices' entries, autostart, the language — is in the settings file and in the UI, not in the
+environment. The language is the `language` key, the tag of a catalog in
+`internal/i18n/locales` (`"hu"`). Without it an app that is set up is in English,
+and one that is not starts in the system's language.
 
 ## Layout
 
@@ -52,6 +54,8 @@ environment.
 | `internal/autostart` | launchd agent (macOS) and the HKCU Run key (Windows). |
 | `internal/applink` | `tpp://pair#<code>` links (SPEC §6a): registering the scheme, reading a link. |
 | `internal/config` | The settings file. Non-secret by design: the port must be editable by hand. |
+| `internal/i18n` | The text catalogs, one JSON file per language in `locales/`, and which language the app is in (`docs/internal/plans/localization.md`). |
+| `internal/oslocale` | The languages the operating system says its user prefers. |
 | `internal/update` | The auto-updater: Stable, Beta and Nightly sources, manifest signatures, the in-place swap. |
 | `internal/buildinfo` | The version CI stamps into the binary. |
 | `ui/` | The React app. Builds into `internal/localui/dist`, which the binary embeds. |

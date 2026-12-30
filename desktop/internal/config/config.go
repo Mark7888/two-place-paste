@@ -115,6 +115,11 @@ type Settings struct {
 	// popup. Off by default.
 	HideSpaceBanners bool `json:"hide_space_banners,omitempty"`
 
+	// Language is the app's language, a tag that names a catalog in
+	// internal/i18n. Empty until the user picks one; what that means is
+	// i18n.Catalogs.Resolve's to say.
+	Language string `json:"language,omitempty"`
+
 	// SetupDone records that the first-run setup in the UI was finished. Until
 	// it is, an unpaired install opens the setup wizard over the app.
 	SetupDone bool `json:"setup_done"`
