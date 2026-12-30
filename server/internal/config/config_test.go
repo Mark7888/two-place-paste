@@ -631,3 +631,141 @@ func TestValidOperatorURL(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadMetrics(t *testing.T) {
+	t.Parallel()
+
+	tokenFile := filepath.Join(t.TempDir(), "metrics-token")
+	if err := os.WriteFile(tokenFile, []byte("from-file\n"), 0o600); err != nil {
+		t.Fatalf("write token file: %v", err)
+	}
+
+	tests := []struct {
+		name     string
+		env      map[string]string
+		want     MetricsConfig
+		wantAddr string
+	}{
+		{
+			name:     "off by default",
+			want:     MetricsConfig{Host: DefaultMetricsHost, Port: DefaultMetricsPort},
+			wantAddr: "127.0.0.1:9090",
+		},
+		{
+			name: "enabled with every setting",
+			env: map[string]string{
+				"TPP_METRICS_ENABLED": "true",
+				"TPP_METRICS_HOST":    "0.0.0.0",
+				"TPP_METRICS_PORT":    "9100",
+				"TPP_METRICS_TOKEN":   "s3cret",
+			},
+			want:     MetricsConfig{Enabled: true, Host: "0.0.0.0", Port: 9100, Token: "s3cret"},
+			wantAddr: "0.0.0.0:9100",
+		},
+		{
+			name:     "token from a file",
+			env:      map[string]string{"TPP_METRICS_ENABLED": "yes", "TPP_METRICS_TOKEN_FILE": tokenFile},
+			want:     MetricsConfig{Enabled: true, Host: DefaultMetricsHost, Port: DefaultMetricsPort, Token: "from-file"},
+			wantAddr: "127.0.0.1:9090",
+		},
+		{
+			name:     "IPv6 host is bracketed",
+			env:      map[string]string{"TPP_METRICS_ENABLED": "1", "TPP_METRICS_HOST": "::1"},
+			want:     MetricsConfig{Enabled: true, Host: "::1", Port: DefaultMetricsPort},
+			wantAddr: "[::1]:9090",
+		},
+		{
+			name:     "disabled ignores a bad port",
+			env:      map[string]string{"TPP_METRICS_PORT": "0"},
+			want:     MetricsConfig{Host: DefaultMetricsHost, Port: 0},
+			wantAddr: "127.0.0.1:0",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			env := minimalEnv()
+			maps.Copy(env, tt.env)
+			cfg, err := Load(Options{DotenvPath: filepath.Join(t.TempDir(), "absent.env"), Lookup: lookupFrom(env)})
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.Metrics != tt.want {
+				t.Errorf("Metrics = %+v, want %+v", cfg.Metrics, tt.want)
+			}
+			if got := cfg.Metrics.Addr(); got != tt.wantAddr {
+				t.Errorf("Metrics.Addr() = %q, want %q", got, tt.wantAddr)
+			}
+		})
+	}
+}
+
+func TestLoadMetricsErrors(t *testing.T) {
+	t.Parallel()
+
+	tokenFile := filepath.Join(t.TempDir(), "metrics-token")
+	if err := os.WriteFile(tokenFile, []byte("x"), 0o600); err != nil {
+		t.Fatalf("write token file: %v", err)
+	}
+
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr string
+	}{
+		{
+			name:    "port zero",
+			env:     map[string]string{"TPP_METRICS_ENABLED": "true", "TPP_METRICS_PORT": "0"},
+			wantErr: "TPP_METRICS_PORT must be between 1 and 65535, got 0",
+		},
+		{
+			name:    "port too high",
+			env:     map[string]string{"TPP_METRICS_ENABLED": "true", "TPP_METRICS_PORT": "70000"},
+			wantErr: "TPP_METRICS_PORT must be between 1 and 65535, got 70000",
+		},
+		{
+			name:    "port not a number",
+			env:     map[string]string{"TPP_METRICS_ENABLED": "true", "TPP_METRICS_PORT": "http"},
+			wantErr: `TPP_METRICS_PORT: "http" is not an integer`,
+		},
+		{
+			name:    "same port as the relay",
+			env:     map[string]string{"TPP_METRICS_ENABLED": "true", "TPP_METRICS_PORT": "8080"},
+			wantErr: `TPP_METRICS_PORT (8080) must differ from the port of TPP_HTTP_ADDR (":8080")`,
+		},
+		{
+			name:    "same port as a relay on a host",
+			env:     map[string]string{"TPP_METRICS_ENABLED": "true", "TPP_HTTP_ADDR": "127.0.0.1:9090"},
+			wantErr: "must differ from the port of TPP_HTTP_ADDR",
+		},
+		{
+			name:    "blank host",
+			env:     map[string]string{"TPP_METRICS_ENABLED": "true", "TPP_METRICS_HOST": " "},
+			wantErr: "TPP_METRICS_HOST must not be empty",
+		},
+		{
+			name:    "not a boolean",
+			env:     map[string]string{"TPP_METRICS_ENABLED": "maybe"},
+			wantErr: `TPP_METRICS_ENABLED: "maybe" is not a boolean`,
+		},
+		{
+			name:    "token and token file",
+			env:     map[string]string{"TPP_METRICS_TOKEN": "a", "TPP_METRICS_TOKEN_FILE": tokenFile},
+			wantErr: "set TPP_METRICS_TOKEN or TPP_METRICS_TOKEN_FILE, not both",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			env := minimalEnv()
+			maps.Copy(env, tt.env)
+			_, err := Load(Options{DotenvPath: filepath.Join(t.TempDir(), "absent.env"), Lookup: lookupFrom(env)})
+			if err == nil {
+				t.Fatalf("Load() error = nil, want one containing %q", tt.wantErr)
+			}
+			if !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("Load() error = %v, want one containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}

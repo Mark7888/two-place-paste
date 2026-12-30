@@ -100,3 +100,17 @@ ciphertext plus about 2 KiB of fixed record.
 No limit can be smaller than the largest thing it has to hold: the relay refuses to start
 with one, and the admin screens refuse a group or tag limit below one entry (or, for a store,
 one item and its record). See [Tags and storage limits](/two-place-paste/self-hosting/admin/#tags-and-storage-limits).
+
+## Metrics
+
+An optional Prometheus endpoint on a listener of its own, never on the relay's port. See
+[Monitoring](/two-place-paste/self-hosting/monitoring/) for what it reports and how to scrape it.
+
+| Variable | Default | Description |
+|---|---|---|
+| `TPP_METRICS_ENABLED` | `false` | `true` starts the metrics listener. |
+| `TPP_METRICS_HOST` | `127.0.0.1` | The address it listens on. The compose file sets `0.0.0.0` inside the container. |
+| `TPP_METRICS_PORT` | `9090` | The port it listens on. Must differ from the relay's. |
+| `TPP_METRICS_TOKEN` | *(empty)* | Bearer token every scrape must send. Empty leaves the endpoint open to whoever can reach it. Has a `_FILE` variant. |
+| `TPP_METRICS_HOST_PORT` | `9090` | Compose only: the host port the metrics are published on. |
+| `TPP_METRICS_BIND_ADDR` | `127.0.0.1` | Compose only: the host address they are published on. |

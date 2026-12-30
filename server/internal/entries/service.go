@@ -24,6 +24,7 @@ type Service struct {
 
 	onEvict func(ctx context.Context, groupID, entryID string)
 	logger  *slog.Logger
+	metrics Metrics
 
 	inlineMax int64
 	maxBytes  int64
@@ -82,6 +83,10 @@ type Options struct {
 	// MaxUploadsPerDevice bounds the uploads one device may have in progress.
 	// Defaults to 4.
 	MaxUploadsPerDevice int
+
+	// Metrics is told about entries stored, served, evicted and refused, and
+	// how uploads end (SPEC §4.7). Nil reports nothing.
+	Metrics Metrics
 }
 
 // NewService returns an entry service over the given store and blob backend.
@@ -96,6 +101,7 @@ func NewService(store Store, blobs blob.Backend, opts Options) *Service {
 		quota:     opts.Quota,
 		onEvict:   opts.OnEvict,
 		logger:    opts.Logger,
+		metrics:   opts.Metrics,
 
 		frameMax:            opts.SingleFrameMaxBytes,
 		chunkBytes:          opts.ChunkBytes,
@@ -117,6 +123,9 @@ func NewService(store Store, blobs blob.Backend, opts Options) *Service {
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
+	}
+	if s.metrics == nil {
+		s.metrics = noMetrics{}
 	}
 	if s.inlineMax <= 0 {
 		s.inlineMax = 256 << 10
@@ -162,6 +171,20 @@ func (s *Service) Put(ctx context.Context, groupID string, epoch uint64, entryID
 // §5.5), which is stored with the entry and returned in its metadata. A nil
 // header is the same as Put.
 func (s *Service) PutWithHeader(ctx context.Context, groupID string, epoch uint64, entryID string, header []byte, declaredSize int64, body io.Reader) (Meta, error) {
+	meta, err := s.putWithHeader(ctx, groupID, epoch, entryID, header, declaredSize, body)
+	if err != nil {
+		s.observeRefusal(err)
+		return Meta{}, err
+	}
+	path := StoredBlob
+	if meta.Inline() {
+		path = StoredInline
+	}
+	s.metrics.EntryStored(path, meta.Size)
+	return meta, nil
+}
+
+func (s *Service) putWithHeader(ctx context.Context, groupID string, epoch uint64, entryID string, header []byte, declaredSize int64, body io.Reader) (Meta, error) {
 	if err := checkHeader(header); err != nil {
 		return Meta{}, fmt.Errorf("put entry: %w", err)
 	}
@@ -342,6 +365,7 @@ func (s *Service) evict(ctx context.Context, victims []quota.Victim) {
 				slog.String("entry_id", v.EntryID), slog.Any("error", err))
 			continue
 		}
+		s.metrics.EntryEvicted(v.Size)
 		if meta.StorageRef != "" {
 			if err := s.blobs.Delete(ctx, meta.StorageRef); err != nil {
 				s.logger.WarnContext(ctx, "eviction: delete blob failed; the bucket sweep will reclaim it",
@@ -434,7 +458,7 @@ func (s *Service) abortGroupUploads(ctx context.Context, groupID string) int {
 	for _, u := range mine {
 		u.mu.Lock()
 		if !u.done {
-			s.endSession(ctx, u, "group purged")
+			s.endSession(ctx, u, UploadPurged, "group purged")
 			n++
 		}
 		u.mu.Unlock()
@@ -484,6 +508,7 @@ func (s *Service) Latest(ctx context.Context, groupID string) (Meta, []byte, err
 	if err != nil {
 		return Meta{}, nil, err
 	}
+	s.metrics.EntryServed(int64(len(body)), true)
 	return meta, body, nil
 }
 
@@ -511,6 +536,7 @@ func (s *Service) Fetch(ctx context.Context, groupID, entryID string) (Meta, []b
 	if err != nil {
 		return Meta{}, nil, err
 	}
+	s.metrics.EntryServed(int64(len(body)), true)
 	return meta, body, nil
 }
 

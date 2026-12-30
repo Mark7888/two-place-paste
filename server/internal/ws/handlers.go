@@ -278,6 +278,7 @@ func (s *Server) handlePairingJoinReject(ctx context.Context, env *tppv1.Envelop
 	}
 	// Best effort: a joiner that already gave up has nothing to be told.
 	s.hub.sendTo(pairing.JoinerDeviceID, frame)
+	s.metrics.PairingEnded(PairingRejected)
 
 	s.logger.InfoContext(ctx, "join turned down",
 		slog.String("group_id", groupID),
@@ -346,6 +347,7 @@ func (s *Server) handlePairingWrappedKey(ctx context.Context, env *tppv1.Envelop
 			slog.String("device_id", pairing.JoinerDeviceID))
 	}
 
+	s.metrics.PairingEnded(PairingCompleted)
 	s.logger.InfoContext(ctx, "device paired",
 		slog.String("group_id", groupID),
 		slog.String("device_id", pairing.JoinerDeviceID))
@@ -471,8 +473,10 @@ func (s *Server) handlePairingOfferAccept(ctx context.Context, env *tppv1.Envelo
 		if delErr := s.store.DeleteOffer(ctx, offer.Code); delErr != nil {
 			s.logger.WarnContext(ctx, "deleting an unclaimed pairing offer failed", slog.Any("error", delErr))
 		}
+		s.metrics.PairingEnded(PairingAbandoned)
 		return nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_NOT_FOUND, "the offering device is not connected")
 	}
+	s.metrics.PairingEnded(PairingCompleted)
 
 	s.logger.InfoContext(ctx, "device admitted from a pairing offer",
 		slog.String("group_id", groupID),

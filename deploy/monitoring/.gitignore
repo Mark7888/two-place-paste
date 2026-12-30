@@ -1,0 +1,3 @@
+# Secrets: the relay's metrics token and Grafana's password.
+metrics-token
+.env

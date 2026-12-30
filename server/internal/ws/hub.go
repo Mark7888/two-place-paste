@@ -201,6 +201,14 @@ func (h *Hub) onlineLevels(groupID string) map[string]uint32 {
 	return out
 }
 
+// counts reports how many devices hold an authenticated socket and how many
+// groups have at least one of them.
+func (h *Hub) counts() (devices, groups int) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.devices), len(h.groups)
+}
+
 // closeGroup closes every connection of a group and reports how many.
 func (h *Hub) closeGroup(groupID string, status websocket.StatusCode, reason string) int {
 	h.mu.RLock()

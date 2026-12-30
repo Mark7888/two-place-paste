@@ -40,6 +40,10 @@ type Options struct {
 	// HealthPath is the liveness endpoint path. Defaults to "/healthz".
 	// Phase 3e's deployment healthcheck targets it.
 	HealthPath string
+
+	// Metrics is told about every request served (SPEC §4.7). Nil reports
+	// nothing and adds nothing to the request path.
+	Metrics Metrics
 }
 
 // New assembles an http.Handler from the given registrars.
@@ -78,7 +82,11 @@ func NewWithOptions(opts Options, regs ...Registrar) http.Handler {
 		reg.Register(mux)
 	}
 
-	return recoverer(logger, mux)
+	h := recoverer(logger, mux)
+	if opts.Metrics != nil {
+		h = instrument(opts.Metrics, h)
+	}
+	return h
 }
 
 // recoverer converts a panic in a handler into a 500 rather than tearing down

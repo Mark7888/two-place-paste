@@ -127,18 +127,23 @@ type Options struct {
 	Hooks    Hooks
 	Logger   *slog.Logger
 
+	// Metrics is told about saves, deletions and refusals, and how uploads
+	// end (SPEC §4.7). Nil reports nothing.
+	Metrics Metrics
+
 	// Now is the clock; tests replace it. Defaults to the wall clock in UTC.
 	Now func() time.Time
 }
 
 // Service is the store. It is safe for concurrent use.
 type Service struct {
-	reg    Registry
-	blobs  blob.Items
-	cfg    Config
-	hooks  Hooks
-	logger *slog.Logger
-	now    func() time.Time
+	reg     Registry
+	blobs   blob.Items
+	cfg     Config
+	hooks   Hooks
+	logger  *slog.Logger
+	metrics Metrics
+	now     func() time.Time
 
 	uploads uploads
 
@@ -159,12 +164,16 @@ func New(opts Options) *Service {
 		cfg:     opts.Config,
 		hooks:   opts.Hooks,
 		logger:  opts.Logger,
+		metrics: opts.Metrics,
 		now:     opts.Now,
 		uploads: uploads{byHandle: make(map[string]*uploadSession)},
 		kick:    make(chan struct{}, 1),
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
+	}
+	if s.metrics == nil {
+		s.metrics = noMetrics{}
 	}
 	if s.now == nil {
 		s.now = func() time.Time { return time.Now().UTC() }

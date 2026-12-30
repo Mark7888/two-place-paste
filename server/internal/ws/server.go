@@ -67,6 +67,10 @@ type Options struct {
 	// OperatorURL is the relay operator's website, sent to every group in
 	// GroupInfoResponse (SPEC §4.4). Empty sends none.
 	OperatorURL string
+
+	// Metrics is told about connections, requests and pairings
+	// (SPEC §4.7). Nil reports nothing.
+	Metrics Metrics
 }
 
 // Server is the WebSocket transport and its protocol handlers.
@@ -85,6 +89,11 @@ type Server struct {
 	pingInterval        time.Duration
 	now                 func() time.Time
 	operatorURL         string
+	metrics             Metrics
+
+	// sockets counts open WebSockets, authenticated or not; the hub only
+	// knows the authenticated ones.
+	sockets atomic.Int64
 
 	// protocolMin is ProtocolMin. It is a field only so tests can raise it
 	// while connections are being served: there is no setting to change it
@@ -113,8 +122,12 @@ func New(st Store, en Entries, opts Options) *Server {
 		pingInterval:        opts.PingInterval,
 		now:                 opts.Now,
 		operatorURL:         opts.OperatorURL,
+		metrics:             opts.Metrics,
 	}
 	s.protocolMin.Store(ProtocolMin)
+	if s.metrics == nil {
+		s.metrics = noMetrics{}
+	}
 	if s.logger == nil {
 		s.logger = slog.Default()
 	}
@@ -195,7 +208,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	c := newConn(sock, s.logger)
 	c.protocolLevel = level
+	s.sockets.Add(1)
+	s.metrics.ConnectionOpened()
 	defer func() {
+		s.sockets.Add(-1)
+		s.metrics.ConnectionClosed()
 		s.hub.unregister(c)
 		c.closeWith(websocket.StatusNormalClosure, "")
 		// The request context is done by now; the clean-up of a join the
@@ -312,6 +329,7 @@ func (s *Server) abandonJoin(ctx context.Context, c *conn) {
 		return
 	}
 	s.removeDevice(ctx, groupID, deviceID)
+	s.metrics.PairingEnded(PairingAbandoned)
 	s.logger.InfoContext(ctx, "join abandoned before the key arrived",
 		slog.String("group_id", groupID),
 		slog.String("device_id", deviceID))
@@ -367,6 +385,7 @@ func (s *Server) readLoop(ctx context.Context, c *conn) {
 
 		var env tppv1.Envelope
 		if err := proto.Unmarshal(data, &env); err != nil {
+			s.metrics.MessageHandled(tppv1.MessageType_MESSAGE_TYPE_UNSPECIFIED, tppv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, 0)
 			s.reply(ctx, c, "", nil, wireErrf(tppv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, "envelope could not be decoded"))
 			continue
 		}
@@ -374,7 +393,11 @@ func (s *Server) readLoop(ctx context.Context, c *conn) {
 		// A request being handled counts as activity: a slow one holds up
 		// this loop, and the pong to any ping with it (see pingInterval).
 		c.handling.Add(1)
+		// The wall clock, not s.now: this is a duration for the metrics,
+		// and s.now is the timestamp source tests pin.
+		start := time.Now()
 		frame, err := s.dispatch(ctx, c, &env)
+		s.metrics.MessageHandled(env.GetType(), errorCode(err), time.Since(start))
 		c.handling.Add(-1)
 		c.touch()
 		s.reply(ctx, c, env.GetId(), frame, err)

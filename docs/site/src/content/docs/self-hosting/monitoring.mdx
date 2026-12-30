@@ -1,0 +1,146 @@
+---
+title: Monitoring
+description: The optional Prometheus metrics endpoint, what it reports and how to scrape it.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The relay can expose metrics for [Prometheus](https://prometheus.io/) at `/metrics`. The endpoint
+is **off by default**, and when it is on it has a **listener of its own**, separate from the relay's
+port. That keeps it away from the reverse proxy that publishes the relay: even a proxy that
+forwards every path cannot expose it.
+
+## What the metrics show
+
+Everything is a relay-wide count, size or duration. The relay never sees clipboard content,
+content types or filenames, and the metrics add nothing to that: no metric carries a group, device,
+entry or item id, or anything a device chose. See [What the metrics never contain](#what-the-metrics-never-contain).
+
+## Turning it on
+
+| Variable | Default | Description |
+|---|---|---|
+| `TPP_METRICS_ENABLED` | `false` | `true` starts the metrics listener. |
+| `TPP_METRICS_HOST` | `127.0.0.1` | The address it listens on. The default is reachable from this machine only. |
+| `TPP_METRICS_PORT` | `9090` | The port it listens on. Must differ from the relay's port. |
+| `TPP_METRICS_TOKEN` | *(empty)* | When set, every scrape must send `Authorization: Bearer <token>`. Empty leaves the endpoint open to whoever can reach it. `TPP_METRICS_TOKEN_FILE` reads it from a file instead (Docker secrets). |
+
+At startup the relay logs `metrics listening` with the address. If the port is taken, the relay
+refuses to start and says so. If the listener is reachable from other machines and has no token,
+the relay starts but logs a warning.
+
+### With Docker Compose
+
+The compose file already sets the listener up inside the container. It listens on every interface
+of the container on port 9090, and the port is published on the host's loopback. So you only
+need to turn it on in `.env`:
+
+```sh
+TPP_METRICS_ENABLED=true
+TPP_METRICS_TOKEN=a-long-random-string   # recommended
+```
+
+Two compose-only variables decide where the port is published on the host, just like
+`TPP_HOST_PORT` and `TPP_HOST_BIND_ADDR` do for the relay:
+
+| Variable | Default | Description |
+|---|---|---|
+| `TPP_METRICS_HOST_PORT` | `9090` | The host port the metrics are published on. |
+| `TPP_METRICS_BIND_ADDR` | `127.0.0.1` | The host address they are published on. Keep the default for a Prometheus on the same host. For one on another machine, use the private interface it reaches this host on, and set a token. |
+
+<Aside type="caution" title="Don't publish it to the internet">
+	The metrics say how busy your relay is and how full its storage is. Keep the listener on
+	loopback or a private network, and set `TPP_METRICS_TOKEN` whenever another machine can reach it.
+</Aside>
+
+## Scraping it
+
+A scrape job for Prometheus, with the token kept in a file next to its configuration:
+
+```yaml
+scrape_configs:
+  - job_name: tpp
+    static_configs:
+      - targets: ['127.0.0.1:9090']
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/tpp-metrics-token
+```
+
+Check it by hand with:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:9090/metrics
+```
+
+A request without the right token gets `401`. Any path other than `/metrics` gets `404`.
+
+## The metrics
+
+All of the relay's own metrics start with `tpp_`. The standard Go runtime (`go_*`) and process
+(`process_*`) metrics are there too.
+
+### Connections and requests
+
+| Metric | Type | Description |
+|---|---|---|
+| `tpp_ws_connections` | gauge | Open WebSocket connections, including devices that have not signed in yet (pairing). |
+| `tpp_ws_devices_online` | gauge | Devices that are connected and signed in. |
+| `tpp_ws_groups_online` | gauge | Groups with at least one device online. |
+| `tpp_ws_connections_opened_total`, `tpp_ws_connections_closed_total` | counter | WebSocket connections accepted and ended. |
+| `tpp_ws_messages_total{type, result}` | counter | Requests from devices, by message type (`entry_put_request`, …) and result: `ok`, or the error the relay answered with (`quota_exceeded`, …). |
+| `tpp_ws_message_duration_seconds{type}` | histogram | How long the relay took to handle each request. |
+| `tpp_pairings_total{result}` | counter | Pairings that ended: `completed`, `rejected` by the inviting device, or `abandoned` by the joining one. |
+| `tpp_http_requests_total{route, code}` | counter | HTTP requests (admin, pairing page, API, health check) by route pattern, such as `GET /admin/api/groups/{id}`, and status class (`2xx`, …). WebSocket connections aren't counted here. |
+| `tpp_http_request_duration_seconds{route}` | histogram | How long those requests took. |
+
+### Clipboard entries and storage
+
+| Metric | Type | Description |
+|---|---|---|
+| `tpp_entries_put_total{path}` | counter | Entries stored, by where they went: `inline` in Redis, `blob` in one piece, or `chunked`. |
+| `tpp_entries_put_bytes_total` | counter | Encrypted bytes stored. |
+| `tpp_entries_fetched_total`, `tpp_entries_fetched_bytes_total` | counter | Entries sent to devices, and their bytes. A large entry fetched in chunks counts once. |
+| `tpp_entries_evicted_total`, `tpp_entries_evicted_bytes_total` | counter | Entries removed early to stay within a [storage limit](/two-place-paste/self-hosting/blob-storage/#storage-limits-and-eviction). |
+| `tpp_entries_refused_total{reason}` | counter | Entries refused: `quota` when no room could be made, `too_large` above a limit. |
+| `tpp_uploads_total{kind, result}` | counter | Chunked uploads that ended, for entries and store items: `completed`, `aborted`, `timed_out`, `failed`, `purged` or `shutdown`. |
+| `tpp_blob_used_bytes`, `tpp_blob_entries` | gauge | What the blob store holds right now, including uploads in progress. |
+| `tpp_blob_limit_bytes{scope}` | gauge | The configured `total` and per-`group` limits. `0` is unlimited. |
+| `tpp_blob_evicted_entries_24h`, `tpp_blob_evicted_bytes_24h` | gauge | Evictions over the last 24 hours, as the admin dashboard shows them. For rates, use `tpp_entries_evicted_total`. |
+| `tpp_uploads_in_progress`, `tpp_uploads_reserved_bytes` | gauge | Chunked entry uploads under way, and the room they hold. |
+| `tpp_sweep_last_run_timestamp_seconds`, `tpp_sweep_last_duration_seconds`, `tpp_sweep_last_success` | gauge | The most recent cleanup of expired blobs. Missing until the first one finishes. |
+
+### The store
+
+| Metric | Type | Description |
+|---|---|---|
+| `tpp_store_items_saved_total`, `tpp_store_saved_bytes_total` | counter | Items saved, and their encrypted bytes. |
+| `tpp_store_items_deleted_total` | counter | Items deleted from a device. |
+| `tpp_store_saves_refused_total{reason}` | counter | Saves refused: `full`, or `too_large`. |
+| `tpp_store_used_bytes`, `tpp_store_items` | gauge | What every group's store holds together. |
+| `tpp_store_limit_bytes{scope}` | gauge | The configured `total` and default per-`group` limits. `0` is unlimited. |
+
+### Health
+
+| Metric | Type | Description |
+|---|---|---|
+| `tpp_redis_up` | gauge | `1` if Redis answered during this scrape, `0` if it did not. |
+| `tpp_build_info{version}` | gauge | Always `1`. The label is the running version, as on the admin dashboard. |
+| `tpp_scrape_errors_total{source}` | counter | Values the relay could not read during a scrape. Those values are left out of that scrape. |
+
+Some starting points for alerts: `tpp_redis_up == 0`; `tpp_sweep_last_success == 0`; a rising
+`rate(tpp_entries_refused_total[15m])`; and `tpp_blob_used_bytes` close to
+`tpp_blob_limit_bytes{scope="total"}`.
+
+## What the metrics never contain
+
+Labels only ever hold a fixed, short list of values: message types, error codes, route patterns,
+results and reasons. In particular, the metrics never contain:
+
+- clipboard content, content types, filenames, or anything else from inside the encryption;
+- group, device, entry or item ids, or group names;
+- request paths: a route is the pattern it matched, never the address that was asked for;
+- tokens, keys or passwords.
+
+A message type the relay does not know is counted as `unknown`, so a device can't add values of
+its own.

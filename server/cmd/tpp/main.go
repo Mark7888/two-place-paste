@@ -35,6 +35,7 @@ import (
 	"github.com/Mark7888/two-place-paste/server/internal/entries"
 	"github.com/Mark7888/two-place-paste/server/internal/httpapi"
 	"github.com/Mark7888/two-place-paste/server/internal/items"
+	"github.com/Mark7888/two-place-paste/server/internal/metrics"
 	"github.com/Mark7888/two-place-paste/server/internal/pairlink"
 	"github.com/Mark7888/two-place-paste/server/internal/quota"
 	"github.com/Mark7888/two-place-paste/server/internal/sourcelink"
@@ -138,6 +139,9 @@ func serve(args []string) error {
 	}
 	persistent := store.NewRedisStore(rdb)
 	ephemeral := entries.NewRedisStore(rdb)
+	// The registry exists before the components, which report to it from
+	// their first request; its state sources are attached once they exist.
+	metricsReg, observe := newMetrics(cfg.Metrics, logger)
 	ledger := quota.NewRedis(rdb, quota.Options{Limits: quota.Limits{
 		TotalBytes: cfg.Blob.MaxTotalBytes,
 		GroupBytes: cfg.Blob.MaxGroupBytes,
@@ -159,7 +163,8 @@ func serve(args []string) error {
 		OnEvict: func(ctx context.Context, groupID, entryID string) {
 			wsSrv.AnnounceEviction(ctx, groupID, entryID)
 		},
-		Logger: logger,
+		Logger:  logger,
+		Metrics: observe.entries,
 	})
 
 	// Chunked uploads live in this process's memory, so any upload still
@@ -216,7 +221,8 @@ func serve(args []string) error {
 				wsSrv.AnnounceStoreState(ctx, groupID, enabled)
 			},
 		},
-		Logger: logger,
+		Logger:  logger,
+		Metrics: observe.items,
 	})
 	// Store uploads live in this process's memory too: an item still
 	// pending now was left by the previous one.
@@ -234,6 +240,7 @@ func serve(args []string) error {
 		PairingTTL:  config.PairingTokenTTL,
 		Items:       storeSvc,
 		OperatorURL: cfg.OperatorURL,
+		Metrics:     observe.ws,
 	})
 	adminSrv, err := admin.New(persistent, admin.Options{
 		PublicBaseURL: cfg.PublicBaseURL,
@@ -287,7 +294,7 @@ func serve(args []string) error {
 	// The "Source code" link on the admin and pairing pages (AGPL-3.0 §13).
 	sourceSrv := sourcelink.New(cfg.SourceURL)
 
-	handler := httpapi.NewWithOptions(httpapi.Options{Logger: logger}, wsSrv, adminSrv, pairSrv, sourceSrv)
+	handler := httpapi.NewWithOptions(httpapi.Options{Logger: logger, Metrics: observe.http}, wsSrv, adminSrv, pairSrv, sourceSrv)
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           handler,
@@ -296,6 +303,39 @@ func serve(args []string) error {
 	}
 
 	var wg sync.WaitGroup
+
+	// The Prometheus listener (SPEC §4.7), on its own address. Started
+	// before the relay so a taken port fails the start rather than
+	// leaving a relay nobody can scrape.
+	var metricsSrv *http.Server
+	if metricsReg != nil {
+		metricsReg.SetState(metrics.State{
+			Live:            liveStats(wsSrv),
+			BlobUsage:       ledger.Usage,
+			Evictions:       ledger.Evictions,
+			StoreUsage:      persistent.TotalStoreUsage,
+			Uploads:         entrySvc.UploadsInProgress,
+			Sweep:           sweeper.Status,
+			RedisPing:       redisPing(rdb),
+			BlobTotalLimit:  cfg.Blob.MaxTotalBytes,
+			BlobGroupLimit:  cfg.Blob.MaxGroupBytes,
+			StoreTotalLimit: cfg.Store.MaxTotalBytes,
+			StoreGroupLimit: cfg.Store.MaxGroupBytes,
+		})
+		if metricsSrv, err = startMetrics(ctx, cfg.Metrics, metricsReg, logger, &wg); err != nil {
+			return err
+		}
+	}
+	// shutdownMetrics stops the metrics listener, if there is one.
+	shutdownMetrics := func(ctx context.Context) error {
+		if metricsSrv == nil {
+			return nil
+		}
+		if err := metricsSrv.Shutdown(ctx); err != nil {
+			return fmt.Errorf("shut down the metrics listener: %w", err)
+		}
+		return nil
+	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -341,6 +381,9 @@ func serve(args []string) error {
 	select {
 	case err := <-serveErr:
 		stop()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		err = errors.Join(err, shutdownMetrics(shutdownCtx))
 		wg.Wait()
 		return err
 	case <-ctx.Done():
@@ -351,6 +394,9 @@ func serve(args []string) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	err = srv.Shutdown(shutdownCtx)
+	if merr := shutdownMetrics(shutdownCtx); merr != nil {
+		logger.Warn("metrics listener did not stop cleanly", slog.Any("error", merr))
+	}
 	wg.Wait()
 	// Uploads cut off by the shutdown release their room now, rather than at
 	// the next start.

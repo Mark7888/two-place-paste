@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -70,6 +71,13 @@ const (
 	// storage, and it never evicts, so its defaults are small.
 	DefaultStoreGroupMax   = 100 << 20 // 100 MiB
 	DefaultStoreGroupItems = 1000
+
+	// DefaultMetricsHost and DefaultMetricsPort are where the Prometheus
+	// listener binds when it is turned on. Loopback by default: the metrics
+	// say how busy the relay is, which is nobody's business but the
+	// operator's.
+	DefaultMetricsHost = "127.0.0.1"
+	DefaultMetricsPort = 9090
 )
 
 // Config is the fully resolved server configuration.
@@ -102,6 +110,29 @@ type Config struct {
 	Blob  BlobConfig
 	Entry EntryConfig
 	Store StoreConfig
+
+	Metrics MetricsConfig
+}
+
+// MetricsConfig configures the Prometheus listener. It is a second HTTP
+// server on its own address, never a route on the relay's, so a reverse proxy
+// in front of the relay cannot publish it by accident.
+type MetricsConfig struct {
+	// Enabled starts the listener. Off by default.
+	Enabled bool
+
+	// Host and Port are where the listener binds.
+	Host string
+	Port int
+
+	// Token, when set, is the bearer token every scrape must present. Empty
+	// leaves the endpoint open to whoever can reach its address.
+	Token string
+}
+
+// Addr is the listener's address in the form net.Listen takes.
+func (m MetricsConfig) Addr() string {
+	return net.JoinHostPort(m.Host, strconv.Itoa(m.Port))
 }
 
 // RedisConfig addresses the single datastore (SPEC §4.2).
@@ -350,6 +381,12 @@ func Load(opts Options) (*Config, error) {
 			MaxItemBytes:  r.byteSize("TPP_STORE_MAX_ITEM_BYTES", 0),
 			MaxGroupItems: r.intVal("TPP_STORE_MAX_GROUP_ITEMS", DefaultStoreGroupItems),
 		},
+		Metrics: MetricsConfig{
+			Enabled: r.boolean("TPP_METRICS_ENABLED", false),
+			Host:    r.str("TPP_METRICS_HOST", DefaultMetricsHost),
+			Port:    r.intVal("TPP_METRICS_PORT", DefaultMetricsPort),
+			Token:   r.secret("TPP_METRICS_TOKEN"),
+		},
 	}
 	if cfg.Store.MaxItemBytes == 0 {
 		cfg.Store.MaxItemBytes = defaultStoreItemBytes(cfg.Entry.MaxBytes, cfg.Store.MaxGroupBytes, cfg.Store.MaxTotalBytes)
@@ -546,7 +583,35 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("TPP_UPLOAD_SESSION_TTL must be between 1m and 1h, got %s", c.Entry.UploadTTL))
 	}
 
+	// The metrics settings are only checked when the listener is on, so a
+	// leftover value cannot keep a relay that does not use them from
+	// starting.
+	if c.Metrics.Enabled {
+		if strings.TrimSpace(c.Metrics.Host) == "" {
+			errs = append(errs, errors.New("TPP_METRICS_HOST must not be empty"))
+		}
+		if c.Metrics.Port < 1 || c.Metrics.Port > 65535 {
+			errs = append(errs, fmt.Errorf("TPP_METRICS_PORT must be between 1 and 65535, got %d", c.Metrics.Port))
+		} else if sameListenPort(c.HTTPAddr, c.Metrics.Port) {
+			errs = append(errs, fmt.Errorf("TPP_METRICS_PORT (%d) must differ from the port of TPP_HTTP_ADDR (%q)", c.Metrics.Port, c.HTTPAddr))
+		}
+	}
+
 	return errors.Join(errs...)
+}
+
+// sameListenPort reports whether the relay's address listens on port. It
+// compares ports only. Two different specific hosts could share a port, but
+// the relay's default ":8080" is every interface and clashes with any host,
+// and a config error names the problem better than a failed bind. An address
+// it cannot parse is left to net.Listen.
+func sameListenPort(httpAddr string, port int) bool {
+	_, p, err := net.SplitHostPort(httpAddr)
+	if err != nil {
+		return false
+	}
+	n, err := strconv.Atoi(p)
+	return err == nil && n == port
 }
 
 // s3 reads the S3 settings. The endpoint's scheme, when there is one, decides
