@@ -163,6 +163,30 @@ Move every literal in `desktop/ui/src` into `en.json` under its panel's
 namespace. Replace `toLocale*` calls (D14) and hand-built plurals and
 concatenations. Retake the docs screenshots only where layout changed.
 
+**Lint rule: no text in the UI code.** An ESLint rule fails on text a person
+reads that is written in the code instead of coming from `t()`: text between
+tags, and the attributes that are shown or read out (`title`, `placeholder`,
+`alt`, `aria-label`, `label`, …). The few texts that are the same in every
+language, such as the product's name, are listed as exceptions. It blocks PRs,
+like the rest of D16a: no translator can fix a text that is not in a catalog.
+
+- `desktop/ui` has no ESLint yet, so this phase adds it with an `npm run lint`
+  script, which `node.yml` already runs where there is one. It is switched on
+  once the last panel has moved.
+- It cannot see a text built up in a variable. Review has to catch those.
+
+**CLAUDE.md** gets a "Localization" section in this phase, since from here on
+the rule holds for a whole app:
+
+- New text goes into the app's `en.json` and is shown by its key, never written
+  in the code.
+- No sentences built from pieces, and never the relay's own message.
+- No translations into other languages unless asked: Hungarian is translated by
+  hand (A1).
+- How to run the checks (`scripts/i18n/check.mjs`, lint, typecheck).
+
+Phase 3 adds the service's keys to it, and phase 4 Android's native texts.
+
 ### 4.3 Phase 3 — desktop service and tray to codes and parameters
 
 - `localui`: `StatusError` gains `Key string` and `Params map[string]any`.
@@ -185,6 +209,9 @@ concatenations. Retake the docs screenshots only where layout changed.
 ### 4.4 Phase 4 — mobile strings, core errors and native text
 
 - Screens and components to `t()`. `toLocale*` replaced.
+- The lint rule of phase 2 (§4.2), added to `mobile/eslint.config.mjs` for
+  `src/app`, with React Native's names for the attributes
+  (`accessibilityLabel`, …) and `Alert.alert`.
 - `describe()` to `src/app/i18n/errors.ts` (D11). Audit the 76 `TppError`
   sites: add a `reason` code only where the UI needs to tell cases apart.
 - Native strings (D13): `strings.xml`, the Gradle generator, and
