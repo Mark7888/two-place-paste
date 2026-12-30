@@ -43,12 +43,13 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:theme="@style/AppTheme"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true">
 
         <activity
             android:name=".MainActivity"
             android:label="@string/app_name"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:configChanges="keyboard|keyboardHidden|layoutDirection|locale|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
@@ -95,7 +96,7 @@
             android:name=".SyncOverlayActivity"
             android:theme="@style/AppTheme.Overlay"
             android:label="@string/tile_label"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:configChanges="keyboard|keyboardHidden|layoutDirection|locale|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:launchMode="singleTask"
             android:taskAffinity=".SyncOverlay"
             android:excludeFromRecents="true"
@@ -122,7 +123,7 @@
             android:name=".ShareActivity"
             android:theme="@style/AppTheme.Overlay"
             android:label="@string/app_name"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:configChanges="keyboard|keyboardHidden|layoutDirection|locale|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:launchMode="singleTask"
             android:taskAffinity=".Share"
             android:excludeFromRecents="true"
@@ -144,6 +145,25 @@
             android:name=".TransferService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
+
+        <!--
+          Keeps the language the user picked for this app (AppInfoModule).
+          Android 13 and later do that themselves; before that AppCompat does,
+          and this entry is how it is asked to. The service never runs.
+
+          `locale` and `layoutDirection` are in the activities' configChanges:
+          the text is React's, which switches by itself, and recreating the
+          activity would lose the tab the user is on and, for ShareActivity,
+          the grant to read what was shared.
+        -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
 
         <!--
           The quick-settings tile (SPEC §7.1). android:exported is required for

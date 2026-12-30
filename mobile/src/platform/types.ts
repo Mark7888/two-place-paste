@@ -152,6 +152,19 @@ export interface AppVersion {
 export interface AppInfoPort {
   /** version resolves with the running build's version and stamp. */
   version(): Promise<AppVersion>;
+
+  /** preferredLanguages lists the user's languages as BCP 47 tags, as the system has them, most preferred first. */
+  preferredLanguages(): Promise<string[]>;
+
+  /**
+   * getAppLanguage resolves with the language set for this app, or '' when
+   * none is. The system keeps it, so it can change outside the app: Android 13
+   * and later have a language setting per app.
+   */
+  getAppLanguage(): Promise<string>;
+
+  /** setAppLanguage sets it. */
+  setAppLanguage(tag: string): Promise<void>;
 }
 
 /** TilePort is the quick-settings tile (SPEC §7.1). It exists on Android and is a no-op elsewhere. */

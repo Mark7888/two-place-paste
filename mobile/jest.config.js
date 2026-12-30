@@ -19,6 +19,8 @@ module.exports = {
   roots: ['<rootDir>/src/core', '<rootDir>/src/app'],
   // Only *.test.ts is a test; helpers next to them are not.
   testMatch: ['**/*.test.ts'],
+  // Metro's require.context does not exist in Node; the twin reads the folder.
+  moduleNameMapper: { '^(.*)/locales$': '<rootDir>/src/locales/fromDisk.ts' },
   // @noble/* ship ESM only (spec/crypto.md §2.2 pins them), so they are
   // transformed rather than ignored like the rest of node_modules.
   transformIgnorePatterns: ['node_modules/(?!@noble/)'],

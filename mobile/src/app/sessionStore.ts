@@ -40,6 +40,7 @@ import {
   type FileChoice,
 } from './session';
 import { DemoGate, DemoMode } from './demo';
+import { setExistingInstall } from './i18n';
 import { clearStore, invalidate as invalidateStore, refreshLimits, storeEvents } from './storeState';
 import { noteEvicted, resetSpace, setHideBanners } from './spaceState';
 import { emitProgress } from './transferEvents';
@@ -634,6 +635,10 @@ export function init(): void {
         () => false,
       );
       setHideBanners(hideSpaceBanners);
+      // Settled before the first screen: a device that has been in a group is
+      // an existing install, which keeps its English. When the gate could not
+      // be read it counts as one too, and nothing is asked.
+      setExistingInstall(!gate.available || opened.inGroup || opened.parkedGroups().length > 0);
       ready = true;
       emit();
       if (opened.inGroup) {

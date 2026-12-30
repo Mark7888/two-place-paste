@@ -198,6 +198,11 @@ export interface TppNoticesModule {
 export interface TppAppInfoModule {
   /** read resolves with the APK's version name and version code (the build's stamp). */
   read(): Promise<{ version: string; stamp: number }>;
+  /** preferredLanguages resolves with the system's language tags, most preferred first. */
+  preferredLanguages(): Promise<string[]>;
+  /** getAppLanguage resolves with the app's own language tag, or '' when none is set. */
+  getAppLanguage(): Promise<string>;
+  setAppLanguage(tag: string): Promise<void>;
 }
 
 const modules = NativeModules as {
