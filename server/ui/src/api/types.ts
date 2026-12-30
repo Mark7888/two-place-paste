@@ -299,8 +299,28 @@ export interface AuditLog extends TablePage<AuditEntry> {
   actions: { action: string; label: string }[];
 }
 
-/** ApiScope is what an API key may do on the REST API under /api/v1/. */
-export type ApiScope = "read" | "tokens" | "admin";
+/** ApiScope names what an API key may do on the REST API under /api/v1/:
+ *  a fine scope such as "groups:write", or one of the first release's
+ *  bundles "read", "tokens" and "admin". */
+export type ApiScope = string;
+
+/** ApiScopeInfo describes one fine scope, as the relay lists them. */
+export interface ApiScopeInfo {
+  name: ApiScope;
+  /** area is the part of the API it belongs to: Relay, Groups, Tokens… */
+  area: string;
+  text: string;
+  /** destructive marks a scope whose calls delete data with no undo. */
+  destructive: boolean;
+}
+
+/** ApiRole is a preset list of scopes for a common kind of key. */
+export interface ApiRole {
+  name: string;
+  label: string;
+  text: string;
+  scopes: ApiScope[];
+}
 
 /** ApiKey is one key of the REST API, as the API keys screen lists it. The
  *  key itself is shown once, when it is created, and never again. */
@@ -315,6 +335,8 @@ export interface ApiKey {
   last_used_ip: string;
   /** created_by is "admin" (these screens) or "cli" (tpp apikey create). */
   created_by: string;
+  /** role names the preset whose scopes are exactly the key's; "" if none. */
+  role: string;
   status: "active" | "expired";
 }
 
@@ -322,7 +344,8 @@ export interface ApiKeyList extends TablePage<ApiKey> {
   /** max is how many keys the relay keeps, and count how many it has. */
   max: number;
   count: number;
-  scopes: ApiScope[];
+  scopes: ApiScopeInfo[];
+  roles: ApiRole[];
   /** expiry_days are the lifetimes a key can have; 0 is never. */
   expiry_days: number[];
   default_expiry_days: number;

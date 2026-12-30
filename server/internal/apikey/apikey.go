@@ -38,20 +38,6 @@ const (
 	secretLen   = 52
 )
 
-// The scopes a key can hold (D6).
-const (
-	// Read allows every GET except creation-token links and QR codes.
-	Read = "read"
-	// Tokens allows listing, creating and revoking creation tokens, and
-	// reading their links and QR codes.
-	Tokens = "tokens"
-	// Admin allows everything, and implies Read and Tokens.
-	Admin = "admin"
-)
-
-// Scopes lists every scope, in the order they are shown.
-var Scopes = []string{Read, Tokens, Admin}
-
 // ExpiryDays are the lifetimes a key can be given, in days; 0 is never
 // (D8). DefaultExpiryDays is what the admin page preselects.
 var ExpiryDays = []int{30, 90, 365, 0}
@@ -65,16 +51,11 @@ const MaxNameLen = 80
 // Errors describing a key that cannot be created.
 var (
 	ErrName   = fmt.Errorf("give the key a name of at most %d characters", MaxNameLen)
-	ErrScope  = errors.New("choose one or more scopes: read, tokens, admin")
+	ErrScope  = errors.New("choose one or more scopes, or a role; `tpp apikey help` lists them")
 	ErrExpiry = errors.New("choose a lifetime of 30, 90 or 365 days, or never")
 )
 
 var encoding = base32.NewEncoding("abcdefghijklmnopqrstuvwxyz234567").WithPadding(base32.NoPadding)
-
-// Allows reports whether a key holding have may do what need requires.
-func Allows(have []string, need string) bool {
-	return slices.Contains(have, need) || slices.Contains(have, Admin)
-}
 
 // CheckName trims a key's name and checks it: not empty, no control
 // characters, at most MaxNameLen characters.
@@ -89,26 +70,6 @@ func CheckName(raw string) (string, error) {
 		}
 	}
 	return name, nil
-}
-
-// CheckScopes checks a set of scopes and returns it without duplicates, in
-// the order of Scopes.
-func CheckScopes(in []string) ([]string, error) {
-	if len(in) == 0 {
-		return nil, ErrScope
-	}
-	for _, s := range in {
-		if !slices.Contains(Scopes, s) {
-			return nil, ErrScope
-		}
-	}
-	out := make([]string, 0, len(Scopes))
-	for _, s := range Scopes {
-		if slices.Contains(in, s) {
-			out = append(out, s)
-		}
-	}
-	return out, nil
 }
 
 // ExpiresAt is when a key created at now with a lifetime of days expires;

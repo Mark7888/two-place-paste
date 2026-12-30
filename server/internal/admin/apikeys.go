@@ -29,18 +29,57 @@ type apiKeyJSON struct {
 	LastUsedIP string     `json:"last_used_ip"`
 	CreatedBy  string     `json:"created_by"`
 
+	// Role names the preset whose scopes are exactly the key's, or is empty
+	// when there is none (apikey.RoleOf).
+	Role string `json:"role"`
+
 	// Status is "active" or "expired".
 	Status string `json:"status"`
 }
 
 // apiKeysJSON is the screen: one page of keys, and what a new key can be.
+// The scopes and roles come from package apikey, so the screen, the CLI and
+// the relay describe them in the same words.
 type apiKeysJSON struct {
 	tablePage[apiKeyJSON]
-	Max               int      `json:"max"`
-	Count             int      `json:"count"`
-	Scopes            []string `json:"scopes"`
-	ExpiryDays        []int    `json:"expiry_days"`
-	DefaultExpiryDays int      `json:"default_expiry_days"`
+	Max               int            `json:"max"`
+	Count             int            `json:"count"`
+	Scopes            []apiScopeJSON `json:"scopes"`
+	Roles             []apiRoleJSON  `json:"roles"`
+	ExpiryDays        []int          `json:"expiry_days"`
+	DefaultExpiryDays int            `json:"default_expiry_days"`
+}
+
+// apiScopeJSON is one scope a new key can be given.
+type apiScopeJSON struct {
+	Name        string `json:"name"`
+	Area        string `json:"area"`
+	Text        string `json:"text"`
+	Destructive bool   `json:"destructive"`
+}
+
+// apiRoleJSON is one preset list of scopes.
+type apiRoleJSON struct {
+	Name   string   `json:"name"`
+	Label  string   `json:"label"`
+	Text   string   `json:"text"`
+	Scopes []string `json:"scopes"`
+}
+
+func scopesJSON() []apiScopeJSON {
+	out := make([]apiScopeJSON, len(apikey.Scopes))
+	for i, s := range apikey.Scopes {
+		out[i] = apiScopeJSON{Name: s.Name, Area: s.Area, Text: s.Text, Destructive: s.Destructive}
+	}
+	return out
+}
+
+func rolesJSON() []apiRoleJSON {
+	out := make([]apiRoleJSON, len(apikey.Roles))
+	for i, r := range apikey.Roles {
+		out[i] = apiRoleJSON{Name: r.Name, Label: r.Label, Text: r.Text, Scopes: r.Scopes}
+	}
+	return out
 }
 
 // createdAPIKeyJSON is a key just created: the one response that carries the
@@ -60,7 +99,7 @@ var apiKeyTable = table[apiKeyJSON]{
 	},
 	defaultSort: "created",
 	fields: func(k apiKeyJSON) []string {
-		return append([]string{k.Name, k.ID, k.Status}, k.Scopes...)
+		return append([]string{k.Name, k.ID, k.Status, k.Role}, k.Scopes...)
 	},
 	tie: func(a, b apiKeyJSON) int { return strings.Compare(a.ID, b.ID) },
 }
@@ -75,6 +114,7 @@ func (s *Server) apiKeyView(k store.APIKey, now time.Time) apiKeyJSON {
 		LastUsedAt: timeOrNil(k.LastUsedAt),
 		LastUsedIP: k.LastUsedIP,
 		CreatedBy:  k.CreatedBy,
+		Role:       apikey.RoleOf(k.Scopes),
 		Status:     "active",
 	}
 	if v.Scopes == nil {
@@ -91,7 +131,8 @@ func (s *Server) handleAPIKeys(w http.ResponseWriter, r *http.Request, _ session
 	ctx := r.Context()
 	out := apiKeysJSON{
 		Max:               store.MaxAPIKeys,
-		Scopes:            apikey.Scopes,
+		Scopes:            scopesJSON(),
+		Roles:             rolesJSON(),
 		ExpiryDays:        apikey.ExpiryDays,
 		DefaultExpiryDays: apikey.DefaultExpiryDays,
 	}
@@ -137,7 +178,7 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request, _ se
 		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("Give the key a name of at most %d characters, so you can tell it apart later.", apikey.MaxNameLen))
 		return
 	case errors.Is(err, apikey.ErrScope):
-		writeJSONError(w, http.StatusBadRequest, "Choose at least one scope.")
+		writeJSONError(w, http.StatusBadRequest, "Choose a role, or at least one scope from the list.")
 		return
 	case errors.Is(err, apikey.ErrExpiry):
 		writeJSONError(w, http.StatusBadRequest, "Choose when the key expires from the list.")

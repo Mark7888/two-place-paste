@@ -133,28 +133,3 @@ func TestParse(t *testing.T) {
 		})
 	}
 }
-
-func TestAllows(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		have []string
-		need string
-		want bool
-	}{
-		{[]string{"read"}, "read", true},
-		{[]string{"read"}, "tokens", false},
-		{[]string{"read"}, "admin", false},
-		{[]string{"tokens"}, "read", false},
-		{[]string{"read", "tokens"}, "tokens", true},
-		{[]string{"admin"}, "read", true},
-		{[]string{"admin"}, "tokens", true},
-		{[]string{"admin"}, "admin", true},
-		{nil, "read", false},
-	}
-	for _, tt := range tests {
-		if got := apikey.Allows(tt.have, tt.need); got != tt.want {
-			t.Errorf("Allows(%v, %q) = %v, want %v", tt.have, tt.need, got, tt.want)
-		}
-	}
-}

@@ -80,7 +80,8 @@ func apiKeyCreate(ctx context.Context, keys store.APIKeys, audit auditLog, args 
 	fs := flag.NewFlagSet("apikey create", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	name := fs.String("name", "", "what the key is for, e.g. \"backup script\" (required)")
-	scopes := fs.String("scope", "", "comma-separated scopes: read, tokens, admin (required)")
+	scopes := fs.String("scope", "", "comma-separated scopes, e.g. groups:read,groups:write (this or --role)")
+	role := fs.String("role", "", "a preset list of scopes, e.g. monitor (this or --scope)")
 	expires := fs.String("expires", strconv.Itoa(apikey.DefaultExpiryDays), "lifetime in days: 30, 90 or 365, or never")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("apikey create: parse flags: %w", err)
@@ -100,6 +101,15 @@ func apiKeyCreate(ctx context.Context, keys store.APIKeys, audit auditLog, args 
 	for s := range strings.SplitSeq(*scopes, ",") {
 		if s = strings.TrimSpace(s); s != "" {
 			list = append(list, s)
+		}
+	}
+	if r := strings.TrimSpace(*role); r != "" {
+		if len(list) > 0 {
+			return errors.New("apikey create: give --role or --scope, not both")
+		}
+		var err error
+		if list, err = apikey.RoleScopes(r); err != nil {
+			return fmt.Errorf("apikey create: %w", err)
 		}
 	}
 
@@ -127,14 +137,18 @@ func apiKeyList(ctx context.Context, keys store.APIKeys, stdout io.Writer, now t
 		return fmt.Errorf("apikey list: %w", err)
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tNAME\tSCOPES\tCREATED\tEXPIRES\tLAST USED\tSTATUS")
+	fmt.Fprintln(tw, "ID\tNAME\tROLE\tSCOPES\tCREATED\tEXPIRES\tLAST USED\tSTATUS")
 	for _, k := range list {
 		status := "active"
 		if k.Expired(now) {
 			status = "expired"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-			k.ID, k.Name, strings.Join(k.Scopes, ","), day(k.CreatedAt), dayOr(k.ExpiresAt, "never"), dayOr(k.LastUsedAt, "never"), status)
+		role := apikey.RoleOf(k.Scopes)
+		if role == "" {
+			role = "-"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+			k.ID, k.Name, role, strings.Join(k.Scopes, ","), day(k.CreatedAt), dayOr(k.ExpiresAt, "never"), dayOr(k.LastUsedAt, "never"), status)
 	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("apikey list: write: %w", err)
@@ -192,13 +206,34 @@ func dayOr(t time.Time, zero string) string {
 }
 
 func apiKeyUsage(w io.Writer) {
-	fmt.Fprint(w, `usage:
-  tpp apikey create --name NAME --scope read|tokens|admin[,...] [--expires 30|90|365|never]
+	var b strings.Builder
+	b.WriteString(`usage:
+  tpp apikey create --name NAME (--role ROLE | --scope SCOPE[,...]) [--expires 30|90|365|never]
   tpp apikey list
   tpp apikey revoke ID
 
 API keys authenticate the admin REST API under /api/v1/. create prints the
-new key on stdout, once; it is stored nowhere. Keys can also be managed on
-the admin page's API keys screen.
+new key on stdout, once; it is stored nowhere. A key's scopes never change:
+to give a script other access, create a new key and revoke the old one. Keys
+can also be managed on the admin page's API keys screen.
+
+roles:
 `)
+	for _, r := range apikey.Roles {
+		fmt.Fprintf(&b, "  %-16s %s\n  %-16s (%s)\n", r.Name, r.Text, "", strings.Join(r.Scopes, ","))
+	}
+	b.WriteString("\nscopes:\n")
+	for _, s := range apikey.Scopes {
+		mark := ""
+		if s.Destructive {
+			mark = " Destructive."
+		}
+		fmt.Fprintf(&b, "  %-16s %s%s\n", s.Name, s.Text, mark)
+	}
+	b.WriteString(`
+  read, tokens and admin, the scopes of the first release, still work: read
+  is every read scope except the tokens ones, tokens every tokens scope, and
+  admin everything.
+`)
+	fmt.Fprint(w, b.String())
 }
