@@ -346,9 +346,12 @@ func (s *Service) ClientHandlers() tppclient.Handlers {
 			s.refreshSpaceLater()
 		},
 		OnDisconnected: func(err error) {
+			// The error can quote the relay's close reason, which is written
+			// for a log: the screen gets this app's own words.
 			msg := ""
 			if err != nil {
-				msg = err.Error()
+				s.logger.Info("the connection to the relay ended", "reason", err)
+				msg = s.failureText(err, connectionLostMessage)
 			}
 			s.setConnected(false, msg)
 			s.hub.publish(localui.Event{Kind: localui.EventDisconnected, Message: msg})
@@ -441,6 +444,10 @@ const (
 	clientOutdatedMessage = "the relay needs a newer version of TwoPlacePaste; update this app to keep syncing"
 	relayOutdatedMessage  = "the relay is too old for this; ask its operator to update it"
 	newerCodeMessage      = "that code was made by a newer version of TwoPlacePaste; update this app to use it"
+
+	// What failureText falls back to when an error has no sentence of its own.
+	unreachableMessage    = "the service could not reach the relay"
+	connectionLostMessage = "the connection to the relay was lost"
 )
 
 // Subscribe implements localui.API.
@@ -527,7 +534,8 @@ func (s *Service) Status(ctx context.Context) localui.Status {
 	if err != nil {
 		// A status poll that cannot reach the relay is a status, not a
 		// failure: the screen shows what it knows and says why.
-		st.LastError = err.Error()
+		s.logger.DebugContext(ctx, "the status could not read the latest entry", "error", err)
+		st.LastError = s.failureText(err, unreachableMessage)
 		return st
 	}
 	st.Latest = latest
@@ -1234,7 +1242,7 @@ func (s *Service) awaitOffer(ctx context.Context, offer Offer) {
 			return
 		}
 		s.logger.WarnContext(ctx, "a pairing offer ended without being accepted", "error", err)
-		s.hub.publish(localui.Event{Kind: localui.EventOffer, Message: err.Error()})
+		s.hub.publish(localui.Event{Kind: localui.EventOffer, Message: s.failureText(err, unreachableMessage)})
 		return
 	}
 	s.logger.InfoContext(ctx, "this device was admitted to a group from a pairing offer")
@@ -1673,7 +1681,7 @@ func (s *Service) onClipboardChange(ctx context.Context, c clipboard.Content, at
 		s.noteSkipped(localui.SkippedView{
 			Direction: "upload", Bytes: int64(len(c.Body)),
 			Message: fmt.Sprintf("Automatic upload of %s failed: %s. Use Upload to try again.",
-				formatBytes(int64(len(c.Body))), s.failureText(err)),
+				formatBytes(int64(len(c.Body))), s.failureText(err, unreachableMessage)),
 		})
 		return
 	}
@@ -2071,6 +2079,15 @@ func (s *Service) ready() (Relay, error) {
 // relayError turns a client-core failure into something a person can act on.
 // The mapping is by sentinel, never by message (SPEC §5.1).
 func (s *Service) relayError(op string, err error) error {
+	if se := knownRelayError(err); se != nil {
+		return se
+	}
+	return localui.Errorf(http.StatusBadGateway, err, "the service could not %s", op)
+}
+
+// knownRelayError is the answer to a relay failure that has a sentence of its
+// own, or nil.
+func knownRelayError(err error) *localui.StatusError {
 	switch {
 	case errors.Is(err, tppclient.ErrNoGroup):
 		return localui.Errorf(http.StatusConflict, err, "this device is not in a group yet")
@@ -2112,16 +2129,23 @@ func (s *Service) relayError(op string, err error) error {
 	case errors.Is(err, tppclient.ErrNoEntry):
 		return localui.Errorf(http.StatusNotFound, err, "the group has no entry")
 	}
-	return localui.Errorf(http.StatusBadGateway, err, "the service could not %s", op)
+	return nil
 }
 
-// failureText is the short, content-free reason relayError would give.
-func (s *Service) failureText(err error) string {
+// failureText is the short, content-free reason for a failure, in this app's
+// own words, or fallback when it has none. It is what a screen shows in place
+// of err.Error(), which can quote the relay's error message or close reason:
+// those are written for logs (SPEC §5.1).
+func (s *Service) failureText(err error, fallback string) string {
 	var se *localui.StatusError
-	if errors.As(s.relayError("reach the relay", err), &se) {
+	if errors.As(err, &se) {
+		// Already worded; its Error() would add the wrapped cause.
 		return se.Message
 	}
-	return "the relay could not be reached"
+	if se := knownRelayError(err); se != nil {
+		return se.Message
+	}
+	return fallback
 }
 
 func planID() (string, error) {

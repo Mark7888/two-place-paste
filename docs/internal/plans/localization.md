@@ -1,6 +1,6 @@
 # Plan — Localization of the desktop and Android apps
 
-**Status:** agreed in review; nothing is built yet. §7 records the review
+**Status:** agreed in review; phase 0 is built (§4.0), nothing else yet. §7 records the review
 answers, and no questions remain open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
@@ -41,7 +41,8 @@ one can be connected later without changing the apps).
 
 The relay's `Error.message` (`proto/tpp/v1/error.proto`) is meant for logs,
 and both clients are supposed to branch on `code`. Mostly they do. These paths
-still let relay wording reach the screen:
+still let relay wording reach the screen (as found when this was planned;
+phase 0 closed them, §4.0):
 
 | Where | What leaks | Path to the screen |
 |---|---|---|
@@ -101,22 +102,22 @@ follow the OS rather than the app's language.
 
 ## 4. Work items
 
-### 4.0 Phase 0 — stop relay text reaching the screen (small, separate PR)
+### 4.0 Phase 0 — stop relay text reaching the screen (built)
 
-Independent of localization, and worth having first (review answer 7):
+Independent of localization, and worth having first (review answer 7). As built:
 
-- Desktop: `failureText(err)` returns a `StatusError`'s own `Message` (without
-  the wrapped error) before falling back to `relayError`. `Status`
-  (`LastError`), `OnDisconnected` and `awaitOffer` call `failureText(err)`
-  instead of `err.Error()`. The full error still goes to the log.
-- Mobile: `describe()` gets a sentence for **every** `ErrorCode` (a total
-  `switch`, with a generic "could not complete that request" default for
-  `INVALID_ARGUMENT`, `INTERNAL`, `UNSPECIFIED` and codes newer than the
-  build) and for the `'disconnected'` kind. It never returns a
-  `ProtocolError`'s message.
-- Tests: a Go table test of `failureText` over each `tppclient` sentinel and a
-  raw `ProtocolError`. A Jest test that, for every `ErrorCode`, `describe()`
-  neither contains the relay's message nor the string `ERROR_CODE`.
+- Desktop: `failureText(err, fallback)` returns a `StatusError`'s own
+  `Message` (without the wrapped error), then the sentence `knownRelayError`
+  has for the error, then the caller's fallback. `Status` (`LastError`),
+  `OnDisconnected` and `awaitOffer` use it instead of `err.Error()`. The full
+  error goes to the log.
+- Mobile: master had meanwhile given `describe()` a sentence for every known
+  `ErrorCode` (`relaySentences`). Phase 0 added the two cases left: a code
+  newer than the build, and the `'disconnected'` kind, whose message quotes
+  the relay's close reason.
+- Tests: for every code, plus one no build knows, neither client's text
+  contains the relay's message or an `ERROR_CODE` name. The desktop's
+  `Status().LastError` is checked after a relay error and after a disconnect.
 
 ### 4.1 Phase 1 — foundations and the language choice
 

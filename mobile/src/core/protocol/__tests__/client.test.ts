@@ -848,15 +848,18 @@ describe('what the client refuses locally', () => {
   });
 
   test('a relay error reads as a sentence, never as its code', () => {
-    const codes = Object.values(ErrorCode).filter(
-      (c): c is ErrorCode =>
-        typeof c === 'number' && c !== ErrorCode.ERROR_CODE_UNSPECIFIED && c !== ErrorCode.UNRECOGNIZED,
-    );
-    for (const code of codes) {
+    const codes = Object.values(ErrorCode).filter((c): c is ErrorCode => typeof c === 'number');
+    // 9999 stands for a code a newer relay knows and this build does not.
+    for (const code of [...codes, 9999 as ErrorCode]) {
       const text = describeError(new ProtocolError(code, 'detail for a developer'));
-      expect(text).not.toMatch(/ERROR_CODE_|relay error/);
+      expect(text).not.toMatch(/ERROR_CODE_|relay error|detail for a developer/);
     }
     expect(describeError(new ProtocolError(ErrorCode.ERROR_CODE_TOKEN_EXPIRED, 'x'))).toMatch(/expired/);
+  });
+
+  test('a lost connection never quotes the relay’s close reason', () => {
+    const text = describeError(new TppError('disconnected', 'connection lost: write queue overflow'));
+    expect(text).toBe('The connection to the relay failed. Try again shortly.');
   });
 });
 
