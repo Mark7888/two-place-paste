@@ -50,3 +50,6 @@ jobs:
 
       - name: Test ghcr-cleanup.sh
         run: scripts/ghcr-cleanup_test.sh
+
+      - name: Test i18n/check.mjs
+        run: scripts/i18n_test.sh

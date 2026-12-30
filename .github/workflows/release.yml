@@ -149,6 +149,12 @@ jobs:
           (cd dist && sha256sum -- * >SHA256SUMS)
           ls -l dist
 
+      # A language with gaps shows English for them, so it never holds a
+      # release up: it is a warning here and a section in the release notes.
+      - name: Check the translations
+        continue-on-error: true
+        run: node scripts/i18n/check.mjs --warn-only --notes translations.md
+
       # Re-running a release fills in a release that already exists rather than
       # failing on it.
       - name: Publish the release
@@ -159,6 +165,7 @@ jobs:
           else
             flags=()
             [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            [ -s translations.md ] && flags+=(--notes-file translations.md)
             gh release create "$GITHUB_REF_NAME" dist/* \
               --verify-tag --generate-notes --title "TwoPlacePaste $VERSION" "${flags[@]}"
           fi

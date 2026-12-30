@@ -197,9 +197,10 @@ translated by hand by the maintainer (review answer 1). The code PRs add no
 `hu.json` and no machine-drafted text. Until the files exist, the check has
 nothing to compare and passes.
 
-### 4.6 The translation check
+### 4.6 The translation check (built)
 
-`scripts/i18n/check.mjs <catalog-dir>…` (Node, no dependencies). For each
+`scripts/i18n/check.mjs [NAME=DIR…]` (Node, no dependencies; without
+arguments it checks both apps). For each
 `<lang>.json` other than `en.json`, it compares against `en.json`:
 
 | Check | Severity |
@@ -209,22 +210,27 @@ nothing to compare and passes.
 | `{{placeholder}}` set differs from `en`'s for the same key | error |
 | A plural category `Intl.PluralRules(lang)` needs (`one`, `few`, …) is missing for a plural key | error |
 | `_meta.name` missing, or invalid JSON | error |
-| Empty string, or text identical to English (possibly untranslated) | warning, listed only |
+| Empty string where English has text | error: it counts as missing |
+| Text identical to English (possibly untranslated) | listed only |
 
-Output: one GitHub annotation per problem, plus a job summary table with each
-language's completeness, for example `hu — desktop 412/415 (99%), mobile 380/380`.
+A folder that does not exist yet is skipped with a line in the log.
+
+Output: one GitHub annotation per incomplete file, naming its problems (GitHub
+shows only the first ten annotations of a step, so one per key would hide
+most), plus a job summary with a table of each language's completeness and
+the full list.
 It exits non-zero if any error was found, unless it is given `--warn-only`:
 then every problem is reported as a warning annotation and it always exits 0.
-`scripts/i18n_test.sh` runs it against fixtures in `scripts/i18n/testdata/`,
-following the existing scripts.
+`scripts/i18n_test.sh` runs it against throwaway catalogs, like the other
+script tests.
 
 Where it runs:
 
 | Trigger | Mode | Effect |
 |---|---|---|
 | `push` to `master` (path filter on both locale folders and `scripts/i18n/**`), plus `workflow_dispatch` | strict | `i18n.yml` fails its own job. The Beta jobs in `desktop.yml` and `android.yml` do not depend on it (review answer 1a). |
-| `pull_request` (same path filter) | `--warn-only` | Informational (review answer 2): warnings on the PR's changed lines and the summary table, never a red check. |
-| Release tag `v*` | `--warn-only`, as a step in `release.yml`'s publish job, before `gh release create --generate-notes`, whose notes it extends through `--notes-file` | Never blocks a release (review answer 3). Warning annotations and the summary table on the release run, plus a "Translations" section appended to the GitHub Release notes, listing each incomplete language with its percentage ("Hungarian is 97% translated; the rest shows in English"). Missing keys fall back to English in the shipped apps, as everywhere. |
+| `pull_request` (same path filter) | `--warn-only` | Informational (review answer 2): warnings and the summary table, never a red check. |
+| Release tag `v*` | `--warn-only`, as a step in `release.yml`'s publish job, before `gh release create --generate-notes`, whose notes it extends through `--notes-file` | Never blocks a release (review answer 3). Warning annotations and the summary table on the release run, plus a "Translations" section at the top of the GitHub Release notes, listing each incomplete language with its percentage ("Hungarian: desktop 97%, android 100%"). Missing keys fall back to English in the shipped apps, as everywhere. |
 
 `scripts.yml` also runs `i18n_test.sh`, like the other script tests. Adding
 `i18n.yml` and the `release.yml` step is one shared-contract PR.
