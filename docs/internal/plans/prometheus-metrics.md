@@ -250,3 +250,8 @@ nil, so the cost is one interface call against a no-op.
   mapping; the host side moves with `TPP_METRICS_HOST_PORT`.
 - **`cmd/tpp` has a smoke test** that serves the metrics on `127.0.0.1:0`,
   checks the token and a state value, and one that a taken port is refused.
+- **An example monitoring stack** ships in `deploy/monitoring/`: Prometheus
+  with alert rules and Grafana with a provisioned dashboard, as a compose
+  project of its own that scrapes the relay on Docker's bridge address. Its
+  README is its only documentation; the docs site's Monitoring page stays
+  about the relay's own endpoint.

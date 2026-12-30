@@ -1,0 +1,57 @@
+groups:
+  - name: tpp
+    rules:
+      - alert: TppMetricsDown
+        expr: up{job="tpp"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The relay's metrics endpoint is not answering (relay down, or wrong token).
+
+      - alert: TppRedisDown
+        expr: tpp_redis_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The relay cannot reach Redis.
+
+      - alert: TppSweepFailing
+        expr: tpp_sweep_last_success == 0
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: The blob sweep keeps failing; expired blobs are not being removed.
+
+      - alert: TppSweepStale
+        # Three default sweep intervals (10m) without a finished sweep.
+        expr: time() - tpp_sweep_last_run_timestamp_seconds > 1800
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: No blob sweep has finished in 30 minutes.
+
+      - alert: TppBlobStorageNearlyFull
+        expr: tpp_blob_used_bytes / (tpp_blob_limit_bytes{scope="total"} > 0) > 0.9
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Blob storage is {{ $value | humanizePercentage }} of its total limit; old entries are being evicted early.'
+
+      - alert: TppStoreNearlyFull
+        expr: tpp_store_used_bytes / (tpp_store_limit_bytes{scope="total"} > 0) > 0.9
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: 'The store is {{ $value | humanizePercentage }} of its total limit; saves will soon be refused.'
+
+      - alert: TppEntriesRefused
+        expr: sum(increase(tpp_entries_refused_total[15m])) > 0
+        labels: {severity: info}
+        annotations:
+          summary: 'The relay refused {{ $value | humanize }} entries in the last 15 minutes (no room, or too large).'
+
+      - alert: TppScrapeErrors
+        expr: sum by (source) (increase(tpp_scrape_errors_total[10m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: 'The relay could not read {{ $labels.source }} while being scraped.'
