@@ -311,6 +311,8 @@ export interface SettingsView {
   setup_done: boolean;
   /** multi_group is whether this device keeps several groups. Off by default. */
   multi_group: boolean;
+  /** language is the tag of the language the app is in. */
+  language: string;
   /** hide_space_banners hides the out-of-space banners (not the popup). Off by default. */
   hide_space_banners: boolean;
   restart_required: boolean;
@@ -410,6 +412,13 @@ export interface FilterMatch {
   name?: string;
 }
 
+/** Language is one catalog: its BCP 47 tag, and its name in itself and in English. */
+export interface Language {
+  tag: string;
+  name: string;
+  english_name: string;
+}
+
 export interface SettingsPatch {
   port?: number;
   auto_watch?: boolean;
@@ -424,6 +433,7 @@ export interface SettingsPatch {
   detect_sensitive?: boolean;
   setup_done?: boolean;
   multi_group?: boolean;
+  language?: string;
   hide_space_banners?: boolean;
   detectors?: string[];
   filters?: FilterView[];
@@ -795,6 +805,9 @@ export const api = {
   removeGroup: (ref: string) => request<GroupsView>("POST", "/api/groups/remove", { ref }),
   settings: () => request<SettingsView>("GET", "/api/settings"),
   updateSettings: (patch: SettingsPatch) => request<SettingsView>("POST", "/api/settings", patch),
+  languages: () => request<{ language: string; languages: Language[] }>("GET", "/api/i18n"),
+  // One language's catalog, the file as it is in desktop/internal/i18n/locales.
+  catalog: (tag: string) => request<Record<string, unknown>>("GET", `/api/i18n/${encodeURIComponent(tag)}`),
   updateStatus: () => request<UpdateView>("GET", "/api/update"),
   checkUpdate: () => request<UpdateView>("POST", "/api/update/check", {}),
   installUpdate: (req: InstallRequest) => request<UpdateView>("POST", "/api/update/install", req),

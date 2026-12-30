@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, type ServiceEvent, type SettingsView, type Status } from "../api";
+import { languages, setLanguage } from "../i18n";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { FilterEditor } from "./FilterEditor";
@@ -26,6 +28,7 @@ export function SettingsPanel({
   /** onRunSetup opens the first-run setup again. */
   onRunSetup: () => void;
 }) {
+  const { t } = useTranslation();
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [port, setPort] = useState("");
   const [name, setName] = useState("");
@@ -69,6 +72,19 @@ export function SettingsPanel({
       setError(err instanceof Error ? err.message : String(err));
       return false;
     }
+  };
+
+  // The catalog is loaded first: with none, the app stays as it is and nothing
+  // is saved that it could not show.
+  const pickLanguage = async (tag: string) => {
+    const before = settings?.language;
+    try {
+      await setLanguage(tag);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return;
+    }
+    if (!(await patch({ language: tag })) && before) void setLanguage(before).catch(() => undefined);
   };
 
   // Turning it off hides the Groups tab and nothing else: the group in use
@@ -138,6 +154,28 @@ export function SettingsPanel({
           <Icon name="check" />
           <span>{notice}</span>
         </div>
+      ) : null}
+
+      {languages().length > 1 ? (
+        <section className="group">
+          <h2>{t("language.label")}</h2>
+          <div className="card stack" style={{ gap: "1rem" }}>
+            <div className="inline-form">
+              <select
+                aria-label={t("language.label")}
+                value={settings.language}
+                onChange={(e) => void pickLanguage(e.target.value)}
+              >
+                {languages().map((l) => (
+                  <option key={l.tag} value={l.tag} lang={l.tag}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="muted small">{t("language.settingsWhy")}</p>
+          </div>
+        </section>
       ) : null}
 
       <section className="group">

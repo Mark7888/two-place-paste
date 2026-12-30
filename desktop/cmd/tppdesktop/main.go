@@ -26,7 +26,9 @@ import (
 	"github.com/Mark7888/two-place-paste/desktop/internal/buildinfo"
 	"github.com/Mark7888/two-place-paste/desktop/internal/clipboard"
 	"github.com/Mark7888/two-place-paste/desktop/internal/config"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
+	"github.com/Mark7888/two-place-paste/desktop/internal/oslocale"
 	"github.com/Mark7888/two-place-paste/desktop/internal/power"
 	"github.com/Mark7888/two-place-paste/desktop/internal/service"
 	"github.com/Mark7888/two-place-paste/desktop/internal/tray"
@@ -181,10 +183,18 @@ func run(logger *slog.Logger) error {
 	}
 	updater.SetPreferences(settings)
 
+	// A translation that cannot be read is left out, not a reason to stop.
+	catalogs, err := i18n.Load()
+	if err != nil {
+		logger.Warn("some languages are unavailable", "error", err)
+	}
+
 	svc, err = service.New(service.Options{
 		Clipboard:       clipboard.New(),
 		Autostart:       autostart.New(),
 		Settings:        settings,
+		Catalogs:        catalogs,
+		OSLanguages:     oslocale.Preferred(),
 		ConfigDir:       configDir,
 		ListenPort:      settings.ListenPort(),
 		KeystoreBackend: string(store.Backend()),
@@ -221,6 +231,7 @@ func run(logger *slog.Logger) error {
 		API:         svc,
 		Updates:     updater,
 		Store:       svc,
+		Catalogs:    catalogs,
 		Port:        settings.ListenPort(),
 		DevProxy:    os.Getenv(envUIDev),
 		InstanceKey: instanceKey,

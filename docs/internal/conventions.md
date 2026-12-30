@@ -188,6 +188,12 @@ refactor:
   cannot reproduce the vectors does not ship.
 - All platform access sits behind `src/platform/` with per-OS files, so iOS
   stays addable without restructuring (SPEC §7.3).
+- New text a user reads goes into the app's English catalog
+  (`desktop/internal/i18n/locales/en.json`, `mobile/src/locales/en.json`) and is
+  shown by its key; screens that still have English in the code move over in the
+  phases of `docs/internal/plans/localization.md`. Never build a sentence from
+  pieces: word order differs between languages. Never show the relay's own
+  message; map its code to a text of ours.
 - `src/core` runs on Hermes, and Jest runs it on Node. Where the two disagree,
   Node is the one that lies: the tests pass and the app does not. Do not use a
   global that React Native only half-provides — `URL` and `URLSearchParams` are

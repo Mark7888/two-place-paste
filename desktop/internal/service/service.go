@@ -18,6 +18,7 @@ import (
 	"github.com/Mark7888/two-place-paste/desktop/internal/autostart"
 	"github.com/Mark7888/two-place-paste/desktop/internal/clipboard"
 	"github.com/Mark7888/two-place-paste/desktop/internal/config"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/desktop/internal/preview"
 	"github.com/Mark7888/two-place-paste/desktop/internal/sensitive"
@@ -68,6 +69,13 @@ type Options struct {
 
 	// ConfigDir is where settings are saved. Empty means the per-user default.
 	ConfigDir string
+
+	// Catalogs are the languages the app can be in. Nil means English only.
+	Catalogs *i18n.Catalogs
+
+	// OSLanguages are the user's languages as the operating system lists
+	// them, which decide what a new install starts in.
+	OSLanguages []string
 
 	// ListenPort is the port the localhost server actually bound, which is not
 	// the configured one when the configured one was taken.
@@ -131,6 +139,8 @@ type Service struct {
 	configDir string
 	backend   string
 	listen    int
+	catalogs  *i18n.Catalogs
+	osLangs   []string
 
 	// catchUps tracks catchUp goroutines, so a test can wait for one.
 	catchUps sync.WaitGroup
@@ -259,6 +269,8 @@ func New(opts Options) (*Service, error) {
 		backend:    opts.KeystoreBackend,
 		listen:     opts.ListenPort,
 		settings:   opts.Settings,
+		catalogs:   opts.Catalogs,
+		osLangs:    opts.OSLanguages,
 		incoming:   make(chan tppclient.EntryMeta, 1),
 		store:      newStoreState(),
 		plans:      map[string]*plan{},
@@ -268,6 +280,9 @@ func New(opts Options) (*Service, error) {
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
+	}
+	if s.catalogs == nil {
+		s.catalogs = &i18n.Catalogs{}
 	}
 	cl, err := buildClassifier(s.settings)
 	if err != nil {
@@ -1467,12 +1482,26 @@ func (s *Service) settingsView(set config.Settings) localui.SettingsView {
 		NightlyCommit:        set.NightlyCommit,
 		SetupDone:            set.SetupDone,
 		MultiGroup:           set.MultiGroup,
+		Language:             s.language(set),
 		HideSpaceBanners:     set.HideSpaceBanners,
 		RestartRequired:      set.ListenPort() != s.listenPort(),
 		DetectSensitive:      set.SensitiveDetection(),
 		Detectors:            detectorViews(set.EnabledDetectors()),
 		Filters:              filterViews(set.Filters),
 	}
+}
+
+// language is the language the app is in with these settings.
+//
+// A device in a group counts as an existing install even when its setup was
+// never finished: it was paired before there was a setup, which never opens
+// for it, so nobody would have asked before its language changed.
+func (s *Service) language(set config.Settings) string {
+	s.mu.Lock()
+	relay := s.relay
+	s.mu.Unlock()
+	existing := set.SetupDone || (relay != nil && relay.InGroup())
+	return s.catalogs.Resolve(set.Language, existing, s.osLangs)
 }
 
 // UpdateSettings implements localui.API.
@@ -1533,6 +1562,12 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 	}
 	if p.MultiGroup != nil {
 		next.MultiGroup = *p.MultiGroup
+	}
+	if p.Language != nil {
+		if !s.catalogs.Has(*p.Language) {
+			return localui.SettingsView{}, localui.Errorf(http.StatusBadRequest, nil, "this build does not have that language")
+		}
+		next.Language = *p.Language
 	}
 	if p.HideSpaceBanners != nil {
 		next.HideSpaceBanners = *p.HideSpaceBanners

@@ -1,0 +1,18 @@
+{
+  "_meta": {
+    "name": "English",
+    "englishName": "English"
+  },
+  "language": {
+    "title": "Choose your language",
+    "why": "The app shows English where a translation is incomplete. You can change this later in Settings.",
+    "label": "Language",
+    "settingsWhy": "Applies at once. Anything not translated yet is shown in English."
+  },
+  "setup": {
+    "title": "Set up TwoPlacePaste",
+    "step": "Step {{current}} of {{total}}",
+    "back": "Back",
+    "continue": "Continue"
+  }
+}

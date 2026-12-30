@@ -49,7 +49,9 @@ Run Go commands per module (`cd server && go test -race ./...`), not from the ro
   skip with a reason when Redis is absent. S3 tests use `TPP_TEST_S3_*` (MinIO).
 - Desktop UI: `cd desktop/ui && npm ci && npm run build` — build it **before**
   `go run ./cmd/tppdesktop`, because the binary embeds it. `npm run typecheck`
-  for type checks. Dev loop: `npm run dev` plus
+  for type checks, `npm test` for unit tests. Its texts come from
+  `desktop/internal/i18n/locales`, English from `en.json`, one file per
+  language. Dev loop: `npm run dev` plus
   `TPP_DESKTOP_UI_DEV=http://127.0.0.1:5173`.
 - Admin UI: `cd server/ui && npm ci && npm run build` — build it **before**
   building or running the relay, which embeds it (without it the admin screens

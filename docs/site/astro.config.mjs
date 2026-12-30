@@ -98,7 +98,7 @@ export default defineConfig({
 				},
 				{
 					label: 'Contributing',
-					items: ['contributing/development', 'contributing/repository'],
+					items: ['contributing/development', 'contributing/translating', 'contributing/repository'],
 				},
 			],
 		}),

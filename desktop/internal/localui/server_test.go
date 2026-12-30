@@ -316,6 +316,8 @@ func TestOriginIsValidatedOnEveryRequest(t *testing.T) {
 		{"POST", "/api/groups/remove", `{"ref":"ref-work"}`},
 		{"GET", "/api/settings", ""},
 		{"POST", "/api/settings", `{"auto_watch":true}`},
+		{"GET", "/api/i18n", ""},
+		{"GET", "/api/i18n/en", ""},
 		{"GET", "/api/update", ""},
 		{"POST", "/api/update/check", `{}`},
 		{"POST", "/api/update/install", `{"confirm":true}`},
