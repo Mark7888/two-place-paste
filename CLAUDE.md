@@ -70,8 +70,9 @@ Run Go commands per module (`cd server && go test -race ./...`), not from the ro
 CI (`.github/workflows/`) runs per area on path filters: `go.yml` (build, vet,
 `-race` tests, golangci-lint), `node.yml` (lint/typecheck/test/build for each
 npm project: `mobile`, `desktop/ui`, `server/ui`), `proto.yml` (`make proto-check`), `desktop.yml`, `android.yml`,
-`docker.yml`, `docs.yml`, `scripts.yml`. Run the matching local checks before
-pushing.
+`docker.yml`, `docs.yml`, `scripts.yml`. `i18n.yml` checks
+translations against English (`scripts/i18n/check.mjs`): it fails on `master`
+only, and blocks nothing. Run the matching local checks before pushing.
 
 ## Code conventions (summary of `docs/internal/conventions.md`)
 
