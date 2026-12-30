@@ -30,7 +30,8 @@ P8. Work since P7 has not followed the one-phase-one-PR sequence: it lands as
 cross-cutting features, each with its own plan in `docs/internal/plans/` and one PR per
 step (see [Work beyond the phases](#work-beyond-the-phases) below).
 
-When a phase or feature merges, update its row here and in that table.
+A new plan gets a row in that table in the PR that adds it. The PR that finishes a phase
+or feature marks it done, here and in that table, so `master` is right once it merges.
 
 The project ships: `v1.0.0` was tagged on 2026-10-13 and the latest release is `v1.5.0`
 (2026-12-23). Builds on `master` publish the rolling Beta channel.
@@ -1014,8 +1015,9 @@ build differs.
 | Protocol levels and Hello — relays and apps tell when they no longer fit | #70–#73 | ✅ Done | [`protocol-compatibility.md`](plans/protocol-compatibility.md) |
 | Relay trust hardening, Phase 1 — confirmed joins, new keys checked against store links | #54, #55 | ✅ Done (`v1.5.0`) | [`relay-trust-hardening.md`](plans/relay-trust-hardening.md) §3 |
 | Pairing links open in the desktop app (`tpp://`) | #80 | ✅ Done (after `v1.5.0`) | — |
+| Fine scopes and roles for admin API keys | #82 | ✅ Done (after `v1.5.0`) | [`admin-rest-api.md`](plans/admin-rest-api.md) D28 |
+| Prometheus metrics listener, with an example Grafana stack | #84 | ✅ Done (after `v1.5.0`) | [`prometheus-metrics.md`](plans/prometheus-metrics.md) |
 | App identifier becomes `com.mark7888.twoplacepaste` | #78, #77 | 🔍 #78 done (`v1.4.1`), #77 in review | [`versioning-releases-and-updates.md`](plans/versioning-releases-and-updates.md) |
-| Fine scopes and roles for admin API keys | #82 | 🔍 In review | [`admin-rest-api.md`](plans/admin-rest-api.md) |
 | Relay trust hardening, Phase 2 — authenticated pairing and membership | — | ▶ Next, not started | [`relay-trust-hardening.md`](plans/relay-trust-hardening.md) §4 |
 
 Smaller app work that needed no plan also landed in this period: file previews in the
@@ -1051,6 +1053,25 @@ API reference. Scoped, expiring API keys are created on a new **API keys** scree
 authentication is limited per address. The audit log now records who acted: the admin
 page, an API key or the command line. Protocol levels were added to it later (#73).
 
+✅ **Fine scopes and roles** followed (#82). Each operation now needs one scope of its own,
+such as `groups:write` or `tokens:create`, and calls that delete data have separate ones,
+so a script that changes a group's limit no longer needs a key that can delete groups.
+Roles (monitor, auditor, onboarding, group operator, maintenance, full admin) are presets
+of scopes on the **API keys** screen and in `tpp apikey create --role`. The first
+release's `read`, `tokens` and `admin` scopes still work, so existing keys do exactly what
+they did.
+
+### Relay feature — Prometheus metrics
+
+✅ **Done** (#84). An optional `/metrics` endpoint for Prometheus, off by default and
+served by a listener of its own (`TPP_METRICS_ENABLED`, `TPP_METRICS_HOST`,
+`TPP_METRICS_PORT`, an optional bearer token), never on the relay's port. Runtime and
+process metrics, gauges of storage and uploads read at scrape time, and counters and
+histograms of connections, requests, entries, store items and HTTP routes — all relay-wide,
+with no group or device ids (SPEC §4.7). Per-group series are deferred.
+`deploy/monitoring/` holds an example Prometheus and Grafana stack with alert rules and a
+dashboard.
+
 ### Relay trust hardening
 
 🟡 **Phase 1 done** (#54 spec, #55 implementation; shipped in `v1.5.0`). It closes two
@@ -1066,7 +1087,8 @@ them and gives every device a certificate, so a joiner can tell who admitted it 
 forged roster row fails a check instead of relying on the user's eye. It is a full break
 on protocol level 2: the relay refuses every level-1 app at the connection, and a new app
 never falls back to the old pairing, so the relay and all apps are updated together. It
-lands as two PRs, spec and proto first (plan §4.7).
+lands as two PRs, contracts and crypto first (plan §4.8). The plan was checked against
+`master` after Phase 1 and revised (#83).
 
 ### App identifier
 
@@ -1074,19 +1096,6 @@ lands as two PRs, spec and proto first (plan §4.7).
 Android and the desktop. #78 went out first, in `v1.4.1`, so that Macs accept the renamed
 build as an ordinary update; #77 waits until Mac users have had time to install it. On
 Android the renamed app is a separate install, and users pair again.
-
----
-
-## Relay feature — Prometheus metrics
-
-🔍 **In review** (one PR). An optional `/metrics` endpoint for Prometheus, off by default
-and served by a listener of its own (`TPP_METRICS_ENABLED`, `TPP_METRICS_HOST`,
-`TPP_METRICS_PORT`, an optional bearer token), never on the relay's port. Runtime and
-process metrics, gauges of storage and uploads read at scrape time, and counters and
-histograms of connections, requests, entries, store items and HTTP routes — all relay-wide,
-with no group or device ids (SPEC §4.7). Per-group series are deferred. Plan, decisions and
-what was built differently are in
-[`docs/internal/plans/prometheus-metrics.md`](plans/prometheus-metrics.md).
 
 ---
 

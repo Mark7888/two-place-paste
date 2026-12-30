@@ -203,9 +203,25 @@ casually.
 - Commit subjects are short, imperative, sentence case, no prefix
   (`Fix CodeQL code-scanning alerts`). The body explains what changed and why,
   wrapped at ~72 columns, with bullets per area when a commit spans several.
-- Keep PRs focused; update `docs/internal/ROADMAP.md` status when a roadmap
-  phase lands.
-- Behaviour or UI changes update the docs site in the same PR (next section).
+- Keep PRs focused, and keep `docs/internal/ROADMAP.md` current (next section).
+- Behaviour or UI changes update the docs site in the same PR (see below).
+
+## Keep the roadmap up to date
+
+Update `docs/internal/ROADMAP.md` without being asked, in the same PR as the
+work it describes:
+
+- **Adding a plan** in `docs/internal/plans/`: add a row to the "Work beyond the
+  phases" table that links the plan, with status `📝 Planned`.
+- **Finishing a feature or phase**, with or without a plan: set its row to
+  `✅ Done` with the PR number, add or update its short section if it has one,
+  and update the plan's `**Status:**` line. Phases and larger multi-step work
+  also have a row in the status board at the top.
+- **Finishing only part of it**: use `🟡` and say what landed and what is open.
+
+Write the status as it will be once the PR merges: `✅ Done`, not "In review",
+which nobody comes back to correct. If the PR has no number yet, add it in a
+follow-up commit once the PR is open. Small fixes need no entry.
 
 ## Keep the documentation site up to date
 
