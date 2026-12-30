@@ -1,0 +1,45 @@
+# Translations: which languages lack something English has
+# (docs/internal/plans/localization.md §4.6).
+#
+# The apps show English for whatever a language lacks, so a gap is something to
+# know about and not something to hold a build for. On the default branch it
+# fails this workflow, which no other workflow waits for: the Beta is published
+# all the same. On a pull request it only warns.
+name: Translations
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "desktop/internal/i18n/locales/**"
+      - "mobile/src/locales/**"
+      - "scripts/i18n/**"
+      - ".github/workflows/i18n.yml"
+  pull_request:
+    paths:
+      - "desktop/internal/i18n/locales/**"
+      - "mobile/src/locales/**"
+      - "scripts/i18n/**"
+      - ".github/workflows/i18n.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: i18n-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare with English
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+
+      - name: Compare the catalogs
+        run: node scripts/i18n/check.mjs ${{ github.event_name == 'pull_request' && '--warn-only' || '' }}

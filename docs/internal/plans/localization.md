@@ -1,7 +1,8 @@
 # Plan — Localization of the desktop and Android apps
 
-**Status:** agreed in review; phase 0 is done (#86, §4.0); phases 1–5 are not
-started. §7 records the review
+**Status:** agreed in review; phase 0 (#86, §4.0), phase 1 (desktop #88,
+mobile #89, §4.1) and the translation check (#87, §4.6) are done; phases 2–5
+are not started. §7 records the review
 answers, and no questions remain open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
@@ -162,6 +163,30 @@ Move every literal in `desktop/ui/src` into `en.json` under its panel's
 namespace. Replace `toLocale*` calls (D14) and hand-built plurals and
 concatenations. Retake the docs screenshots only where layout changed.
 
+**Lint rule: no text in the UI code.** An ESLint rule fails on text a person
+reads that is written in the code instead of coming from `t()`: text between
+tags, and the attributes that are shown or read out (`title`, `placeholder`,
+`alt`, `aria-label`, `label`, …). The few texts that are the same in every
+language, such as the product's name, are listed as exceptions. It blocks PRs,
+like the rest of D16a: no translator can fix a text that is not in a catalog.
+
+- `desktop/ui` has no ESLint yet, so this phase adds it with an `npm run lint`
+  script, which `node.yml` already runs where there is one. It is switched on
+  once the last panel has moved.
+- It cannot see a text built up in a variable. Review has to catch those.
+
+**CLAUDE.md** gets a "Localization" section in this phase, since from here on
+the rule holds for a whole app:
+
+- New text goes into the app's `en.json` and is shown by its key, never written
+  in the code.
+- No sentences built from pieces, and never the relay's own message.
+- No translations into other languages unless asked: Hungarian is translated by
+  hand (A1).
+- How to run the checks (`scripts/i18n/check.mjs`, lint, typecheck).
+
+Phase 3 adds the service's keys to it, and phase 4 Android's native texts.
+
 ### 4.3 Phase 3 — desktop service and tray to codes and parameters
 
 - `localui`: `StatusError` gains `Key string` and `Params map[string]any`.
@@ -184,6 +209,9 @@ concatenations. Retake the docs screenshots only where layout changed.
 ### 4.4 Phase 4 — mobile strings, core errors and native text
 
 - Screens and components to `t()`. `toLocale*` replaced.
+- The lint rule of phase 2 (§4.2), added to `mobile/eslint.config.mjs` for
+  `src/app`, with React Native's names for the attributes
+  (`accessibilityLabel`, …) and `Alert.alert`.
 - `describe()` to `src/app/i18n/errors.ts` (D11). Audit the 76 `TppError`
   sites: add a `reason` code only where the UI needs to tell cases apart.
 - Native strings (D13): `strings.xml`, the Gradle generator, and
@@ -197,9 +225,10 @@ translated by hand by the maintainer (review answer 1). The code PRs add no
 `hu.json` and no machine-drafted text. Until the files exist, the check has
 nothing to compare and passes.
 
-### 4.6 The translation check
+### 4.6 The translation check (built)
 
-`scripts/i18n/check.mjs <catalog-dir>…` (Node, no dependencies). For each
+`scripts/i18n/check.mjs [NAME=DIR…]` (Node, no dependencies; without
+arguments it checks both apps). For each
 `<lang>.json` other than `en.json`, it compares against `en.json`:
 
 | Check | Severity |
@@ -209,22 +238,27 @@ nothing to compare and passes.
 | `{{placeholder}}` set differs from `en`'s for the same key | error |
 | A plural category `Intl.PluralRules(lang)` needs (`one`, `few`, …) is missing for a plural key | error |
 | `_meta.name` missing, or invalid JSON | error |
-| Empty string, or text identical to English (possibly untranslated) | warning, listed only |
+| Empty string where English has text | error: it counts as missing |
+| Text identical to English (possibly untranslated) | listed only |
 
-Output: one GitHub annotation per problem, plus a job summary table with each
-language's completeness, for example `hu — desktop 412/415 (99%), mobile 380/380`.
+A folder that does not exist yet is skipped with a line in the log.
+
+Output: one GitHub annotation per incomplete file, naming its problems (GitHub
+shows only the first ten annotations of a step, so one per key would hide
+most), plus a job summary with a table of each language's completeness and
+the full list.
 It exits non-zero if any error was found, unless it is given `--warn-only`:
 then every problem is reported as a warning annotation and it always exits 0.
-`scripts/i18n_test.sh` runs it against fixtures in `scripts/i18n/testdata/`,
-following the existing scripts.
+`scripts/i18n_test.sh` runs it against throwaway catalogs, like the other
+script tests.
 
 Where it runs:
 
 | Trigger | Mode | Effect |
 |---|---|---|
 | `push` to `master` (path filter on both locale folders and `scripts/i18n/**`), plus `workflow_dispatch` | strict | `i18n.yml` fails its own job. The Beta jobs in `desktop.yml` and `android.yml` do not depend on it (review answer 1a). |
-| `pull_request` (same path filter) | `--warn-only` | Informational (review answer 2): warnings on the PR's changed lines and the summary table, never a red check. |
-| Release tag `v*` | `--warn-only`, as a step in `release.yml`'s publish job, before `gh release create --generate-notes`, whose notes it extends through `--notes-file` | Never blocks a release (review answer 3). Warning annotations and the summary table on the release run, plus a "Translations" section appended to the GitHub Release notes, listing each incomplete language with its percentage ("Hungarian is 97% translated; the rest shows in English"). Missing keys fall back to English in the shipped apps, as everywhere. |
+| `pull_request` (same path filter) | `--warn-only` | Informational (review answer 2): warnings and the summary table, never a red check. |
+| Release tag `v*` | `--warn-only`, as a step in `release.yml`'s publish job, before `gh release create --generate-notes`, whose notes it extends through `--notes-file` | Never blocks a release (review answer 3). Warning annotations and the summary table on the release run, plus a "Translations" section at the top of the GitHub Release notes, listing each incomplete language with its percentage ("Hungarian: desktop 97%, android 100%"). Missing keys fall back to English in the shipped apps, as everywhere. |
 
 `scripts.yml` also runs `i18n_test.sh`, like the other script tests. Adding
 `i18n.yml` and the `release.yml` step is one shared-contract PR.
