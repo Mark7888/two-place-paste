@@ -44,6 +44,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useLanguage, useLanguageSync } from './i18n';
 import { Icon, type IconName } from './icons';
 import { JoinRequestSheet } from './JoinRequestSheet';
 import { PairingRequest } from './PairingRequest';
@@ -52,6 +53,7 @@ import { DevicesScreen } from './screens/DevicesScreen';
 import { GroupsScreen } from './screens/GroupsScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { PairingScreen } from './screens/PairingScreen';
+import { LanguageScreen } from './screens/LanguageScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { StoreScreen } from './screens/StoreScreen';
 import { SetupScreen } from './screens/SetupScreen';
@@ -85,6 +87,8 @@ function Shell(): React.JSX.Element {
   const session = useSession();
   const [requested, setRequested] = useState<Tab>('sync');
   const insets = useSafeAreaInsets();
+  const language = useLanguage();
+  useLanguageSync(session.ready);
 
   // Left and right matter too: in landscape the navigation bar moves to one
   // side, and a display cutout can take a strip of either edge.
@@ -94,10 +98,20 @@ function Shell(): React.JSX.Element {
     paddingRight: insets.right,
   };
 
-  if (!session.ready) {
+  if (!session.ready || language.stage === 'loading') {
     return (
       <View style={[styles.screen, frame, { justifyContent: 'center' }]}>
         <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+
+  // Before anything else is read. Only a new install is asked: one that has
+  // been in a group stays in the language it had.
+  if (language.stage === 'ask') {
+    return (
+      <View style={[styles.screen, frame, { paddingBottom: insets.bottom }]}>
+        <LanguageScreen />
       </View>
     );
   }

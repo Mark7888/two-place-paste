@@ -1,5 +1,9 @@
 /**
- * Which build of the app this is, read from the installed APK.
+ * Which build of the app this is, and which language it is in, read from the
+ * system.
+ *
+ * The language is Android's per-app language, kept by the system and not by this
+ * app (AppInfoModule.kt).
  *
  * app/build.gradle sets the version name and version code from
  * scripts/version.sh, and the version code is the build's stamp. A local
@@ -20,5 +24,10 @@ export const appInfo: AppInfoPort = {
       return { version: '', stamp: 0 };
     }
     return { version: info.version, stamp: info.stamp > LOCAL_VERSION_CODE ? info.stamp : 0 };
+  },
+  preferredLanguages: async () => (await TppAppInfo?.preferredLanguages()) ?? [],
+  getAppLanguage: async () => (await TppAppInfo?.getAppLanguage()) ?? '',
+  setAppLanguage: async (tag) => {
+    await TppAppInfo?.setAppLanguage(tag);
   },
 };

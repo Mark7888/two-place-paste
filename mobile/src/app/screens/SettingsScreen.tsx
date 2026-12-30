@@ -11,10 +11,13 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Linking, Switch, Text, View } from 'react-native';
 
 import { fingerprint, publicKey, toHex } from '../../core';
 import { appInfo, tile, type AppVersion } from '../../platform';
+import { chooseLanguage, languages, useLanguage } from '../i18n';
+import { LanguageChoice } from '../LanguageChoice';
 import { builtAt } from '../buildStamp';
 import { LicensesScreen } from '../LicensesScreen';
 import { useSession } from '../SessionContext';
@@ -25,6 +28,8 @@ import { OPEN_OPERATOR_WEBSITE, openOperatorWebsite, operatorHost } from '../Spa
 
 export function SettingsScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
+  const language = useLanguage();
   const [message, setMessage] = useState('');
   const [showLicenses, setShowLicenses] = useState(false);
   const [build, setBuild] = useState<AppVersion | null>(null);
@@ -138,6 +143,21 @@ export function SettingsScreen(): React.JSX.Element {
           mono
         />
       </Section>
+
+      {languages.length > 1 && (
+        <Section title={t('language.label')}>
+          <LanguageChoice
+            value={language.tag}
+            onChange={(tag) =>
+              void chooseLanguage(tag).then(
+                () => setMessage(''),
+                (err: unknown) => setMessage(failureMessage(err)),
+              )
+            }
+          />
+          <Text style={styles.muted}>{t('language.settingsWhy')}</Text>
+        </Section>
+      )}
 
       <Section title="Syncing">
         <Text style={styles.text}>Quick-settings tile</Text>

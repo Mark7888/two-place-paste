@@ -148,6 +148,25 @@ Independent of localization, and worth having first (review answer 7). As built:
 - A `LanguageScreen` shown before `SetupScreen` when no app language is set and
   the device is not an existing install (D6). Settings gains a "Language" row.
 
+As built, mobile:
+
+- `languageSet` in `secureStore` records that a language was set once (not
+  which one). Without it, "System default" picked in Android's settings could
+  not be told from a language never set, and an existing install would have
+  been put back into English.
+- From Android 13 on, the module asks `LocaleManager` directly:
+  `AppCompatDelegate` answers "none" while no activity exists. Before that the
+  answer is only there once a window is, so JS reads it when the shell mounts,
+  not when the process starts.
+- `locale` and `layoutDirection` **are** in the activities' `configChanges`
+  (D13a said otherwise). React switches its own text, and recreating the
+  activity would lose the tab the user is on and the share panel's grant to
+  read the shared file.
+- The first-run screen and the Settings section are hidden while there is only
+  one catalog, and no language is set until there is a second.
+- `locales_config.xml` is generated already (`locales.gradle`); `strings.xml`
+  waits for phase 4, and the formatter (D14) for the first text that needs it.
+
 **Checks**
 - `scripts/i18n/check.mjs` and `scripts/i18n_test.sh` (§4.6).
 - `i18n.yml`, as its own PR (CI workflows are a shared contract).

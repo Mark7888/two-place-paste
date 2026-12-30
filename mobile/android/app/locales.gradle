@@ -1,0 +1,48 @@
+// The app's languages, for Android (docs/internal/plans/localization.md, D13).
+//
+// Android 13 and later offer a language per app in the system's settings, and
+// list what res/xml/locales_config.xml names. That file is generated from the
+// catalogs in src/locales, one <lang>.json each, so a new language appears
+// there without being listed anywhere by hand.
+//
+// Applied from build.gradle.
+
+abstract class TppLocalesConfigTask extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract ConfigurableFileCollection getCatalogs()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void generate() {
+        def tags = catalogs.files.collect { it.name - ".json" }.sort()
+        if (!tags.contains("en")) {
+            throw new GradleException("src/locales has no en.json")
+        }
+        def out = new File(outputDir.get().asFile, "xml/locales_config.xml")
+        out.parentFile.mkdirs()
+        out.setText(
+            '<?xml version="1.0" encoding="utf-8"?>\n' +
+                '<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n' +
+                tags.collect { "    <locale android:name=\"${it}\" />\n" }.join("") +
+                '</locale-config>\n',
+            "UTF-8"
+        )
+    }
+}
+
+if (plugins.hasPlugin("com.android.application")) {
+    def locales = fileTree(rootProject.file("../src/locales")) { include "*.json" }
+
+    androidComponents {
+        onVariants(selector().all()) { variant ->
+            def task = tasks.register("generate${variant.name.capitalize()}LocalesConfig", TppLocalesConfigTask) {
+                catalogs.from(locales)
+                outputDir.set(layout.buildDirectory.dir("generated/tpp-locales/${variant.name}"))
+            }
+            variant.sources.res.addGeneratedSourceDirectory(task, { it.outputDir })
+        }
+    }
+}
