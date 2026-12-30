@@ -49,9 +49,8 @@ Run Go commands per module (`cd server && go test -race ./...`), not from the ro
   skip with a reason when Redis is absent. S3 tests use `TPP_TEST_S3_*` (MinIO).
 - Desktop UI: `cd desktop/ui && npm ci && npm run build` — build it **before**
   `go run ./cmd/tppdesktop`, because the binary embeds it. `npm run typecheck`
-  for type checks, `npm test` for unit tests. Its texts come from
-  `desktop/internal/i18n/locales`, English from `en.json`, one file per
-  language. Dev loop: `npm run dev` plus
+  for type checks, `npm test` for unit tests, `npm run lint` for ESLint (which
+  refuses text written in the code, see "Localization"). Dev loop: `npm run dev` plus
   `TPP_DESKTOP_UI_DEV=http://127.0.0.1:5173`.
 - Admin UI: `cd server/ui && npm ci && npm run build` — build it **before**
   building or running the relay, which embeds it (without it the admin screens
@@ -108,6 +107,27 @@ only, and blocks nothing. Run the matching local checks before pushing.
   `src/core/protocol/urls.ts`).
 - npm dependencies are pinned with `~<version>` (never `^`), and lockfiles are
   committed.
+
+**Localization** (`docs/internal/plans/localization.md`)
+- Catalogs are one JSON file per language, `en.json` being the source:
+  `desktop/internal/i18n/locales/` and `mobile/src/locales/`. A text a language
+  lacks is shown in English.
+- New text a user reads goes into the app's `en.json` and is shown by its key
+  (`t("sync.upload")`), never written in the code. Lint refuses it in
+  `desktop/ui`, but cannot see a text put in a variable first. Android screens
+  that still have English in the code move over in phase 4.
+- Never build a sentence from pieces: one key per whole sentence, `{{name}}`
+  for values, `_one` / `_other` for counts. Never show the relay's own message;
+  map its code to a text of ours.
+- In `<Trans>`, pass a name that a user or another device chose as a component
+  (`<name/>`), not in `values`: values are read for tags.
+- In the desktop UI, sizes, dates and times go through `src/format.ts`, or
+  `{{size, bytes}}` in a text.
+- Don't add or change translations into other languages unless asked. Hungarian
+  is translated by hand.
+- Check with `npm run lint` and `npm run typecheck` in the app's folder (the
+  typecheck catches a key that is not in `en.json`) and
+  `node scripts/i18n/check.mjs` (gaps in translations; never blocks a PR).
 
 **Comments and docs** are written in plain prose that explains *why*; match
 the existing tone. Line endings are LF everywhere (`.gitattributes`).

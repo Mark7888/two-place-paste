@@ -1,4 +1,6 @@
+import { t as translate } from "i18next";
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import {
   api,
   type DetectorImportRow,
@@ -8,7 +10,7 @@ import {
 } from "../api";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
-import { kindLabel, targetLabel } from "./filterKinds";
+import { kindLabel } from "./filterKinds";
 
 /** What the user chose to import, for the editor to apply to its draft. */
 export interface ImportChoice {
@@ -47,6 +49,7 @@ export function FilterImportDialog({
   onClose: () => void;
   onImport: (choice: ImportChoice) => void;
 }) {
+  const { t } = useTranslation();
   const [plan, setPlan] = useState<FilterImportPlan | null>(null);
   const [error, setError] = useState("");
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -117,16 +120,16 @@ export function FilterImportDialog({
     <Modal
       open={open}
       wide
-      title="Import filters"
+      title={t("filters.importDialog.title")}
       onClose={onClose}
       footer={
         <>
           <button type="button" className="action" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="button" className="action primary" disabled={count === 0} onClick={apply}>
             <Icon name="download" size={16} />
-            {count === 1 ? "Import 1 change" : `Import ${count} changes`}
+            {t("filters.importDialog.confirm", { count })}
           </button>
         </>
       }
@@ -139,19 +142,18 @@ export function FilterImportDialog({
       ) : !plan ? (
         <div className="row">
           <span className="spinner" />
-          <span className="muted">{storeItemId ? "Reading the store item…" : "Reading the clipboard…"}</span>
+          <span className="muted">{storeItemId ? t("filters.importDialog.readingStore") : t("filters.importDialog.readingClipboard")}</span>
         </div>
       ) : (
         <div className="stack">
           <p className="muted small">
-            Imported filters are added to the editor; nothing is saved until you press <strong>Save</strong>{" "}
-            there.
+            <Trans i18nKey="filters.importDialog.why" components={{ strong: <strong /> }} />
           </p>
 
           {filterRows.length > 0 ? (
             <section className="import-section">
               <div className="spread">
-                <h3>Custom filters</h3>
+                <h3>{t("filters.importDialog.custom")}</h3>
                 <SelectAll keys={tickableFilters} ticked={ticked} setAll={setAll} />
               </div>
               <div className="list">
@@ -164,15 +166,9 @@ export function FilterImportDialog({
                       onChange={(e) => toggle(filterKey(r), e.target.checked)}
                     />
                     <span className="text">
-                      <strong>{r.filter.label || `${kindLabel(r.filter.kind)} filter`}</strong>
+                      <strong>{r.filter.label || t("filters.importDialog.unlabelled", { kind: kindLabel(r.filter.kind) })}</strong>
                       <span className="why">
-                        {kindLabel(r.filter.kind)} · {targetLabel(r.filter.target)}
-                        {r.filter.kind === "contains" || r.filter.kind === "prefix" || r.filter.kind === "suffix"
-                          ? r.filter.case_insensitive
-                            ? " · ignore case"
-                            : " · match case"
-                          : ""}
-                        {r.filter.enabled ? "" : " · off"}
+                        {filterDetails(r.filter)}
                         {" · "}
                         <code>{r.filter.value}</code>
                       </span>
@@ -187,15 +183,15 @@ export function FilterImportDialog({
           {detectorRows.length > 0 ? (
             <section className="import-section">
               <div className="spread">
-                <h3>Built-in filters</h3>
+                <h3>{t("filters.importDialog.builtin")}</h3>
                 <SelectAll
                   keys={tickableDetectors}
                   ticked={ticked}
                   setAll={setAll}
-                  labels={["Turn all on", "Turn all off"]}
+                  labels={[t("common.turnAllOn"), t("common.turnAllOff")]}
                 />
               </div>
-              <p className="muted small">Ticked means on after the import.</p>
+              <p className="muted small">{t("filters.importDialog.builtinWhy")}</p>
               <div className="list">
                 {detectorRows.map((r) => (
                   <label key={detectorKey(r)} className={`toggle import-row${canTickDetector(r) ? "" : " inert"}`}>
@@ -211,7 +207,9 @@ export function FilterImportDialog({
                       {r.status === "unchanged" || r.status === "invalid" ? (
                         <span className={`import-status ${r.status}`}>
                           {r.status === "unchanged"
-                            ? `Already ${r.enabled ? "on" : "off"} here and in the export`
+                            ? r.enabled
+                              ? t("filters.importDialog.alreadyOn")
+                              : t("filters.importDialog.alreadyOff")
                             : r.reason}
                         </span>
                       ) : null}
@@ -223,7 +221,7 @@ export function FilterImportDialog({
           ) : null}
 
           {filterRows.length === 0 && detectorRows.length === 0 ? (
-            <p className="muted">This export holds no filters.</p>
+            <p className="muted">{t("filters.importDialog.empty")}</p>
           ) : null}
         </div>
       )}
@@ -235,7 +233,7 @@ function SelectAll({
   keys,
   ticked,
   setAll,
-  labels = ["Select all", "Select none"],
+  labels = [translate("filters.importDialog.selectAll"), translate("filters.importDialog.selectNone")],
 }: {
   keys: string[];
   ticked: Set<string>;
@@ -278,26 +276,44 @@ const onAfter = (r: DetectorImportRow) => (r.status === "turn_on" ? r.selected :
 /** DetectorChange says where a built-in filter stands here and in the export,
  *  and what the box as it is set will do. */
 function DetectorChange({ row, on }: { row: DetectorImportRow; on: boolean }) {
-  const here = row.status === "turn_on" ? "off" : "on";
-  const there = row.status === "turn_on" ? "on" : "off";
-  const changes = on !== (here === "on");
-  return (
-    <span className={`import-status ${changes ? (on ? "new" : "update") : "same"}`}>
-      {`${here === "on" ? "On" : "Off"} here, ${there} in the export — `}
-      {changes ? (on ? "will be turned on" : "will be turned off") : `stays ${here}`}
-    </span>
-  );
+  const { t } = useTranslation();
+  const isOn = row.status === "turn_off";
+  const text = isOn
+    ? on
+      ? t("filters.importDialog.staysOn")
+      : t("filters.importDialog.willTurnOff")
+    : on
+      ? t("filters.importDialog.willTurnOn")
+      : t("filters.importDialog.staysOff");
+  return <span className={`import-status ${on === isOn ? "same" : on ? "new" : "update"}`}>{text}</span>;
+}
+
+/** filterDetails is what a custom filter does, as a row of short labels. */
+function filterDetails(f: FilterView): string {
+  const parts = [
+    kindLabel(f.kind),
+    f.target === "filename" ? translate("filters.importDialog.targetFilename") : translate("filters.importDialog.targetText"),
+  ];
+  if (f.kind === "contains" || f.kind === "prefix" || f.kind === "suffix") {
+    parts.push(f.case_insensitive ? translate("filters.importDialog.ignoreCase") : translate("filters.importDialog.matchCase"));
+  }
+  if (!f.enabled) parts.push(translate("filters.importDialog.off"));
+  return parts.join(" · ");
 }
 
 function filterStatus(r: FilterImportRow): string {
   switch (r.status) {
     case "new":
-      return "New";
+      return translate("filters.importDialog.new");
     case "update":
-      return `Update — ${r.reason ?? "changes it"}`;
+      return r.reason
+        ? translate("filters.importDialog.updateReason", { reason: r.reason })
+        : translate("filters.importDialog.update");
     case "duplicate":
-      return "Already on this device";
+      return translate("filters.importDialog.duplicate");
     default:
-      return `Can't import — ${r.reason ?? "not valid here"}`;
+      return r.reason
+        ? translate("filters.importDialog.invalidReason", { reason: r.reason })
+        : translate("filters.importDialog.invalid");
   }
 }

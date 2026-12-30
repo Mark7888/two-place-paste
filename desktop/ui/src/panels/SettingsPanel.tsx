@@ -66,7 +66,7 @@ export function SettingsPanel({
       setSettings(s);
       setPort(s.port ? String(s.port) : "");
       setName(s.device_name);
-      setNotice(s.restart_required ? "Saved. The port changes at the next launch." : "Saved.");
+      setNotice(s.restart_required ? t("settings.savedPort") : t("common.saved"));
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -91,11 +91,7 @@ export function SettingsPanel({
   // stays in use, and the ones set aside keep their keys.
   const toggleMultiGroup = async (on: boolean) => {
     if (await patch({ multi_group: on })) {
-      setNotice(
-        on
-          ? "Saved. Groups is now in the sidebar."
-          : "Saved. The group in use stays; the others are kept for when you turn this back on.",
-      );
+      setNotice(on ? t("settings.savedMultiGroupOn") : t("settings.savedMultiGroupOff"));
     }
   };
 
@@ -110,7 +106,7 @@ export function SettingsPanel({
     try {
       await api.forgetGroup();
       setConfirmingLeave(false);
-      setNotice("This device left the group. Its keys are gone; pair again from Pairing.");
+      setNotice(t("settings.left"));
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -122,7 +118,7 @@ export function SettingsPanel({
   if (!settings) {
     return (
       <>
-        <h1>Settings</h1>
+        <h1>{t("settings.title")}</h1>
         {error ? (
           <div className="notice error">
             <Icon name="alert" />
@@ -131,7 +127,7 @@ export function SettingsPanel({
         ) : (
           <div className="row">
             <span className="spinner" />
-            <span className="muted">Loading…</span>
+            <span className="muted">{t("common.loading")}</span>
           </div>
         )}
       </>
@@ -140,8 +136,8 @@ export function SettingsPanel({
 
   return (
     <>
-      <h1>Settings</h1>
-      <p className="lede">This installation, and what you can change about it.</p>
+      <h1>{t("settings.title")}</h1>
+      <p className="lede">{t("settings.why")}</p>
 
       {error ? (
         <div className="notice error">
@@ -179,7 +175,7 @@ export function SettingsPanel({
       ) : null}
 
       <section className="group">
-        <h2>Behaviour</h2>
+        <h2>{t("settings.behaviour.title")}</h2>
         <div className="list">
           <label className="toggle">
             <input
@@ -189,11 +185,11 @@ export function SettingsPanel({
               onChange={(e) => void patch({ auto_watch: e.target.checked })}
             />
             <span className="text">
-              <strong>Watch the clipboard</strong>
+              <strong>{t("settings.behaviour.watch")}</strong>
               <span className="why">
                 {settings.clipboard_supported
-                  ? "Anything you copy is encrypted and uploaded as the group’s latest entry. Off by default."
-                  : "This build cannot reach a clipboard."}
+                  ? t("settings.behaviour.watchWhy")
+                  : t("common.noClipboard")}
               </span>
             </span>
           </label>
@@ -205,11 +201,11 @@ export function SettingsPanel({
               onChange={(e) => void patch({ auto_apply: e.target.checked })}
             />
             <span className="text">
-              <strong>Take what other devices upload</strong>
+              <strong>{t("settings.behaviour.apply")}</strong>
               <span className="why">
                 {settings.clipboard_supported
-                  ? "A new entry from another device replaces this clipboard as soon as it arrives. Off by default."
-                  : "This build cannot reach a clipboard."}
+                  ? t("settings.behaviour.applyWhy")
+                  : t("common.noClipboard")}
               </span>
             </span>
           </label>
@@ -220,11 +216,8 @@ export function SettingsPanel({
               onChange={(e) => void toggleMultiGroup(e.target.checked)}
             />
             <span className="text">
-              <strong>Keep several groups</strong>
-              <span className="why">
-                Adds a Groups tab to keep other groups next to this one and switch between them. Off
-                by default.
-              </span>
+              <strong>{t("settings.behaviour.multiGroup")}</strong>
+              <span className="why">{t("settings.behaviour.multiGroupWhy")}</span>
             </span>
           </label>
           <label className="toggle">
@@ -235,11 +228,11 @@ export function SettingsPanel({
               onChange={(e) => void patch({ autostart: e.target.checked })}
             />
             <span className="text">
-              <strong>Start at login</strong>
+              <strong>{t("settings.behaviour.autostart")}</strong>
               <span className="why">
                 {settings.autostart_supported
-                  ? "Installs a login item for your account only. Off by default."
-                  : "This platform has no login item in this build."}
+                  ? t("settings.behaviour.autostartWhy")
+                  : t("settings.behaviour.autostartUnsupported")}
               </span>
             </span>
           </label>
@@ -247,27 +240,24 @@ export function SettingsPanel({
       </section>
 
       <section className="group">
-        <h2>Automatic size limits</h2>
+        <h2>{t("settings.limits.title")}</h2>
         <div className="card stack" style={{ gap: "1rem" }}>
           <LimitField
-            label="Upload automatically up to"
+            label={t("settings.limits.upload")}
             bytes={settings.auto_upload_max_bytes}
             onSave={(b) => patch({ auto_upload_max_bytes: b })}
           />
           <LimitField
-            label="Download automatically up to"
+            label={t("settings.limits.download")}
             bytes={settings.auto_download_max_bytes}
             onSave={(b) => patch({ auto_download_max_bytes: b })}
           />
-          <p className="muted small">
-            In megabytes; leave empty for no limit. Anything larger is left for you to send with
-            Upload or fetch with Download or History — those are never limited.
-          </p>
+          <p className="muted small">{t("settings.limits.why")}</p>
         </div>
       </section>
 
       <section className="group">
-        <h2>Sensitive content</h2>
+        <h2>{t("settings.sensitive.title")}</h2>
         <div className="list">
           <label className="toggle">
             <input
@@ -276,26 +266,25 @@ export function SettingsPanel({
               onChange={(e) => void patch({ detect_sensitive: e.target.checked })}
             />
             <span className="text">
-              <strong>Detect password managers and private copies</strong>
-              <span className="why">
-                A copy its app marks as private is not uploaded automatically, and Upload asks
-                first. On by default.
-              </span>
+              <strong>{t("settings.sensitive.detect")}</strong>
+              <span className="why">{t("settings.sensitive.detectWhy")}</span>
             </span>
           </label>
           <div className="item">
             <div className="body">
-              <div className="title">Filters</div>
+              <div className="title">{t("settings.sensitive.filters")}</div>
               <div className="muted small">
-                {settings.filters.length} custom ({settings.filters.filter((f) => f.enabled).length} on)
-                {" · "}
-                {settings.detectors.filter((d) => d.enabled).length} of {settings.detectors.length}{" "}
-                built-in on
+                {t("settings.sensitive.summary", {
+                  custom: settings.filters.length,
+                  customOn: settings.filters.filter((f) => f.enabled).length,
+                  builtin: settings.detectors.length,
+                  builtinOn: settings.detectors.filter((d) => d.enabled).length,
+                })}
               </div>
             </div>
             <div className="actions">
               <button className="action" onClick={() => setEditingFilters(true)}>
-                Edit…
+                {t("settings.sensitive.edit")}
               </button>
             </div>
           </div>
@@ -303,11 +292,11 @@ export function SettingsPanel({
       </section>
 
       <section className="group">
-        <h2>This device</h2>
+        <h2>{t("settings.device.title")}</h2>
         <div className="card stack" style={{ gap: "1rem" }}>
           <div className="inline-form">
             <label className="field">
-              <span className="label">Name</span>
+              <span className="label">{t("common.name")}</span>
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <button
@@ -315,16 +304,14 @@ export function SettingsPanel({
               disabled={name.trim() === "" || name === settings.device_name}
               onClick={() => void patch({ device_name: name.trim() })}
             >
-              Save
+              {t("common.save")}
             </button>
           </div>
-          <p className="muted small">
-            Shown on your other devices. Used the next time this device creates a group or pairs.
-          </p>
+          <p className="muted small">{t("settings.device.nameWhy")}</p>
 
           <div className="inline-form">
             <label className="field" style={{ maxWidth: "12rem" }}>
-              <span className="label">Localhost port</span>
+              <span className="label">{t("settings.device.port")}</span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -337,32 +324,28 @@ export function SettingsPanel({
               className="action"
               onClick={() => void patch({ port: port === "" ? 0 : Number(port) })}
             >
-              Save
+              {t("common.save")}
             </button>
           </div>
           <p className="muted small">
-            Listening on 127.0.0.1:{settings.listen_port}. Empty means the default, 47821. Applies at
-            the next launch.
+            {t("settings.device.portWhy", { port: settings.listen_port })}
           </p>
           {settings.restart_required ? (
             <div className="notice warn">
               <Icon name="alert" />
-              <span>
-                Saved port {settings.port} differs from the one in use; restart TwoPlacePaste to
-                apply it.
-              </span>
+              <span>{t("settings.device.restart", { port: settings.port })}</span>
             </div>
           ) : null}
 
           {status ? (
             <dl className="facts">
-              <dt>Keys stored in</dt>
+              <dt>{t("common.keysStoredIn")}</dt>
               <dd>{status.keystore}</dd>
               {status.fingerprint ? (
                 <>
                   {/* What another device's join or revoke dialog shows for
                       this one, so the user can compare the two. */}
-                  <dt>Fingerprint</dt>
+                  <dt>{t("common.fingerprint")}</dt>
                   <dd className="mono">{status.fingerprint}</dd>
                 </>
               ) : null}
@@ -371,11 +354,9 @@ export function SettingsPanel({
 
           <div className="row">
             <button type="button" className="action" onClick={onRunSetup}>
-              Run setup again…
+              {t("settings.device.runSetup")}
             </button>
-            <span className="muted small">
-              The first-run questions: login, updates, syncing and this device&rsquo;s name.
-            </span>
+            <span className="muted small">{t("settings.device.runSetupWhy")}</span>
           </div>
         </div>
       </section>
@@ -383,7 +364,7 @@ export function SettingsPanel({
       <UpdatesSection settings={settings} onPatch={patch} lastEvent={lastEvent} />
 
       <section className="group">
-        <h2>Miscellaneous</h2>
+        <h2>{t("settings.misc.title")}</h2>
         <div className="list">
           <label className="toggle">
             <input
@@ -392,31 +373,25 @@ export function SettingsPanel({
               onChange={(e) => void patch({ hide_space_banners: e.target.checked })}
             />
             <span className="text">
-              <strong>Hide out-of-space banners</strong>
-              <span className="why">
-                Stops the banners that say the store is almost full or that history removed older entries
-                to make room. A save or upload the relay refuses for lack of room is still shown. Off by
-                default.
-              </span>
+              <strong>{t("settings.misc.hideSpace")}</strong>
+              <span className="why">{t("settings.misc.hideSpaceWhy")}</span>
             </span>
           </label>
         </div>
       </section>
 
       <section className="group">
-        <h2>Group</h2>
+        <h2>{t("settings.group.title")}</h2>
         <div className="card stack" style={{ gap: "0.85rem" }}>
           {status?.in_group ? (
             <dl className="facts">
-              <dt>Relay</dt>
+              <dt>{t("common.relay")}</dt>
               <dd className="mono">{status.server_url || "—"}</dd>
-              <dt>Key generation</dt>
-              <dd>epoch {status.epoch}</dd>
+              <dt>{t("common.keyGeneration")}</dt>
+              <dd>{t("common.epoch", { epoch: status.epoch })}</dd>
             </dl>
           ) : (
-            <p className="muted">
-              This device is not in a group. Create one or pair with a device that is, from Pairing.
-            </p>
+            <p className="muted">{t("settings.group.none")}</p>
           )}
           <div>
             <button
@@ -425,7 +400,7 @@ export function SettingsPanel({
               onClick={() => setConfirmingLeave(true)}
             >
               <Icon name="trash" size={15} />
-              Leave the group…
+              {t("settings.group.leave")}
             </button>
           </div>
         </div>
@@ -436,19 +411,16 @@ export function SettingsPanel({
         (scripts/notices.mjs), so it is served like them, without the token.
       */}
       <section className="group">
-        <h2>About</h2>
+        <h2>{t("settings.about.title")}</h2>
         <div className="card stack" style={{ gap: "0.85rem" }}>
-          <p className="muted">
-            TwoPlacePaste is open source under the Mozilla Public License 2.0, and is built on other
-            open-source software.
-          </p>
+          <p className="muted">{t("settings.about.license")}</p>
           <p>
             <a href="https://github.com/Mark7888/two-place-paste" target="_blank" rel="noreferrer">
-              Source code
+              {t("settings.about.source")}
             </a>
             {" · "}
             <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
-              Open-source licenses
+              {t("settings.about.notices")}
             </a>
           </p>
         </div>
@@ -461,13 +433,13 @@ export function SettingsPanel({
         onSaved={(s) => {
           setSettings(s);
           setError("");
-          setNotice("Saved.");
+          setNotice(t("common.saved"));
         }}
       />
 
       <Modal
         open={confirmingLeave}
-        title="Leave the group?"
+        title={t("settings.leave.title")}
         onClose={() => (leaving ? undefined : setConfirmingLeave(false))}
         footer={
           <>
@@ -476,34 +448,20 @@ export function SettingsPanel({
               disabled={leaving}
               onClick={() => setConfirmingLeave(false)}
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button className="action solid-danger" disabled={leaving} onClick={() => void leave()}>
               {leaving ? <span className="spinner" /> : <Icon name="trash" size={15} />}
-              {leaving ? "Leaving…" : "Delete this device’s keys"}
+              {leaving ? t("settings.leave.busy") : t("settings.leave.confirm")}
             </button>
           </>
         }
       >
-        <p>
-          This device&apos;s private key and the group key are deleted from this machine, and a new
-          identity is generated. Nothing here can read what the group writes next.
-        </p>
+        <p>{t("settings.leave.keys")}</p>
+        <p className="muted">{t("settings.leave.relay")}</p>
         <p className="muted">
-          Nothing is removed from the relay. The group still lists this device, and the group key it
-          held is still the group&apos;s key — to change that, revoke this device from another one,
-          which re-keys the group. Your clipboard is not touched.
+          {settings.multi_group ? t("settings.leave.multi") : t("settings.leave.single")}
         </p>
-        {settings.multi_group ? (
-          <p className="muted">
-            Only the group in use is left. The groups set aside in Groups keep their keys.
-          </p>
-        ) : (
-          <p className="muted">
-            This is also how the device is moved to another group: it can hold only one group key at
-            a time, unless Keep several groups is on.
-          </p>
-        )}
       </Modal>
     </>
   );
@@ -524,6 +482,7 @@ function LimitField({
   bytes: number;
   onSave: (bytes: number) => Promise<boolean>;
 }) {
+  const { t } = useTranslation();
   const shown = bytes > 0 ? String(Math.round((bytes / MB) * 10) / 10) : "";
   const [value, setValue] = useState(shown);
   useEffect(() => setValue(shown), [shown]);
@@ -542,14 +501,14 @@ function LimitField({
           inputMode="decimal"
           min={0}
           step="any"
-          placeholder="No limit"
+          placeholder={t("settings.limits.none")}
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
       </label>
-      <span className="muted">MB</span>
+      <span className="muted">{t("units.megabytesShort")}</span>
       <button className="action" disabled={!valid || next === bytes} onClick={() => void onSave(next)}>
-        Save
+        {t("common.save")}
       </button>
     </div>
   );

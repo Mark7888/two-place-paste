@@ -11,6 +11,7 @@ import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "../../internal/i18n/locales/en.json";
 import { api, hasToken, type Language } from "./api";
+import { bytes } from "./format";
 
 const ENGLISH = "en";
 
@@ -38,6 +39,8 @@ export async function startI18n(): Promise<void> {
     // An empty text is one nobody has translated yet.
     returnEmptyString: false,
   });
+  // {{size, bytes}} in a text: a byte count, shown as "1.5 MB".
+  i18next.services.formatter?.add("bytes", (value) => bytes(Number(value)));
   if (!hasToken) return;
   try {
     const view = await api.languages();

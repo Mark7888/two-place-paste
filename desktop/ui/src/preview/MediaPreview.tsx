@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { PreviewProps } from ".";
 import { Icon } from "../components/Icon";
 import { Caption } from "./Caption";
@@ -16,6 +17,7 @@ import { Caption } from "./Caption";
  * the preview says so and points at Copy.
  */
 export function MediaPreview({ preview, loadMedia, action }: PreviewProps) {
+  const { t } = useTranslation();
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [unplayable, setUnplayable] = useState(false);
@@ -47,15 +49,13 @@ export function MediaPreview({ preview, loadMedia, action }: PreviewProps) {
     );
   }
   if (unplayable) {
-    return (
-      <Caption preview={preview} note="This browser cannot play this file. Copy it to open it elsewhere · " action={action} />
-    );
+    return <Caption preview={preview} note={t("preview.unplayable")} action={action} />;
   }
   if (!src) {
     return (
       <div className="row">
         <span className="spinner" />
-        <span className="muted small">Decrypting…</span>
+        <span className="muted small">{t("common.decrypting")}</span>
       </div>
     );
   }

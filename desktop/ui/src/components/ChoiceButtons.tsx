@@ -8,6 +8,7 @@
  * stop, as with native radio buttons.
  */
 
+import { t } from "i18next";
 import { useRef, type KeyboardEvent } from "react";
 
 export interface Choice<T> {
@@ -69,7 +70,7 @@ export function ChoiceButtons<T extends string | number | boolean>({
           onKeyDown={(e) => onKeyDown(e, i)}
         >
           <span className="choice-label">{o.label}</span>
-          {o.recommended ? <span className="choice-tag">Recommended</span> : null}
+          {o.recommended ? <span className="choice-tag">{t("common.recommended")}</span> : null}
         </button>
       ))}
     </div>
@@ -79,7 +80,7 @@ export function ChoiceButtons<T extends string | number | boolean>({
 /** onOff is the On / Off pair the setup asks most questions with. */
 export function onOff(recommended?: boolean): readonly Choice<boolean>[] {
   return [
-    { value: true, label: "On", recommended: recommended === true },
-    { value: false, label: "Off", recommended: recommended === false },
+    { value: true, label: t("common.on"), recommended: recommended === true },
+    { value: false, label: t("common.off"), recommended: recommended === false },
   ];
 }

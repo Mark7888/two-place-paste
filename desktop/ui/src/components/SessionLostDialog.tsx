@@ -8,9 +8,11 @@
  */
 
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 
 export function SessionLostDialog({ open }: { open: boolean }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
@@ -28,8 +30,8 @@ export function SessionLostDialog({ open }: { open: boolean }) {
     >
       <Icon name="alert" size={20} />
       <div>
-        <h2 id="session-lost-title">TwoPlacePaste was closed or restarted</h2>
-        <p>Open it again from the tray icon to continue.</p>
+        <h2 id="session-lost-title">{t("app.sessionLost.title")}</h2>
+        <p>{t("app.sessionLost.body")}</p>
       </div>
     </dialog>
   );

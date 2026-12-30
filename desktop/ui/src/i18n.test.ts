@@ -16,7 +16,7 @@ const list = [
 
 beforeEach(async () => {
   vi.mocked(api.languages).mockReset().mockResolvedValue({ language: "en", languages: list });
-  vi.mocked(api.catalog).mockReset().mockResolvedValue({ setup: { back: "Vissza", continue: "" } });
+  vi.mocked(api.catalog).mockReset().mockResolvedValue({ common: { back: "Vissza", continue: "" } });
   await startI18n();
   i18next.removeResourceBundle("hu", "translation");
   i18next.removeResourceBundle("de", "translation");
@@ -25,20 +25,20 @@ beforeEach(async () => {
 test("starts in the language the service names", async () => {
   vi.mocked(api.languages).mockResolvedValue({ language: "hu", languages: list });
   await startI18n();
-  expect(i18next.t("setup.back")).toBe("Vissza");
+  expect(i18next.t("common.back")).toBe("Vissza");
   expect(languages()).toHaveLength(3);
 });
 
 test("a text a language lacks, or has empty, is shown in English", async () => {
   await setLanguage("hu");
   expect(i18next.t("setup.title")).toBe("Set up TwoPlacePaste");
-  expect(i18next.t("setup.continue")).toBe("Continue");
+  expect(i18next.t("common.continue")).toBe("Continue");
 });
 
 test("starts in English when the service does not answer", async () => {
   vi.mocked(api.languages).mockRejectedValue(new Error("gone"));
   await startI18n();
-  expect(i18next.t("setup.back")).toBe("Back");
+  expect(i18next.t("common.back")).toBe("Back");
 });
 
 test("a catalog that cannot be loaded leaves the language as it is", async () => {
@@ -50,11 +50,11 @@ test("a catalog that cannot be loaded leaves the language as it is", async () =>
 test("the later of two quick picks wins, whichever loads first", async () => {
   let arrive: (c: Record<string, unknown>) => void = () => undefined;
   vi.mocked(api.catalog).mockImplementation((tag) =>
-    tag === "hu" ? new Promise((resolve) => (arrive = resolve)) : Promise.resolve({ setup: { back: "Zurück" } }),
+    tag === "hu" ? new Promise((resolve) => (arrive = resolve)) : Promise.resolve({ common: { back: "Zurück" } }),
   );
   const first = setLanguage("hu");
   await setLanguage("de");
   arrive({});
   await first;
-  expect(i18next.t("setup.back")).toBe("Zurück");
+  expect(i18next.t("common.back")).toBe("Zurück");
 });

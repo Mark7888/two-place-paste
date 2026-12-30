@@ -1,26 +1,70 @@
+/**
+ * Sizes, dates and times as the app shows them, in the app's language
+ * (docs/internal/plans/localization.md, D14).
+ */
+
+import i18next, { t } from "i18next";
 import { useEffect, useState } from "react";
 
+/**
+ * locale is what numbers and dates are formatted in: the app's language, in the
+ * regional form the browser asks for if it has one. English alone would give
+ * someone in Britain American dates.
+ */
+export function locale(): string {
+  const app = i18next.language || "en";
+  const regional = typeof navigator === "undefined" ? [] : navigator.languages;
+  return regional.find((l) => l.toLowerCase().startsWith(`${app.toLowerCase()}-`)) ?? app;
+}
+
 export function bytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(n / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  const whole = new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 });
+  const tenths = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (n < 1024) return t("units.bytes", { n: whole.format(n) });
+  if (n < 1024 ** 2) return t("units.kilobytes", { n: tenths.format(n / 1024) });
+  if (n < 1024 ** 3) return t("units.megabytes", { n: tenths.format(n / 1024 ** 2) });
+  return t("units.gigabytes", { n: tenths.format(n / 1024 ** 3) });
 }
 
+/** when renders a timestamp as a date and time. */
 export function when(iso?: string): string {
-  const t = parse(iso);
-  return t === null ? "—" : t.toLocaleString();
+  const at = parse(iso);
+  return at === null ? t("time.none") : at.toLocaleString(locale());
 }
 
+/** day renders a timestamp as a date alone. */
+export function day(iso?: string): string {
+  const at = parse(iso);
+  if (at === null) return t("time.none");
+  return at.toLocaleDateString(locale(), { year: "numeric", month: "long", day: "numeric" });
+}
+
+/** clock renders a timestamp as the time of day alone. */
+export function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+}
+
+/** relative renders how long ago a timestamp was, as the date once that is over a day. */
 export function relative(iso?: string): string {
-  const t = parse(iso);
-  if (t === null) return "never";
-  const secs = Math.round((Date.now() - t.getTime()) / 1000);
-  if (secs < 5) return "just now";
-  if (secs < 60) return `${secs} s ago`;
-  if (secs < 3600) return `${Math.round(secs / 60)} min ago`;
-  if (secs < 86400) return `${Math.round(secs / 3600)} h ago`;
+  const at = parse(iso);
+  if (at === null) return t("time.never");
+  const secs = Math.round((Date.now() - at.getTime()) / 1000);
+  if (secs < 5) return t("time.justNow");
+  if (secs < 60) return t("time.secondsAgo", { n: secs });
+  if (secs < 3600) return t("time.minutesAgo", { n: Math.round(secs / 60) });
+  if (secs < 86400) return t("time.hoursAgo", { n: Math.round(secs / 3600) });
   return when(iso);
+}
+
+/** daysLeft renders how far off a timestamp is in days: "today", "tomorrow", "in 5 days". */
+export function daysLeft(iso: string): string {
+  const days = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 86_400_000));
+  return new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(days, "day");
+}
+
+/** lowerFirst puts a reason, which the service writes as a sentence, mid-sentence. */
+export function lowerFirst(s: string): string {
+  return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
 /**
@@ -42,9 +86,9 @@ export function useNow(intervalMs = 30_000): void {
 
 function parse(iso?: string): Date | null {
   if (!iso) return null;
-  const t = new Date(iso);
-  if (Number.isNaN(t.getTime()) || t.getTime() === 0) return null;
-  return t;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime()) || at.getTime() === 0) return null;
+  return at;
 }
 
 /**

@@ -12,6 +12,7 @@
  */
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, type JoinPlan } from "../api";
 import { Modal } from "./Modal";
 
@@ -24,6 +25,7 @@ export function JoinRequestDialog({
   onDone: (message: string) => void;
   onError: (message: string) => void;
 }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
 
   const answer = async (confirm: boolean) => {
@@ -32,10 +34,10 @@ export function JoinRequestDialog({
     try {
       if (confirm) {
         const device = await api.confirmJoin(request.id);
-        onDone(`${device.name || "The device"} was added to the group.`);
+        onDone(device.name ? t("join.addedNamed", { name: device.name }) : t("join.added"));
       } else {
         await api.rejectJoin(request.id);
-        onDone("The device was turned down. It got nothing from this group.");
+        onDone(t("join.rejected"));
       }
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
@@ -44,11 +46,11 @@ export function JoinRequestDialog({
     }
   };
 
-  const name = request?.device_name || "A device";
+  const name = request?.device_name;
   return (
     <Modal
       open={request !== null}
-      title={`${name} wants to join this group`}
+      title={name ? t("join.titleNamed", { name }) : t("join.title")}
       // Closing without an answer is not an answer: the request stays until
       // the user picks one, or the code it came from expires.
       dismissable={false}
@@ -56,25 +58,19 @@ export function JoinRequestDialog({
       footer={
         <>
           <button className="action" disabled={busy} onClick={() => void answer(false)}>
-            Turn it down
+            {t("join.reject")}
           </button>
           <button className="action primary" disabled={busy} onClick={() => void answer(true)}>
             {busy ? <span className="spinner" /> : null}
-            Add {request?.device_name ?? ""}
+            {name ? t("common.addNamed", { name }) : t("common.add")}
           </button>
         </>
       }
     >
       {request ? (
         <>
-          <p>
-            It used the pairing code this device showed. Adding it gives it the group key and
-            everything this group copies from now on.
-          </p>
-          <p className="muted">
-            Check that this fingerprint is the one that device is showing. If it is not, turn it
-            down: something other than your device answered the code.
-          </p>
+          <p>{t("join.why")}</p>
+          <p className="muted">{t("join.check")}</p>
           <div className="copy-row">
             <code className="value mono">{request.fingerprint}</code>
           </div>
