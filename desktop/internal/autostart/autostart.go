@@ -22,14 +22,14 @@ var ErrUnsupported = errors.New("autostart: not supported on this platform")
 
 // Label identifies the login item. It is the launchd label on macOS and the
 // registry value name on Windows.
-const Label = "com.twoplacepaste.desktop"
+const Label = "com.mark7888.twoplacepaste.desktop"
 
 // OtherLabel is the login item's name on the other side of the move of the
 // app identifier to com.mark7888.twoplacepaste. Builds on either side count
 // a login item under it as enabled, and replace or remove it, so an update or
 // a rollback across the change never leaves an entry the toggle cannot turn
 // off, or two entries that start the service twice.
-const OtherLabel = "com.mark7888.twoplacepaste.desktop"
+const OtherLabel = "com.twoplacepaste.desktop"
 
 // Manager installs and removes the login item.
 type Manager interface {

@@ -16,13 +16,12 @@ import (
 // (desktop/packaging/macos/Info.plist). A download that unpacks into anything
 // else is not installed.
 //
-// The app's identifier is moving from com.twoplacepaste.desktop to
+// The app's identifier moved from com.twoplacepaste.desktop to
 // com.mark7888.twoplacepaste.desktop. A build only installs updates whose
-// identifier it knows, so builds accept both for a release first; the release
-// that changes the identifier then reaches them as an ordinary update, and
-// both sides keep accepting the other so a channel switch or a downgrade
-// across the change still works.
-var bundleIDs = []string{"com.twoplacepaste.desktop", "com.mark7888.twoplacepaste.desktop"}
+// identifier it knows, so a release that accepted both went out first and the
+// change reached it as an ordinary update. Both sides keep accepting the
+// other so a channel switch or a downgrade across the change still works.
+var bundleIDs = []string{"com.mark7888.twoplacepaste.desktop", "com.twoplacepaste.desktop"}
 
 // knownBundleID reports whether id is one of bundleIDs.
 func knownBundleID(id string) bool {
