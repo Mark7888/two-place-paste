@@ -23,6 +23,7 @@ request. Phases run in numeric order; only one pair of phases may overlap.
 | **P10** | Admin group management — rename, tags, limits, purge, delete, health, audit | ✅ **Done** (#35, #36) | P9 |
 | **P11** | Persistent store — items kept beyond the 24-hour history, per group | ✅ **Done** (#40, #42–#49) | P10 |
 | — | Relay trust hardening — keep a hostile relay out of pairing and rekeys | 🟡 **Phase 1 done** (#54, #55); Phase 2 ▶ **next**, not started | P11, protocol levels |
+| — | Localization — the desktop and Android apps in more languages than English | 🟡 **Phase 0 done** (#86); phases 1–5 not started | P6, P7 |
 
 **Only P6 and P7 were allowed to run at the same time** (different languages, disjoint
 directories, no shared file). Every numbered phase has now landed except what is left of
@@ -1019,6 +1020,7 @@ build differs.
 | Prometheus metrics listener, with an example Grafana stack | #84 | ✅ Done (after `v1.5.0`) | [`prometheus-metrics.md`](plans/prometheus-metrics.md) |
 | App identifier becomes `com.mark7888.twoplacepaste` | #78, #77 | 🔍 #78 done (`v1.4.1`), #77 in review | [`versioning-releases-and-updates.md`](plans/versioning-releases-and-updates.md) |
 | Relay trust hardening, Phase 2 — authenticated pairing and membership | — | ▶ Next, not started | [`relay-trust-hardening.md`](plans/relay-trust-hardening.md) §4 |
+| Localization of the desktop and Android apps | #86 | 🟡 Phase 0 done (the relay's wording no longer reaches the screen); phases 1–5 open: catalogs and language choice, desktop strings, desktop service and tray, mobile strings, Hungarian | [`localization.md`](plans/localization.md) |
 
 Smaller app work that needed no plan also landed in this period: file previews in the
 desktop history (#32), save-or-open and share for received files on Android (#28, #56),

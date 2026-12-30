@@ -197,13 +197,13 @@ export function describe(err: unknown): string {
   if (err instanceof ProtocolError) {
     // The relay's own message is written for a developer; these are the
     // sentences a person reads, as the desktop app words them.
-    const sentence = relaySentences[err.code];
-    if (sentence !== undefined) {
-      return sentence;
-    }
+    // A code newer than this build has none of its own.
+    return relaySentences[err.code] ?? 'The relay could not complete that request. Try again shortly.';
   }
-  if (err instanceof TppError || err instanceof ProtocolError) {
-    return err.message;
+  if (isKind(err, 'disconnected')) {
+    // The message can quote the relay's close reason, or name a protocol
+    // message: both are for a log.
+    return 'The connection to the relay failed. Try again shortly.';
   }
   if (err instanceof Error) {
     return err.message;
