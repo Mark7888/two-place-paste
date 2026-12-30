@@ -1,7 +1,8 @@
 # Plan — Localization of the desktop and Android apps
 
-**Status:** agreed in review; phase 0 is done (#86, §4.0); phases 1–5 are not
-started. §7 records the review
+**Status:** agreed in review; phase 0 (#86, §4.0), phase 1 (desktop #88,
+mobile #89, §4.1) and the translation check (#87, §4.6) are done; phases 2–5
+are not started. §7 records the review
 answers, and no questions remain open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
