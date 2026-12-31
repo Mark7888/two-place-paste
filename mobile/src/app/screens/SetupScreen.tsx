@@ -31,18 +31,18 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PermissionsAndroid, Platform, Text, TextInput, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, Text, TextInput, View } from 'react-native';
 import { Camera, CameraType } from 'react-native-camera-kit';
 import QRCode from 'react-native-qrcode-svg';
 
-import type { Offer } from '../../core';
-import { classifyCode, fingerprint, isKind, pairingLink } from '../../core';
+import type { Offer, ParkedGroup } from '../../core';
+import { KnownGroupError, classifyCode, fingerprint, isKind, pairingLink } from '../../core';
 import { useSession } from '../SessionContext';
 import { describeError } from '../i18n/errors';
 import { clock } from '../i18n/format';
 import { enterGroup } from '../session';
 import { Button, Card, CopyButton, LinkButton, Notice, Screen } from '../ui';
-import { ParkedGroupList } from './GroupsScreen';
+import { ParkedGroupList, groupLabel } from './GroupsScreen';
 import { useExpiry } from '../expiry';
 import { colors, styles } from '../theme';
 
@@ -120,7 +120,36 @@ export function SetupScreen(): React.JSX.Element {
     })();
   };
 
-  const submit = (code: string) => {
+  // This phone already has the group the code is for, set aside. Going back to
+  // it is what is nearly always wanted; pairing again is for a membership that
+  // no longer works. There is no "keep both": it would be the same group, with
+  // the same key and history, and this phone in it twice.
+  const askKnown = (code: string, group: ParkedGroup) => {
+    Alert.alert(
+      t('setup.known.title', { name: groupLabel(group.groupName, group.serverUrl) }),
+      t('setup.known.body'),
+      [
+        { text: t('setup.known.replace'), onPress: () => submit(code, true) },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('setup.known.switch'), onPress: () => goBackTo(group.ref) },
+      ],
+      { cancelable: true },
+    );
+  };
+
+  const goBackTo = (ref: string) => {
+    setBusy(true);
+    // Success swaps this screen for the app's tabs.
+    void session
+      .switchGroup(ref)
+      .catch((err: unknown) => {
+        setOk(false);
+        setMessage(describeError(err));
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const submit = (code: string, again = false) => {
     const client = session.client;
     if (client === null || busy || code.trim() === '') {
       return;
@@ -136,8 +165,13 @@ export function SetupScreen(): React.JSX.Element {
           // key over (SPEC §3.2 step 4), so joining waits on a person.
           setMessage(t('setup.waiting', { fingerprint: fingerprint(client.publicKey) }));
         }
-        setMessage(await enterGroup(client, code));
+        setMessage(await enterGroup(client, code, again));
       } catch (err) {
+        if (err instanceof KnownGroupError) {
+          setMessage('');
+          askKnown(code, err.group);
+          return;
+        }
         setOk(isKind(err, 'join-cancelled'));
         setMessage(describeError(err));
       } finally {

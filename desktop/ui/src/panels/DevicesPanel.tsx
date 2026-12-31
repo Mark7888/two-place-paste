@@ -1,23 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { api, type RevokePlan, type RosterView } from "../api";
 import { relative, useNow, when } from "../format";
 import { Icon } from "../components/Icon";
-import { Modal } from "../components/Modal";
+import { RevokeDialog } from "../components/RevokeDialog";
 
-// The revocation dialog of SPEC §3.3 step 2.
-//
-// Confirming requires a plan, and a plan only exists once the service has
-// fetched the roster and this component has rendered the devices it names. The
-// button below is therefore not merely disabled until the roster loads: there
-// is nothing to confirm with until it does. It is a real modal now rather than
-// a panel that appeared below the table — the previous one could be scrolled
-// off screen while it was the only thing waiting for an answer.
-//
-// Every device carries its fingerprint. The new key is wrapped to the public
-// keys the relay lists, and a name is whatever the relay says it is, so the
-// fingerprint is the one thing the user can check against the device itself.
-export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChanged: () => void }) {
+// The devices that hold this group's key, and the way to remove one: a plan
+// from the service, confirmed in RevokeDialog.
+export function DevicesPanel({
+  inGroup,
+  replacedId,
+  onChanged,
+}: {
+  inGroup: boolean;
+  /** replacedId is this device's old entry in the group, if it still has one. */
+  replacedId?: string;
+  onChanged: () => void;
+}) {
   const { t } = useTranslation();
   const [roster, setRoster] = useState<RosterView | null>(null);
   const [plan, setPlan] = useState<RevokePlan | null>(null);
@@ -105,6 +104,9 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
                 <div className="title">
                   {d.name}
                   {d.this ? <span className="muted small"> · {t("common.thisDevice")}</span> : null}
+                  {d.id === replacedId ? (
+                    <span className="muted small"> · {t("devices.oldEntry")}</span>
+                  ) : null}
                 </div>
                 <div className="muted small">
                   {t("devices.seen", { added: when(d.created_at), seen: relative(d.last_seen) })}
@@ -126,55 +128,7 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
         </div>
       )}
 
-      <Modal
-        open={plan !== null}
-        title={plan ? t("devices.revokeTitle", { name: plan.target.name }) : t("devices.revoke")}
-        onClose={() => (busy ? undefined : setPlan(null))}
-        footer={
-          <>
-            <button className="action" disabled={busy} onClick={() => setPlan(null)}>
-              {t("common.cancel")}
-            </button>
-            <button className="action solid-danger" disabled={busy} onClick={() => void confirm()}>
-              {busy ? <span className="spinner" /> : <Icon name="trash" size={15} />}
-              {busy
-                ? t("devices.revoking")
-                : plan
-                  ? t("devices.revokeNamed", { name: plan.target.name })
-                  : t("devices.revoke")}
-            </button>
-          </>
-        }
-      >
-        {plan ? (
-          <>
-            <p>
-              <Trans
-                i18nKey="devices.revokeWhy"
-                components={{ name: <strong>{plan.target.name}</strong> }}
-              />
-            </p>
-            <h3 style={{ margin: "1rem 0 0.4rem" }}>{t("devices.keepAccess")}</h3>
-            <p className="muted small">{t("devices.keepAccessWhy")}</p>
-            <div className="list">
-              {plan.remaining.map((d) => (
-                <div className="item" key={d.id}>
-                  <div className="body">
-                    <div className="title">
-                      {d.name}
-                      {d.this ? <span className="muted small"> · {t("common.thisDevice")}</span> : null}
-                    </div>
-                    <div className="muted small mono">{d.fingerprint}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="muted small" style={{ marginTop: "0.9rem" }}>
-              {t("devices.revokeNote")}
-            </p>
-          </>
-        ) : null}
-      </Modal>
+      <RevokeDialog plan={plan} busy={busy} onClose={() => setPlan(null)} onConfirm={() => void confirm()} />
     </>
   );
 }

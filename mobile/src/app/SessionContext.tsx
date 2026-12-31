@@ -78,6 +78,8 @@ export interface SessionState {
   activeRef: string;
   /** parkedGroups are the groups set aside on this device. */
   parkedGroups: readonly ParkedGroup[];
+  /** replacedDeviceId is this phone's earlier device in the group, still on its roster, or "". */
+  replacedDeviceId: string;
   /** joinRequests are devices asking to join with an invitation this device showed. */
   joinRequests: readonly JoinRequest[];
   /** keyRefused says the relay offered a group key this device could not verify, or is "". */
@@ -157,6 +159,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }): Re
       hideSpaceBanners: snapshot.hideSpaceBanners,
       activeRef: snapshot.activeRef,
       parkedGroups: snapshot.parkedGroups,
+      replacedDeviceId: snapshot.replacedDeviceId,
       joinRequests: snapshot.joinRequests,
       keyRefused: snapshot.keyRefused,
       answerJoin,

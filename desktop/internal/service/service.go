@@ -437,6 +437,9 @@ func (s *Service) ClientHandlers() tppclient.Handlers {
 			s.activityChanged()
 			s.hub.publish(localui.Event{Kind: localui.EventGroupName, Name: name})
 		},
+		OnReplacedDeviceGone: func() {
+			s.hub.publish(localui.Event{Kind: localui.EventGroups})
+		},
 		OnOperatorURL: func(string) {
 			s.hub.publish(localui.Event{Kind: localui.EventSpace})
 		},
@@ -520,6 +523,7 @@ func (s *Service) Status(ctx context.Context) localui.Status {
 	if st.InGroup {
 		st.GroupName = state.GroupName
 		st.OperatorURL = relay.OperatorLink()
+		st.ReplacedDeviceID = state.ReplacedDeviceID
 	}
 	if !st.InGroup || !connected {
 		return st
@@ -1315,7 +1319,7 @@ func (s *Service) StartPairing(ctx context.Context) (localui.Invite, error) {
 }
 
 // JoinPairing implements localui.API.
-func (s *Service) JoinPairing(ctx context.Context, payload string) error {
+func (s *Service) JoinPairing(ctx context.Context, payload string, again bool) error {
 	s.mu.Lock()
 	relay := s.relay
 	s.mu.Unlock()
@@ -1325,7 +1329,16 @@ func (s *Service) JoinPairing(ctx context.Context, payload string) error {
 	ctx, cancel := context.WithTimeout(ctx, pairingWaitTimeout)
 	defer cancel()
 
-	if err := relay.JoinPairing(ctx, strings.TrimSpace(payload)); err != nil {
+	join := relay.JoinPairing
+	if again {
+		join = relay.RejoinPairing
+	}
+	if err := join(ctx, strings.TrimSpace(payload)); err != nil {
+		var known *tppclient.KnownGroupError
+		if errors.As(err, &known) {
+			g := known.Group
+			return &localui.KnownGroupError{Group: localui.GroupView{Ref: g.Ref, Name: g.GroupName, ServerURL: g.ServerURL}}
+		}
 		return s.relayError(i18n.T("errors.failed.join"), err)
 	}
 	s.activityChanged()

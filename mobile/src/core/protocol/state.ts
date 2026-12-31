@@ -48,6 +48,13 @@ export interface ClientState {
    * a screen can show it before the first connection. Not a secret.
    */
   groupName: string;
+  /**
+   * replacedDeviceId is this phone's earlier device in the same group, when it
+   * paired again into a group it had set aside. The relay still lists that
+   * device and nothing holds its key any more, so the app offers to revoke
+   * it. "" once the roster no longer has it.
+   */
+  replacedDeviceId: string;
 }
 
 /** newState generates the state of a first launch: a device keypair and nothing else. */
@@ -61,6 +68,7 @@ export function newState(deviceName: string): ClientState {
     devicePrivateKey: generateDeviceKey(),
     groupKey: new Uint8Array(0),
     groupName: '',
+    replacedDeviceId: '',
   };
 }
 
@@ -97,6 +105,7 @@ export interface StoredState {
   device_private_key: string;
   group_key: string;
   group_name?: string;
+  replaced_device_id?: string;
 }
 
 /** toStored is state in its stored shape; the parked groups (groups.ts) are a list of these. */
@@ -110,6 +119,7 @@ export function toStored(state: ClientState): StoredState {
     device_private_key: toBase64URL(state.devicePrivateKey),
     group_key: toBase64URL(state.groupKey),
     group_name: state.groupName,
+    ...(state.replacedDeviceId === '' ? {} : { replaced_device_id: state.replacedDeviceId }),
   };
 }
 
@@ -140,6 +150,7 @@ export function fromStored(stored: StoredState): ClientState {
     devicePrivateKey: fromBase64URL(stored.device_private_key ?? ''),
     groupKey: fromBase64URL(stored.group_key ?? ''),
     groupName: stored.group_name ?? '',
+    replacedDeviceId: stored.replaced_device_id ?? '',
   };
 }
 

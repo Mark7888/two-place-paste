@@ -183,14 +183,7 @@ func (o *Offer) Wait(ctx context.Context) error {
 		return fmt.Errorf("tppclient: unwrap the group key handed over by the accepting device: %w", err)
 	}
 
-	c.mu.Lock()
-	c.state.ServerURL = o.base
-	c.state.GroupID = complete.GetGroupId()
-	c.state.DeviceID = complete.GetDeviceId()
-	c.state.Epoch = complete.GetEpoch()
-	c.state.GroupKey = groupKey
-	c.mu.Unlock()
-	if err := c.persist(); err != nil {
+	if err := c.installPairing(o.base, &complete, groupKey); err != nil {
 		return err
 	}
 	return c.Connect(ctx)

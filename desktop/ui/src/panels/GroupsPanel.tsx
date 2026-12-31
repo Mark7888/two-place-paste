@@ -8,8 +8,8 @@ import { Modal } from "../components/Modal";
 /** Events after which the list may have changed. */
 const groupEvents = new Set(["groups", "connected", "group_name", "revoked", "group_deleted"]);
 
-/** label is what a group is called on screen: its name, or its relay when the admin gave it none. */
-function label(g: GroupView): string {
+/** groupLabel is what a group is called on screen: its name, or its relay when the admin gave it none. */
+export function groupLabel(g: GroupView): string {
   return g.name || g.server_url || translate("groups.unnamed");
 }
 
@@ -125,7 +125,7 @@ export function GroupsPanel({
               <div className="list">
                 <div className="item">
                   <div className="body">
-                    <div className="title">{label(active)}</div>
+                    <div className="title">{groupLabel(active)}</div>
                     <div className="muted small mono">{active.server_url}</div>
                   </div>
                   <div className="actions">
@@ -156,7 +156,7 @@ export function GroupsPanel({
                 {groups.parked.map((g) => (
                   <div className="item" key={g.ref}>
                     <div className="body">
-                      <div className="title">{label(g)}</div>
+                      <div className="title">{groupLabel(g)}</div>
                       <div className="muted small mono">{g.server_url}</div>
                     </div>
                     <div className="actions">
@@ -218,14 +218,14 @@ export function GroupsPanel({
           <p>
             <Trans
               i18nKey="groups.addDialog.setAside"
-              components={{ name: <strong>{label(active)}</strong> }}
+              components={{ name: <strong>{groupLabel(active)}</strong> }}
             />
           </p>
         ) : active ? (
           <p>
             <Trans
               i18nKey="groups.addDialog.dead"
-              components={{ name: <strong>{label(active)}</strong> }}
+              components={{ name: <strong>{groupLabel(active)}</strong> }}
             />
           </p>
         ) : null}
@@ -234,7 +234,7 @@ export function GroupsPanel({
 
       <Modal
         open={switching !== null}
-        title={switching ? t("groups.switchDialog.title", { name: label(switching) }) : t("groups.switch")}
+        title={switching ? t("groups.switchDialog.title", { name: groupLabel(switching) }) : t("groups.switch")}
         onClose={() => (busy ? undefined : setSwitching(null))}
         footer={
           <>
@@ -256,7 +256,7 @@ export function GroupsPanel({
           <p>
             <Trans
               i18nKey="groups.switchDialog.dead"
-              components={{ name: <strong>{label(active)}</strong> }}
+              components={{ name: <strong>{groupLabel(active)}</strong> }}
             />
           </p>
         ) : null}
@@ -264,7 +264,7 @@ export function GroupsPanel({
 
       <Modal
         open={removing !== null}
-        title={removing ? t("groups.removeDialog.title", { name: label(removing) }) : t("common.remove")}
+        title={removing ? t("groups.removeDialog.title", { name: groupLabel(removing) }) : t("common.remove")}
         onClose={() => (busy ? undefined : setRemoving(null))}
         footer={
           <>

@@ -242,3 +242,40 @@ func TestRemoveGroup(t *testing.T) {
 		t.Errorf("RemoveGroup() = %+v, want ref-home active and nothing parked", view)
 	}
 }
+
+// TestJoinAGroupSetAside: a code for a group this device already holds is a
+// question. Switching back works with the setting off, as the groups are kept
+// then too, and only the user's answer joins again.
+func TestJoinAGroupSetAside(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	if err := f.svc.Forget(ctx); err != nil {
+		t.Fatalf("Forget() error = %v", err)
+	}
+	work := tppclient.ParkedGroup{Ref: "ref-work", GroupName: "Work", ServerURL: "https://relay.example"}
+	f.relay.parked = []tppclient.ParkedGroup{work}
+	f.relay.joinErr = &tppclient.KnownGroupError{Group: work}
+
+	var known *localui.KnownGroupError
+	if err := f.svc.JoinPairing(ctx, "code", false); !errors.As(err, &known) {
+		t.Fatalf("JoinPairing() = %v, want a KnownGroupError", err)
+	}
+	if known.Group.Ref != "ref-work" || known.Group.Name != "Work" {
+		t.Errorf("the known group = %+v, want Work", known.Group)
+	}
+	if err := f.svc.JoinPairing(ctx, "code", true); err != nil {
+		t.Fatalf("JoinPairing(again) error = %v", err)
+	}
+	if f.relay.rejoined != 1 {
+		t.Errorf("rejoined %d times, want 1", f.relay.rejoined)
+	}
+	view, err := f.svc.SwitchGroup(ctx, "ref-work")
+	if err != nil {
+		t.Fatalf("SwitchGroup() with the setting off: %v", err)
+	}
+	if view.Active == nil || view.Active.Ref != "ref-work" {
+		t.Errorf("SwitchGroup() active = %+v, want ref-work", view.Active)
+	}
+}

@@ -73,8 +73,12 @@ type Relay interface {
 	// StartPairing mints a pairing token (SPEC §3.2 step 1).
 	StartPairing(ctx context.Context) (*tppclient.Invitation, error)
 
-	// JoinPairing joins with a payload from another device.
+	// JoinPairing joins with a payload from another device. For a group this
+	// device already holds, set aside, it is a *tppclient.KnownGroupError.
 	JoinPairing(ctx context.Context, payload string) error
+
+	// RejoinPairing is JoinPairing for a user who chose to pair again anyway.
+	RejoinPairing(ctx context.Context, payload string) error
 
 	// StartOffer shows a code from a device that is in no group yet, for a
 	// member to accept (docs/internal/plans/joiner-emitted-pairing.md).

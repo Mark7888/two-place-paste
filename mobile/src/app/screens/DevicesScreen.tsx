@@ -9,14 +9,15 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 import type { Device, Revocation } from '../../core';
 import { fingerprint } from '../../core';
 import { useSession } from '../SessionContext';
 import { describeError } from '../i18n/errors';
 import { when } from '../i18n/format';
-import { Button, Card, Notice, Screen, Sheet } from '../ui';
+import { RevokeSheet } from '../RevokeSheet';
+import { Button, Card, Notice, Screen } from '../ui';
 import { colors, styles } from '../theme';
 
 export function DevicesScreen(): React.JSX.Element {
@@ -119,38 +120,7 @@ export function DevicesScreen(): React.JSX.Element {
         one thing on screen waiting for an answer, and as a card it could be
         scrolled away from while it waited.
       */}
-      <Sheet
-        visible={plan !== null}
-        title={plan === null ? t('common.remove') : t('devices.removeTitle', { name: plan.target.name })}
-        onClose={() => setPlan(null)}
-      >
-        {plan !== null && (
-          <>
-            <Text style={styles.text}>
-              {t('devices.removeWhy')}
-            </Text>
-            <Text style={styles.muted}>
-              {t('devices.removeCheck')}
-            </Text>
-            {plan.remaining.map((device) => (
-              <View key={device.id}>
-                <Text style={styles.text}>
-                  {t(device.self ? 'devices.listedSelf' : 'devices.listed', { name: device.name })}
-                </Text>
-                <Text style={styles.mono}>{fingerprint(device.publicKey)}</Text>
-              </View>
-            ))}
-            <View style={styles.inline}>
-              <View style={{ flex: 1 }}>
-                <Button label={t('common.cancel')} variant="secondary" onPress={() => setPlan(null)} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button label={t('common.remove')} variant="danger" onPress={confirm} disabled={busy} />
-              </View>
-            </View>
-          </>
-        )}
-      </Sheet>
+      <RevokeSheet plan={plan} busy={busy} onClose={() => setPlan(null)} onConfirm={confirm} />
 
       {(devices ?? []).map((device) => (
         <Card key={device.id} title={device.name}>
@@ -162,6 +132,9 @@ export function DevicesScreen(): React.JSX.Element {
           <Text style={styles.mono} selectable>
             {fingerprint(device.publicKey)}
           </Text>
+          {device.id === session.replacedDeviceId && (
+            <Text style={{ color: colors.warn, fontSize: 13 }}>{t('devices.oldEntry')}</Text>
+          )}
           {device.self ? (
             <Text style={{ color: colors.ok, fontSize: 13 }}>{t('devices.thisDevice')}</Text>
           ) : (

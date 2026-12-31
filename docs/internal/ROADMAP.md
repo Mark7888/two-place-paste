@@ -1011,6 +1011,7 @@ build differs.
 | Sensitive content and auto-upload filters (desktop) | #37 | ✅ Done | [`auto-upload-filters.md`](plans/auto-upload-filters.md) |
 | Android demo mode for store review | #52 | ✅ Done | [`demo-mode.md`](plans/demo-mode.md) |
 | Several groups on one installation | #59, #60, #61 | ✅ Done | [`multi-group-desktop.md`](plans/multi-group-desktop.md), [`multi-group-mobile.md`](plans/multi-group-mobile.md) |
+| Pairing into a group the device already has asks first, and offers to remove the old entry | #94, #95 | ✅ Done | [`multi-group-desktop.md`](plans/multi-group-desktop.md) decision 11 |
 | Admin REST API with API keys | #64 | ✅ Done | [`admin-rest-api.md`](plans/admin-rest-api.md) |
 | Relay operator URL and out-of-space warnings | #68, #69 | ✅ Done | — |
 | Protocol levels and Hello — relays and apps tell when they no longer fit | #70–#73 | ✅ Done | [`protocol-compatibility.md`](plans/protocol-compatibility.md) |

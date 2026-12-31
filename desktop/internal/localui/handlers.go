@@ -321,6 +321,7 @@ func (s *Server) handleStartPairing(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleJoinPairing(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Payload string `json:"payload"`
+		Again   bool   `json:"again"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -329,7 +330,7 @@ func (s *Server) handleJoinPairing(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "payload is required")
 		return
 	}
-	if err := s.api.JoinPairing(r.Context(), body.Payload); err != nil {
+	if err := s.api.JoinPairing(r.Context(), body.Payload, body.Again); err != nil {
 		s.fail(w, r, "join a pairing", err)
 		return
 	}
@@ -649,6 +650,16 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, op string, err err
 			"code":    "sensitive",
 			"plan_id": sens.PlanID,
 			"reason":  sens.Reason,
+		})
+		return
+	}
+	// So is a group this device already has: switch to it, or join again.
+	var known *KnownGroupError
+	if errors.As(err, &known) {
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error": i18n.T("errors.groups.known"),
+			"code":  "known_group",
+			"group": known.Group,
 		})
 		return
 	}

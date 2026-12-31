@@ -133,6 +133,7 @@
     "groups": {
       "off": "Turn on “Keep several groups” in Settings to use more than one group.",
       "unknown": "That group is no longer on this device.",
+      "known": "This device already has that group, set aside.",
       "newerVersion": "The other groups were saved by a newer version of TwoPlacePaste. Update it to use them."
     },
     "store": {
@@ -523,6 +524,7 @@
     "inGroup": "In the group",
     "inGroupEpoch": "In the group · epoch {{epoch}}",
     "loading": "Loading the group's devices…",
+    "oldEntry": "this device’s old entry, no longer used",
     "seen": "added {{added}} · last seen {{seen}}",
     "revoke": "Revoke",
     "revokeNamed": "Revoke {{name}}",
@@ -532,6 +534,10 @@
     "keepAccess": "Devices that keep access",
     "keepAccessWhy": "Check each fingerprint against the one that device shows in Settings. A device you do not recognise here would get the new key too.",
     "revokeNote": "Your local clipboard is not touched. Entries written before the change stay readable only to whoever already had them, and expire within 24 hours."
+  },
+  "replaced": {
+    "why": "This device was paired with this group again, so the group lists it twice. Its old entry is no longer used and can be removed.",
+    "remove": "Remove the old entry…"
   },
   "groups": {
     "title": "Groups",
@@ -570,6 +576,14 @@
     }
   },
   "pairing": {
+    "known": {
+      "title": "This device already has {{name}}",
+      "why": "That code is for a group this device keeps set aside. Switch to it to carry on where you left off.",
+      "replaceWhy": "Replace pairs this device again, for when the group no longer works here. The app then offers to remove its old entry, which re-keys the group: clipboard history from before becomes unreadable on every device. The Store is kept.",
+      "switch": "Switch to it",
+      "replace": "Replace",
+      "switched": "Switched to {{name}}."
+    },
     "title": "Pairing",
     "whyInGroup": "Add another device to this group, in whichever direction has the screen you can read.",
     "whyNoGroup": "This device is not in a group yet. Join one, or create one with a link from the relay’s admin page.",

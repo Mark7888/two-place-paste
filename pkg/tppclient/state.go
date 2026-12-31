@@ -46,6 +46,12 @@ type State struct {
 	// GroupName is the group's display name as the server admin set it, kept
 	// so a shell can show it before the first connection. Not a secret.
 	GroupName string `json:"group_name,omitempty"`
+
+	// ReplacedDeviceID is this installation's earlier device in the same
+	// group, when it paired again into a group it had parked. The relay still
+	// lists that device and nothing holds its key any more, so a UI offers to
+	// revoke it. Empty once the roster no longer has it.
+	ReplacedDeviceID string `json:"replaced_device_id,omitempty"`
 }
 
 // InGroup reports whether this state can talk to a group.

@@ -76,8 +76,10 @@ type API interface {
 	// StartPairing mints a pairing token and returns the payload to show.
 	StartPairing(ctx context.Context) (Invite, error)
 
-	// JoinPairing joins a group with a payload pasted from another device.
-	JoinPairing(ctx context.Context, payload string) error
+	// JoinPairing joins a group with a payload pasted from another device. A
+	// group this device already holds, set aside, is refused with a
+	// *KnownGroupError unless again is set, the user's answer to it.
+	JoinPairing(ctx context.Context, payload string, again bool) error
 
 	// ConfirmJoin hands the group key to a device asking to join with one of
 	// this device's invitations (Status.JoinRequests). It is the only way a

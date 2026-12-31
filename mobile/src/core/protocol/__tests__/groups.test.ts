@@ -137,6 +137,67 @@ describe('several groups (spec/crypto.md §10.1)', () => {
     expect(fromUTF8((await restarted.getLatest()).body)).toBe('in work');
   });
 
+  test('an invitation into a group set aside asks first, then replaces the old device', async () => {
+    const { home, options } = twoRelays();
+    const laptop = await openOn(options, new MemoryStore(), 'laptop');
+    await laptop.createGroup(home.creationURL);
+    const store = new MemoryStore();
+    const phone = await openOn(options, store, 'phone');
+    await pair(laptop, phone);
+    await until('the group name', () => phone.groupName === 'Home');
+    const first = phone.deviceId;
+    const ref = phone.activeRef;
+    await phone.parkActive();
+
+    // Known from the code alone: the relay has admitted nobody.
+    const invitation = await laptop.startPairing();
+    await expect(phone.joinPairing(invitation.payload)).rejects.toMatchObject({
+      kind: 'known-group',
+      group: { ref, groupName: 'Home', serverUrl: 'https://home.test' },
+    });
+    expect((await laptop.devices()).devices).toHaveLength(2);
+
+    // Pairing again with the same code leaves one record, and names the old device.
+    const joining = phone.joinPairing(invitation.payload, { again: true });
+    await (await invitation.request).confirm();
+    await joining;
+    expect(phone.deviceId).not.toBe(first);
+    expect(phone.replacedDeviceId).toBe(first);
+    expect(phone.parkedGroups()).toEqual([]);
+    expect(store.peek(PARKED_STATE_NAME)).toBeNull();
+    expect((await laptop.devices()).devices).toHaveLength(3);
+
+    // Remembered across a restart, until the old device is revoked.
+    phone.disconnect();
+    const restarted = await openOn(options, store, 'phone');
+    await restarted.connect();
+    expect(restarted.replacedDeviceId).toBe(first);
+    await (await restarted.prepareRevoke(first)).confirm();
+    expect(restarted.replacedDeviceId).toBe('');
+    expect((await laptop.devices()).devices).toHaveLength(2);
+    expect(decodeState(store.peek('session') ?? '').replacedDeviceId).toBe('');
+  });
+
+  test('a repeat found only at the end is replaced too, and an already revoked device is not offered', async () => {
+    const { home, options } = twoRelays();
+    const laptop = await openOn(options, new MemoryStore(), 'laptop');
+    await laptop.createGroup(home.creationURL);
+    const store = new MemoryStore();
+    const phone = await openOn(options, store, 'phone');
+    await pair(laptop, phone);
+    const first = phone.deviceId;
+    await phone.parkActive();
+    await (await laptop.prepareRevoke(first)).confirm();
+
+    // This phone shows the code, so nothing says which group will accept it.
+    const offer = await phone.startOffer('https://home.test');
+    await (await laptop.prepareAcceptOffer(offer.code)).confirm();
+    await offer.accepted;
+    expect(phone.parkedGroups()).toEqual([]);
+    expect(store.peek(PARKED_STATE_NAME)).toBeNull();
+    await until('the old device to be forgotten', () => phone.replacedDeviceId === '');
+  });
+
   test("the operator link follows the active group's relay", async () => {
     const { home, work, options } = twoRelays();
     home.operatorUrl = 'https://home.test/help';

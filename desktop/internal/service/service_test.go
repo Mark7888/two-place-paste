@@ -59,6 +59,10 @@ type fakeRelay struct {
 	// are closed or the call's context ends: a transfer still in flight.
 	putGate chan struct{}
 	getGate chan struct{}
+
+	// joinErr is JoinPairing's answer; rejoined counts RejoinPairing.
+	joinErr  error
+	rejoined int
 }
 
 // wait blocks on a gate, if there is one.
@@ -104,7 +108,14 @@ func (f *fakeRelay) Connect(context.Context) error {
 }
 func (f *fakeRelay) Reconnect()                                { f.mu.Lock(); f.reconnects++; f.mu.Unlock() }
 func (f *fakeRelay) CreateGroup(context.Context, string) error { return nil }
-func (f *fakeRelay) JoinPairing(context.Context, string) error { return nil }
+func (f *fakeRelay) JoinPairing(context.Context, string) error { return f.joinErr }
+
+func (f *fakeRelay) RejoinPairing(context.Context, string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rejoined++
+	return nil
+}
 
 // Forget mirrors the real client: the group goes, and the device is left as a
 // first launch would leave it.

@@ -49,6 +49,7 @@ import { useLanguage, useLanguageSync } from './i18n';
 import { Icon, type IconName } from './icons';
 import { JoinRequestSheet } from './JoinRequestSheet';
 import { PairingRequest } from './PairingRequest';
+import { ReplacedDevice } from './ReplacedDevice';
 import { SessionProvider, useSession } from './SessionContext';
 import { DevicesScreen } from './screens/DevicesScreen';
 import { GroupsScreen } from './screens/GroupsScreen';
@@ -154,6 +155,7 @@ function Shell(): React.JSX.Element {
       )}
       {/* Over every tab: running out of room is news wherever the user is. */}
       <SpaceNotices />
+      <ReplacedDevice />
       <View style={{ flex: 1 }}>
         <Screen />
       </View>

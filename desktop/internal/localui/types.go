@@ -58,6 +58,11 @@ type Status struct {
 	// step 4). Nothing has been handed over to any of them.
 	JoinRequests []JoinPlan `json:"join_requests,omitempty"`
 
+	// ReplacedDeviceID is this device's earlier entry in the group in use,
+	// left on the roster when it paired again (/spec/crypto.md §10.1). The
+	// page offers to revoke it; empty once it is gone.
+	ReplacedDeviceID string `json:"replaced_device_id,omitempty"`
+
 	// KeyRefused is set when the relay offered a group key for a new epoch
 	// that this device could not verify (/spec/crypto.md §7.1). It clears
 	// once a key is installed.
@@ -176,6 +181,17 @@ type GroupView struct {
 	// or the admin deleted it. Moving on from a dead group discards it
 	// rather than keeping it.
 	Dead bool `json:"dead,omitempty"`
+}
+
+// KnownGroupError refuses an invitation into a group this device already
+// holds, set aside. Like SensitiveError it is a question for the user: the page
+// offers to switch to Group, or to join again regardless.
+type KnownGroupError struct {
+	Group GroupView
+}
+
+func (e *KnownGroupError) Error() string {
+	return "this device already holds that group"
 }
 
 // PauseView is the pause of auto-sync: both directions held for a few

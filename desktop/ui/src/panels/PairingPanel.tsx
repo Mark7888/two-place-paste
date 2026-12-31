@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
-import { api, type Invite, type Offer, type OfferPlan, type Status } from "../api";
+import { api, knownGroup, type GroupView, type Invite, type Offer, type OfferPlan, type Status } from "../api";
 import { useExpiry, when } from "../format";
 import type { LinkedCode } from "../link";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
+import { groupLabel } from "./GroupsPanel";
 
 // Pairing on the desktop shows a QR and the same string as copyable text
 // (SPEC §7.2: no scanner here). Both QR codes are rendered locally by a bundled
@@ -489,16 +490,37 @@ function JoinPanel({
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
-  const join = () =>
+  // The group the code is for, when this device already keeps it set aside.
+  // Going back to it is what is nearly always wanted; joining again is for a
+  // membership that no longer works. There is no "keep both": it would be the
+  // same group, with the same key and history, and this device in it twice.
+  const [known, setKnown] = useState<GroupView | null>(null);
+
+  const goBack = (group: GroupView) =>
     void guard(async () => {
+      setKnown(null);
+      await api.switchGroup(group.ref);
+      onJoined();
+      setNotice(t("pairing.known.switched", { name: groupLabel(group) }));
+      onChanged();
+    });
+
+  const join = (again = false) =>
+    void guard(async () => {
+      setKnown(null);
       const controller = new AbortController();
       inFlight.current = controller;
       setWaiting(true);
       try {
-        await api.joinPairing(payload.trim(), controller.signal);
+        await api.joinPairing(payload.trim(), controller.signal, again);
       } catch (err) {
         if (controller.signal.aborted) {
           setNotice(t("pairing.join.cancelled"));
+          return;
+        }
+        const group = knownGroup(err);
+        if (group) {
+          setKnown(group);
           return;
         }
         throw err;
@@ -526,7 +548,7 @@ function JoinPanel({
           disabled={waiting}
         />
         <div className="row">
-          <button className="action primary" disabled={!payload.trim() || waiting} onClick={join}>
+          <button className="action primary" disabled={!payload.trim() || waiting} onClick={() => join()}>
             {waiting ? <span className="spinner" /> : null}
             {waiting ? t("pairing.join.waiting") : t("pairing.join.join")}
           </button>
@@ -545,6 +567,28 @@ function JoinPanel({
           </>
         ) : null}
       </div>
+
+      <Modal
+        open={known !== null}
+        title={known ? t("pairing.known.title", { name: groupLabel(known) }) : t("pairing.join.title")}
+        onClose={() => setKnown(null)}
+        footer={
+          <>
+            <button className="action" onClick={() => setKnown(null)}>
+              {t("common.cancel")}
+            </button>
+            <button className="action" onClick={() => join(true)}>
+              {t("pairing.known.replace")}
+            </button>
+            <button className="action primary" onClick={() => (known ? goBack(known) : undefined)}>
+              {t("pairing.known.switch")}
+            </button>
+          </>
+        }
+      >
+        <p>{t("pairing.known.why")}</p>
+        <p className="muted">{t("pairing.known.replaceWhy")}</p>
+      </Modal>
     </section>
   );
 }

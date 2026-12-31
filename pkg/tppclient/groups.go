@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/Mark7888/two-place-paste/pkg/tppclient/keystore"
+	tppv1 "github.com/Mark7888/two-place-paste/pkg/tppclient/protogen/tppv1"
 )
 
 // Several groups on one installation (/spec/crypto.md §10.1,
@@ -31,6 +32,18 @@ var ErrUnknownGroup = errors.New("tppclient: no parked group has that ref")
 // newer build's format, or a damaged record. They are left exactly as they
 // are rather than overwritten, so nothing that changes the parked list runs.
 var ErrParkedUnreadable = errors.New("tppclient: the parked groups could not be read")
+
+// KnownGroupError is JoinPairing's answer to an invitation into a group this
+// installation already holds, parked. Nothing has been sent to the relay. The
+// caller asks the user: SwitchGroup with Group.Ref goes back to the group as
+// it is, and RejoinPairing pairs again regardless.
+type KnownGroupError struct {
+	Group ParkedGroup
+}
+
+func (e *KnownGroupError) Error() string {
+	return "tppclient: this device already holds the group that invitation is for"
+}
 
 // parkedVersion is the shape of the parked record this build reads and
 // writes.
@@ -250,6 +263,79 @@ func (c *Client) RemoveParked(ref string) error {
 	c.mu.Unlock()
 	c.logger.Info("a parked group was removed from this device", "group", ref)
 	return nil
+}
+
+// knownGroup returns a KnownGroupError when ref, read from an invitation,
+// names a parked group. An invitation from a build that predates the ref has
+// none, and is found out by installPairing instead.
+func (c *Client) knownGroup(ref string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	idx := indexOfRef(c.parked, ref)
+	if idx < 0 {
+		return nil
+	}
+	g := c.parked[idx]
+	return &KnownGroupError{Group: ParkedGroup{Ref: ref, GroupName: g.GroupName, ServerURL: g.ServerURL}}
+}
+
+// installPairing makes the group a pairing ended in the active one and stores
+// it: the last step of both pairing directions.
+//
+// When the group was parked here, this installation is now in it twice. The
+// new membership takes over, because the relay has just admitted it, and the
+// parked record goes: one group has one record. Its device is remembered in
+// ReplacedDeviceID, since only a revocation, which a user has to confirm,
+// takes it off the relay's roster.
+func (c *Client) installPairing(base string, complete *tppv1.PairingComplete, groupKey []byte) error {
+	c.groupsMu.Lock()
+	defer c.groupsMu.Unlock()
+
+	c.mu.Lock()
+	c.state.ServerURL = base
+	c.state.GroupID = complete.GetGroupId()
+	c.state.DeviceID = complete.GetDeviceId()
+	c.state.Epoch = complete.GetEpoch()
+	c.state.GroupKey = groupKey
+	c.state.ReplacedDeviceID = ""
+	idx := indexOfGroup(c.parked, c.state.GroupID)
+	if idx >= 0 {
+		c.state.ReplacedDeviceID = c.parked[idx].DeviceID
+	}
+	rest := withoutGroup(c.parked, c.state.GroupID)
+	c.mu.Unlock()
+
+	if err := c.persist(); err != nil {
+		return err
+	}
+	if idx < 0 {
+		return nil
+	}
+	// A failure costs nothing but a duplicate, which the next start removes.
+	if err := c.saveParked(rest); err != nil {
+		c.logger.Warn("a parked copy of the group just joined could not be removed yet", "error", err)
+	}
+	c.mu.Lock()
+	c.parked = rest
+	c.mu.Unlock()
+	return nil
+}
+
+// clearReplaced forgets the replaced device once it is off the roster.
+func (c *Client) clearReplaced(deviceID string) {
+	c.mu.Lock()
+	if deviceID == "" || c.state.ReplacedDeviceID != deviceID {
+		c.mu.Unlock()
+		return
+	}
+	c.state.ReplacedDeviceID = ""
+	c.mu.Unlock()
+	if err := c.persist(); err != nil {
+		c.logger.Warn("saving that the replaced device is gone failed", "error", err)
+	}
+	if c.handlers.OnReplacedDeviceGone != nil {
+		c.handlers.OnReplacedDeviceGone()
+	}
 }
 
 // loadParked reads the parked groups at start, and removes a parked copy of
