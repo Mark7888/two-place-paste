@@ -709,7 +709,7 @@ button.action.choice .choice-why {
 
 /* What has yet to arrive, in outline (components/Skeleton.tsx). It takes its
    room at once and shows after a moment, so a quick answer does not flicker. */
-.skeleton { animation: skeleton-in 150ms 150ms both; }
+.skeleton { animation: skeleton-in 150ms 300ms both; }
 /* An opened row has already waited (components/Opening.tsx). */
 .entry-detail .skeleton { animation-delay: 0ms; }
 .skeleton .item .body,

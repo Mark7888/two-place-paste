@@ -117,9 +117,16 @@ export function StorePanel({
     }
   }, [text, tags, sort]);
 
-  // Typing waits a moment; picking a tag or a sort order does not.
+  // A question waits a moment for the rest of what is typed. The first one,
+  // when the tab opens, has nothing to wait for.
+  const asked = useRef(false);
   useEffect(() => {
     if (!inGroup) return;
+    if (!asked.current) {
+      asked.current = true;
+      void load();
+      return;
+    }
     const id = window.setTimeout(() => void load(), 150);
     return () => window.clearTimeout(id);
   }, [inGroup, load]);

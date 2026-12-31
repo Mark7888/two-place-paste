@@ -15,7 +15,7 @@ import { textLines } from './preview';
 import { colors, styles } from './theme';
 
 /** How long the bones stay invisible, so a quick answer does not flicker. */
-const DELAY_MS = 150;
+const DELAY_MS = 300;
 
 /**
  * Skeleton holds the bones and pulses them together, with one animation for
