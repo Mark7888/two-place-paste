@@ -1026,7 +1026,7 @@ Smaller app work that needed no plan also landed in this period: file previews i
 desktop history (#32), save-or-open and share for received files on Android (#28, #56),
 the Android share sheet (#63), auto-apply of remote entries (#18), the tray status badges
 (#27, #58), the desktop first-run wizard (#57), skeletons while History, Store, Devices
-and previews load in both apps (#93), and the licensing and third-party notices
+and previews load in both apps, and lists remembered between visits to a tab (#93), and the licensing and third-party notices
 infrastructure (#33, #34).
 
 ### Joiner-emitted pairing

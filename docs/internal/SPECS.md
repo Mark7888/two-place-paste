@@ -883,7 +883,8 @@ tap is answered whether or not the app is mounted, and never by a second client.
 **Features:**
 - Quick-settings tile for one-tap sync, answered in a panel over the current screen
 - Manual sync button in-app
-- History tab, listed when the tab is opened; tap an entry to preview it — text
+- History tab, listed each time the tab is opened, over the rows it last showed (kept
+  in memory only, and dropped when the group changes); tap an entry to preview it — text
   and images, at the current epoch only — and copy it locally from there
 - Device management: list group devices, revoke (with the confirmation from §3.3)
 - Pairing: show QR, scan QR, paste code, copy the code to the clipboard
@@ -902,7 +903,8 @@ binary, served from localhost and opened in the user's default browser.
 - Optional applying of entries other devices upload to the local clipboard (toggle, off
   by default; §6)
 - Manual sync, with the direction asked for when it cannot be worked out
-- History browser, listed when the tab is opened, with a preview of entries at the
+- History browser, listed each time the tab is opened, over the rows it last showed (kept
+  in the page's memory only, and dropped when the group changes), with a preview of entries at the
   current epoch: text and images, and files of a type in the desktop's preview table
   (`desktop/internal/preview`) — images and text drawn inline, audio and video played
   from bytes the page fetches with its token. A file whose bytes do not match its name

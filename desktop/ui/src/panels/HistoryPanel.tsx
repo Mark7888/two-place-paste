@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type EntryPreview, type EntryView, type ServiceEvent } from "../api";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { bytes, relative, useNow, when } from "../format";
+import { currentEntries, type Lists } from "../lists";
 import { renderText } from "../text";
 import { Icon } from "../components/Icon";
 import { HistorySkeleton, PreviewSkeleton } from "../components/Skeleton";
@@ -17,7 +18,8 @@ import { PreviewBody, entryIcon } from "../preview";
  * It loads when the screen is opened and refreshes when the service says
  * something changed. Opening the tab *is* the user asking — the button that
  * used to stand between the two was asking twice — but nothing is pulled while
- * the tab is closed, and no entry's body is fetched until the user opens that
+ * the tab is closed: opened again, it draws what it last showed until the
+ * new listing is there. And no entry's body is fetched until the user opens that
  * row. The listing is metadata the relay holds — a size, an epoch, two
  * timestamps — plus each entry's sealed header, opened here, which says what
  * the entry is without fetching it (SPEC §2.3, /spec/crypto.md §5.5). Only
@@ -27,18 +29,21 @@ import { PreviewBody, entryIcon } from "../preview";
  * src/preview.
  */
 export function HistoryPanel({
+  lists,
   inGroup,
   epoch,
   lastEvent,
 }: {
+  /** What the group's tabs last showed. */
+  lists: Lists;
   /** null until the first status says. */
   inGroup: boolean | null;
   epoch: number;
   lastEvent: ServiceEvent | null;
 }) {
   const { t } = useTranslation();
-  const [entries, setEntries] = useState<EntryView[] | null>(null);
-  const [nextBefore, setNextBefore] = useState<string | undefined>();
+  const [entries, setEntries] = useState<EntryView[] | null>(() => currentEntries(lists));
+  const [nextBefore, setNextBefore] = useState(lists.history?.next_before);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -63,12 +68,13 @@ export function HistoryPanel({
       const page = await api.history(before);
       setEntries((prev) => (before ? [...(prev ?? []), ...page.entries] : page.entries));
       setNextBefore(page.next_before);
+      if (!before) lists.history = page;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [lists]);
 
   const loadStore = useCallback(async () => {
     try {

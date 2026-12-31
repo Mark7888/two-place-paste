@@ -41,6 +41,7 @@ import {
   type PendingFile,
   nameOf,
 } from '../session';
+import { currentEntries, currentLists } from '../lists';
 import { describeError } from '../i18n/errors';
 import { formatSize, when } from '../i18n/format';
 import { describeHeader, headerPreviewable, previewOf, previewShape, storeRoom, type Preview } from '../preview';
@@ -57,8 +58,10 @@ type Loaded = { ok: true; preview: Preview } | { ok: false; error: string };
 export function HistoryScreen(): React.JSX.Element {
   const session = useSession();
   const { t } = useTranslation();
-  const [entries, setEntries] = useState<EntryMeta[] | null>(null);
+  const [entries, setEntries] = useState<EntryMeta[] | null>(() => currentEntries());
   const [loading, setLoading] = useState(false);
+  // Whether the user pulled for the listing under way: only then is it shown.
+  const [pulled, setPulled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   // saved is the file the last outcome saved, which its notice offers to open.
@@ -115,10 +118,12 @@ export function HistoryScreen(): React.JSX.Element {
     }
     inFlight.current = true;
     setLoading(true);
+    const lists = currentLists();
     try {
       await client.connect();
       const page = await client.getHistory({ limit: 50 });
       setEntries(page.entries);
+      lists.history = page.entries;
       setOk(true);
       setMessage('');
     } catch (err) {
@@ -127,6 +132,7 @@ export function HistoryScreen(): React.JSX.Element {
     } finally {
       inFlight.current = false;
       setLoading(false);
+      setPulled(false);
     }
   }, [client]);
 
@@ -294,9 +300,13 @@ export function HistoryScreen(): React.JSX.Element {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            // The first listing has the skeleton; two signs of one wait are one too many.
-            refreshing={loading && entries !== null}
-            onRefresh={() => void load()}
+            // The first listing has the skeleton, and one that opening the tab
+            // started over remembered rows is not the user's to wait for.
+            refreshing={loading && pulled && entries !== null}
+            onRefresh={() => {
+              setPulled(true);
+              void load();
+            }}
             tintColor={colors.accent}
             colors={[colors.accent]}
           />

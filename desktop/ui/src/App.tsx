@@ -10,6 +10,7 @@ import {
   type SettingsView,
   type Status,
 } from "./api";
+import { forgetChanged, type Lists } from "./lists";
 import { renderText } from "./text";
 import { Icon, type IconName } from "./components/Icon";
 import { OutdatedNotice } from "./components/OutdatedNotice";
@@ -194,6 +195,19 @@ export function App() {
   // panel is all there is to show until an event or a reconnect reads it.
   const inGroup = status ? status.in_group : null;
   const groupKnowable = status !== null || error === "";
+
+  // What the group's tabs last showed. The relay gives a device a new id in
+  // every group, so that id says when the group has changed: the lists start
+  // over then, and the open tab does too, as `turn` is its key. The first
+  // status changes no group, so it does not disturb a tab already waiting.
+  const [group, setGroup] = useState<{ id: string | null; turn: number; lists: Lists }>({ id: null, turn: 0, lists: {} });
+  const groupId = status ? (status.in_group && !status.revoked ? status.device_id : "") : null;
+  if (groupId !== null && groupId !== group.id) {
+    setGroup({ id: groupId, turn: group.id === null ? group.turn : group.turn + 1, lists: {} });
+  }
+  useEffect(() => {
+    if (lastEvent) forgetChanged(group.lists, lastEvent);
+  }, [lastEvent, group.lists]);
 
   if (!hasToken) {
     return (
@@ -392,16 +406,18 @@ export function App() {
           {tab === "sync" ? <SyncPanel status={status} onChanged={refresh} /> : null}
           {tab === "history" && groupKnowable ? (
             <HistoryPanel
+              key={group.turn}
+              lists={group.lists}
               inGroup={inGroup}
               epoch={status?.epoch ?? 0}
               lastEvent={lastEvent}
             />
           ) : null}
           {tab === "store" && groupKnowable ? (
-            <StorePanel inGroup={inGroup} lastEvent={lastEvent} />
+            <StorePanel key={group.turn} lists={group.lists} inGroup={inGroup} lastEvent={lastEvent} />
           ) : null}
           {tab === "devices" && groupKnowable ? (
-            <DevicesPanel inGroup={inGroup} onChanged={refresh} />
+            <DevicesPanel key={group.turn} lists={group.lists} inGroup={inGroup} onChanged={refresh} />
           ) : null}
           {tab === "groups" && multiGroup ? (
             <GroupsPanel

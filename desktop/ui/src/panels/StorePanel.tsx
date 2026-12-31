@@ -21,6 +21,7 @@ import { Opening } from "../components/Opening";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { FilterEditor } from "./FilterEditor";
 import { bytes, relative, useNow, when } from "../format";
+import type { Lists } from "../lists";
 import { renderText } from "../text";
 import { PreviewBody, entryIcon } from "../preview";
 
@@ -44,15 +45,18 @@ type Dialog =
   | null;
 
 export function StorePanel({
+  lists,
   inGroup,
   lastEvent,
 }: {
+  /** What the group's tabs last showed. */
+  lists: Lists;
   /** null until the first status says. */
   inGroup: boolean | null;
   lastEvent: ServiceEvent | null;
 }) {
   const { t } = useTranslation();
-  const [view, setView] = useState<StoreView | null>(null);
+  const [view, setView] = useState<StoreView | null>(lists.store ?? null);
   const [text, setText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [sort, setSort] = useState<StoreSort>("newest");
@@ -104,6 +108,7 @@ export function StorePanel({
     const mine = ++seq.current;
     try {
       const v = await api.store({ text, tags, sort });
+      if (text === "" && tags.length === 0 && sort === "newest" && mine === seq.current) lists.store = v;
       if (mine !== seq.current) return;
       setView(v);
       setError("");
@@ -115,7 +120,7 @@ export function StorePanel({
     } catch (err) {
       if (mine === seq.current) setError(err instanceof Error ? err.message : String(err));
     }
-  }, [text, tags, sort]);
+  }, [lists, text, tags, sort]);
 
   // A question waits a moment for the rest of what is typed. The first one,
   // when the tab opens, has nothing to wait for.
