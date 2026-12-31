@@ -3,11 +3,599 @@
     "name": "English",
     "englishName": "English"
   },
+  "common": {
+    "addNamed": "Add {{name}}",
+    "adding": "Adding…",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "continue": "Continue",
+    "copied": "Copied",
+    "copiedHint": "Copied. Paste it on the other device.",
+    "copy": "Copy",
+    "decrypting": "Decrypting…",
+    "delete": "Delete",
+    "dismiss": "Dismiss",
+    "downloading": "Downloading…",
+    "epoch": "epoch {{epoch}}",
+    "none": "—",
+    "ok": "OK",
+    "open": "Open",
+    "remove": "Remove",
+    "save": "Save",
+    "saveAnyway": "Save anyway",
+    "saveToStore": "Save to store",
+    "saving": "Saving…"
+  },
+  "units": {
+    "bytes": "{{n}} B",
+    "kilobytes": "{{n}} KB",
+    "megabytes": "{{n}} MB",
+    "gigabytes": "{{n}} GB"
+  },
+  "errors": {
+    "unexpected": "Something went wrong: {{detail}}",
+    "noGroup": "This device is not in a group yet.",
+    "noEntry": "The group has no entry yet.",
+    "staleEntry": "That entry predates the last re-key, so it cannot be read.",
+    "epochAhead": "This device is behind a re-key. Try again in a moment.",
+    "revoked": "The relay no longer knows this device.",
+    "groupDeleted": "The server admin deleted this device’s group.",
+    "clientOutdated": "The relay needs a newer version of this app. Update TwoPlacePaste to keep syncing.",
+    "relayOutdated": "The relay is too old for this. Ask its operator to update it.",
+    "newerCode": "This code was made by a newer version of TwoPlacePaste. Update this app to use it.",
+    "disconnected": "The connection to the relay failed. Try again shortly.",
+    "tooLarge": "That is larger than the relay accepts.",
+    "storeUnreadable": "That item could not be decrypted on this device.",
+    "unknownGroup": "That group is no longer on this device.",
+    "parkedUnreadable": "The other groups were saved by a newer version of TwoPlacePaste. Update it to use them.",
+    "unverifiedKey": "The relay offered a new group key that this device could not verify.",
+    "joinRejected": "The device did not join the group.",
+    "joinCancelled": "Joining was cancelled.",
+    "keyRefused": "The server offered this device a new group key it could not verify, so it kept the one it has ({{detail}}). If this keeps happening, the server needs updating or is not to be trusted; leaving the group and pairing this device again fixes it either way.",
+    "notPaired": "TwoPlacePaste is not paired.",
+    "relayUnreachable": "The relay could not be reached.",
+    "fileEmpty": "That file is empty.",
+    "noAppToOpen": "No app on this device can open that type of file.",
+    "noAppToShare": "No app on this device can receive that file.",
+    "storageDenied": "Saving to Downloads needs storage access, which was not granted.",
+    "reason": {
+      "relayAddress": "That is not a usable relay address. It looks like https://tpp.example.com.",
+      "addressScheme": "A relay address starts with https:// or http://.",
+      "addressCredentials": "A relay address cannot carry a user name or a password.",
+      "creationLink": "That is not a creation link from a relay’s admin page.",
+      "notACode": "That is not a pairing code.",
+      "codeIsInvitation": "That code is for joining a group. It is not from a device waiting to join.",
+      "codeIsOffer": "That code is from a device that is not in a group. Show a code on a device that is.",
+      "otherRelay": "That code belongs to another relay than the one this device is paired with.",
+      "alreadyInGroup": "This device is already in a group.",
+      "alreadyDone": "That has already been answered.",
+      "deviceGone": "That device is no longer in this group.",
+      "itemDetails": "Check the name, the description and the tags: one is empty or too long, or there are too many tags.",
+      "savedState": "The keys saved on this device could not be read.",
+      "pairingClosed": "That pairing is no longer open. Show a new code.",
+      "handoverFailed": "The group key could not be handed to the joining device. Show a new code to try again.",
+      "rejectionUnsent": "The relay could not be told that the device was turned down."
+    },
+    "relay": {
+      "storageFull": "The relay’s storage is full right now; try again shortly.",
+      "storeOff": "The store is turned off for this group.",
+      "editedElsewhere": "Another device edited this item first.",
+      "turnedDown": "The other device turned this join down. Show a new code there to try again.",
+      "tokenExpired": "That code has expired. Show a new one on the other device.",
+      "tokenUsed": "That code has already been used. Show a new one on the other device.",
+      "epochConflict": "Another device changed the group key first. Try again.",
+      "rateLimited": "The relay is busy. Try again shortly.",
+      "notFound": "The relay has no such record.",
+      "notAllowed": "The relay does not allow this device to do that.",
+      "badRequest": "The relay could not use that request.",
+      "internal": "The relay had a problem. Try again shortly.",
+      "unknown": "The relay could not complete that request. Try again shortly."
+    },
+    "groups": {
+      "off": "Turn on “Keep several groups” in Settings to use more than one group.",
+      "demo": "Close the demo first.",
+      "starting": "TwoPlacePaste is still starting.",
+      "syncing": "Wait for the sync to finish first."
+    }
+  },
+  "app": {
+    "tabs": {
+      "sync": "Sync",
+      "history": "History",
+      "store": "Store",
+      "devices": "Devices",
+      "groups": "Groups",
+      "pairing": "Pairing",
+      "settings": "Settings"
+    },
+    "demoBanner": "Demo — nothing leaves this phone"
+  },
   "language": {
     "title": "Choose your language",
     "why": "The app shows English where a translation is incomplete. You can change this later in Settings.",
     "label": "Language",
     "continue": "Continue",
     "settingsWhy": "Applies at once. Anything not translated yet is shown in English."
+  },
+  "notice": {
+    "rekeyed": "The group was re-keyed; this device is at epoch {{epoch}}.",
+    "deviceRemoved": "A device was removed from the group.",
+    "deviceJoined": "{{name}} joined the group.",
+    "groupDeleted": "The server admin deleted this group.",
+    "switched": "Switched to {{name}}.",
+    "switchedUnnamed": "Switched to the other group.",
+    "demoLink": "Close the demo first to join a real group."
+  },
+  "space": {
+    "operatorWebsite": "Open operator website",
+    "nearlyFull": "Your store is almost full ({{usage}}). Delete some items, or ask your relay operator for more room.",
+    "usageBytes": "{{used, bytes}} of {{max, bytes}}",
+    "usageItems_one": "{{items}} of {{count}} item",
+    "usageItems_other": "{{items}} of {{count}} items",
+    "usageBoth_one": "{{used, bytes}} of {{max, bytes}}, {{items}} of {{count}} item",
+    "usageBoth_other": "{{used, bytes}} of {{max, bytes}}, {{items}} of {{count}} items",
+    "evicted_one": "History is full: the relay removed {{count}} older entry early to make room for new ones. Ask your relay operator for more room.",
+    "evicted_other": "History is full: the relay removed {{count}} older entries early to make room for new ones. Ask your relay operator for more room.",
+    "storeFull": {
+      "title": "The store is full",
+      "body": "That did not fit in the group’s store. Delete some items, or ask your relay operator for more room."
+    },
+    "relayStoreFull": {
+      "title": "The relay’s storage is full",
+      "body": "The group’s store has room, but the relay’s storage for every store together does not. Contact your relay operator."
+    },
+    "relayFull": {
+      "title": "The relay can’t store this right now",
+      "body": "Try again later. If it keeps happening for a few minutes, contact your relay operator."
+    }
+  },
+  "item": {
+    "typeUnknown": "type unknown",
+    "text": "Text",
+    "file": "File",
+    "entry": "Entry",
+    "described": "{{type}}, {{size, bytes}}",
+    "describedNamed": "{{name}} ({{type}}, {{size, bytes}})",
+    "describedText": "text, {{size, bytes}}"
+  },
+  "preview": {
+    "tooLarge": "{{format}} · {{size, bytes}} — too large to show here.",
+    "mismatch": "This file’s content does not match its type, so it is not shown here. Save or open it instead.",
+    "file": "file",
+    "empty": "(nothing to show)",
+    "truncated": "Shown in part"
+  },
+  "formats": {
+    "png": "PNG image",
+    "jpeg": "JPEG image",
+    "gif": "GIF image",
+    "webp": "WebP image",
+    "bmp": "BMP image",
+    "text": "Text",
+    "markdown": "Markdown",
+    "data": "Data",
+    "config": "Config",
+    "web": "Web source",
+    "source": "Source code"
+  },
+  "receive": {
+    "copy": "Copy to this device",
+    "copySaveShare": "Copy, save or share",
+    "saveOpen": "Save or open on this device"
+  },
+  "fileChoice": {
+    "title": "What should happen to it?",
+    "copyWhy": "Put it on this device’s clipboard, ready to paste.",
+    "noFiles": "Android’s clipboard cannot hold files.",
+    "save": "Save to Downloads",
+    "saveWhy": "Keep a copy in Downloads/TwoPlacePaste on this device.",
+    "openWhy": "Show it in an app that opens this type. Nothing is saved to Downloads.",
+    "share": "Share",
+    "shareWhy": "Send it to another app, such as mail or chat. Nothing is saved to Downloads."
+  },
+  "results": {
+    "isFile": "{{name}} is a file.",
+    "waiting": "{{item}} is waiting for a choice.",
+    "notForClipboard": "{{item}} cannot go on the clipboard.",
+    "staleEntry": "The latest entry predates the last re-key, so it cannot be read.",
+    "copied": "Copied {{item}} to this device.",
+    "saved": "Saved {{name}} to Downloads/TwoPlacePaste.",
+    "opened": "Opened {{item}}.",
+    "shared": "Opened the share sheet for {{item}}.",
+    "clipboardEmpty": "This device’s clipboard is empty.",
+    "sent": "Sent {{size, bytes}} to the group ({{epoch}} epoch).",
+    "ambiguous": "This device cannot say when its clipboard was last set, so the direction is yours to choose.",
+    "groupCreated": "The group was created and this device holds its first key.",
+    "groupJoined": "This device is now in the group. It starts empty by design.",
+    "notACode": "That is neither a pairing code nor a creation link from a relay’s admin page.",
+    "noDirection": "No direction chosen; nothing was synced.",
+    "noChoice": "The file was not saved, opened or shared.",
+    "notPaired": "TwoPlacePaste is not paired yet."
+  },
+  "transfers": {
+    "title": "Transfers",
+    "titlePosition": "Transfers · {{position}}",
+    "position": "{{index}} of {{total}}",
+    "clear": "Clear",
+    "toGroup": "To the group",
+    "toStore": "To the store",
+    "fromGroup": "From the group",
+    "fromStore": "From the store",
+    "upload": "Upload: {{name}}. {{details}}. {{state}}",
+    "download": "Download: {{name}}. {{details}}. {{state}}",
+    "waiting": "Waiting",
+    "done": "Done",
+    "failed": "Failed",
+    "percent": "{{phase}} {{percent}}%",
+    "phase": {
+      "preparing": "Preparing…",
+      "encrypting": "Encrypting…",
+      "preparingUpload": "Preparing upload…",
+      "uploading": "Uploading…",
+      "downloading": "Downloading…",
+      "decrypting": "Decrypting…"
+    },
+    "downloaded": "Downloaded.",
+    "result": {
+      "uploadFinished": "Upload finished",
+      "uploadFailed": "Upload failed",
+      "downloadFinished": "Download finished",
+      "downloadFailed": "Download failed"
+    },
+    "sent": "Sent to the group.",
+    "stored": "Saved to the store."
+  },
+  "direction": {
+    "title": "Which way should this sync go?",
+    "why": "This device cannot say when its clipboard was last set, so there is nothing to compare the group’s latest entry against. Whichever you pick overwrites the other side.",
+    "up": "Sync up",
+    "upWhy": "Send this device’s clipboard to the group. It becomes the latest entry.",
+    "upWhyShort": "Send this device’s clipboard to the group.",
+    "down": "Sync down",
+    "downWhy": "Copy the group’s latest entry here, replacing this device’s clipboard.",
+    "downWhyShort": "Copy the group’s latest entry to this device.",
+    "untouched": "Nothing has been read or written yet."
+  },
+  "overlay": {
+    "failed": "That did not work",
+    "syncing": "Syncing…",
+    "done": "Done."
+  },
+  "sync": {
+    "title": "Sync",
+    "groupDeleted": "This group was deleted.",
+    "connected": "Connected · epoch {{epoch}}",
+    "offline": "Not connected. The app holds a connection only while it is open.",
+    "now": "Sync now",
+    "nowWhy": "Uses whichever is newer: this device’s clipboard, or the group’s latest entry. If it cannot tell, it asks.",
+    "choose": "Or choose the direction",
+    "send": "Send this clipboard to the group",
+    "receive": "Copy the group’s latest entry here",
+    "deleted": {
+      "title": "The group was deleted",
+      "body": "The server admin deleted this device’s group, so nothing more syncs here. Leave the group in Settings, then create a new group with a fresh link or pair with a device in another group."
+    },
+    "outdated": {
+      "title": "Update TwoPlacePaste",
+      "body": "The relay needs a newer version of this app, so nothing syncs until you update it. Your group and its devices are unaffected: once updated, this phone connects as before."
+    },
+    "keyRefusedTitle": "A new key was refused",
+    "revoked": {
+      "title": "This device may have been removed",
+      "body": "The relay is answering but is refusing this device’s connection. That is what a revoked device sees. Pair again from another device to rejoin the group."
+    }
+  },
+  "history": {
+    "title": "History",
+    "why": "Newest first. Entries expire within 24 hours. Tap one to see what is in it.",
+    "loading": "Loading the group’s entries…",
+    "pull": "Pull down to load the group’s entries.",
+    "empty": "The group has no entries yet.",
+    "entryFrom": "Entry from {{when}}",
+    "saved": "saved in the store",
+    "hint": {
+      "oldEpoch": "Predates the last re-key — cannot be opened",
+      "hide": "Hide",
+      "preview": "Tap to preview",
+      "copy": "No preview — tap to copy",
+      "copySaveShare": "No preview — tap to copy, save or share",
+      "saveOpen": "No preview — tap to save or open"
+    },
+    "saveWhat": "{{what}} from the history"
+  },
+  "store": {
+    "title": "Store",
+    "why": "What the group keeps on purpose. Items do not expire, and the relay cannot read a name, a tag or a byte.",
+    "notEnabled": "The server admin has not turned the store on for this group. Ask them to, from the group’s page in the admin screens.",
+    "opening": "Opening the store…",
+    "empty": "Nothing saved yet. Save the clipboard, add a file, or save an entry from the History.",
+    "noMatch": "No item matches.",
+    "clipboardEmpty": "The clipboard is empty, or holds nothing this app can carry.",
+    "fileTooLarge": "{{name}} is {{size, bytes}}; the store has room for {{room, bytes}}.",
+    "saveClipboard": "Save clipboard",
+    "addFile": "Add file",
+    "searchPlaceholder": "Search names and descriptions",
+    "searchLabel": "Search the store",
+    "tagLabel_one": "Tag {{tag}}, {{count}} item",
+    "tagLabel_other": "Tag {{tag}}, {{count}} items",
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "name": "A–Z",
+      "nameDesc": "Z–A",
+      "largest": "Largest",
+      "smallest": "Smallest"
+    },
+    "space_one": "{{used, bytes}} of {{max, bytes}} · {{items}} of {{count}} item · {{free, bytes}} free for one item",
+    "space_other": "{{used, bytes}} of {{max, bytes}} · {{items}} of {{count}} items · {{free, bytes}} free for one item",
+    "spaceNoLimit_one": "{{used, bytes}} of no limit · {{items}} of {{count}} item · {{free, bytes}} free for one item",
+    "spaceNoLimit_other": "{{used, bytes}} of no limit · {{items}} of {{count}} items · {{free, bytes}} free for one item",
+    "edit": "Edit",
+    "deleteTitle": "Delete from the store?",
+    "deleteBody": "“{{name}}” is deleted for every device of the group. This cannot be undone.",
+    "deleteBodyUnreadable": "This unreadable item is deleted for every device of the group. This cannot be undone.",
+    "deleted": "Deleted “{{name}}”.",
+    "deletedUnreadable": "Deleted the unreadable item.",
+    "savedNamed": "Saved “{{name}}” to the store.",
+    "savedChanges": "Saved the changes to “{{name}}”.",
+    "savingInBackground": "Saving “{{name}}” to the store in the background.",
+    "savedWhen": "saved {{when}}",
+    "duplicate": "The store already holds this content.",
+    "editedElsewhere": "Another device edited this item first. The list now shows its version.",
+    "unreadable": {
+      "title": "Items this device cannot open",
+      "saved": "Saved {{when}}",
+      "delete": "Delete this unreadable item",
+      "newerKey": "Saved with a group key this device has not received yet.",
+      "notDecrypted": "It could not be decrypted on this device."
+    }
+  },
+  "storeForm": {
+    "editTitle": "Edit item",
+    "saveChanges": "Save changes",
+    "duplicate": "The store already holds this content. Save it again anyway — under another name, say — or go back.",
+    "saving": "Saving {{what}}",
+    "savingRoom": "Saving {{what}} · {{room, bytes}} left in the store",
+    "tooManyTags_one": "An item carries at most {{count}} tag.",
+    "tooManyTags_other": "An item carries at most {{count}} tags.",
+    "tagTooLong_one": "A tag is at most {{count}} byte.",
+    "tagTooLong_other": "A tag is at most {{count}} bytes.",
+    "name": "Name",
+    "namePlaceholder": "What is it?",
+    "description": "Description",
+    "tags": "Tags",
+    "newTag": "New tag",
+    "removeTag": "Remove the tag {{tag}}",
+    "tagPlaceholder": "Type a tag and press Enter"
+  },
+  "share": {
+    "title": "Share to TwoPlacePaste",
+    "opening": "Opening…",
+    "unsupported": "TwoPlacePaste cannot take this. Share a single file, image or piece of text from another app.",
+    "unsupportedTitle": "Something this app cannot take",
+    "notPaired": "TwoPlacePaste is not paired yet. Create or join a group in the app, then share again.",
+    "openApp": "Open TwoPlacePaste",
+    "group": "Group: {{name}}",
+    "send": "Send to group",
+    "sendWhy": "It becomes the group’s latest entry; your other devices get it on their next sync.",
+    "storeWhy": "Keep it in the group’s store, with a name and tags. It does not expire.",
+    "sending": "Sending to the group in the background.",
+    "storing": "Saving to the store in the background.",
+    "tooLarge": {
+      "textRelay": "This text is {{size, bytes}}; the relay takes at most {{max, bytes}}.",
+      "textStore": "This text is {{size, bytes}}; the store has room for {{max, bytes}}.",
+      "fileRelay": "This file is {{size, bytes}}; the relay takes at most {{max, bytes}}.",
+      "fileStore": "This file is {{size, bytes}}; the store has room for {{max, bytes}}."
+    }
+  },
+  "devices": {
+    "title": "Devices",
+    "why": "Everything that holds this group’s key. Removing one re-keys the group, so the removed device cannot read anything written afterwards.",
+    "loading": "Loading…",
+    "refresh": "Refresh",
+    "seen": "Joined {{joined}} · last seen {{seen}}",
+    "neverSeen": "Joined {{joined}} · never connected",
+    "thisDevice": "This device",
+    "remove": "Remove from the group",
+    "removeTitle": "Remove {{name}}?",
+    "removeWhy": "A new group key will be generated and handed to every device below. Anything written before now becomes unreadable to all of them and expires within 24 hours.",
+    "removeCheck": "Check each fingerprint against the one that device shows in Settings. A device you do not recognise here would get the new key too.",
+    "listed": "• {{name}}",
+    "listedSelf": "• {{name}} (this device)",
+    "removed": "{{name}} was removed and the group is at epoch {{epoch}}. What is on this device’s clipboard is untouched.",
+    "notLoaded": "The roster is loaded on demand. Removing a device is only possible from a list you have seen."
+  },
+  "groups": {
+    "title": "Groups",
+    "why": "One group is in use at a time. The others are set aside with their keys, and switching to one picks up where it left off.",
+    "unnamed": "Unnamed group",
+    "inUse": "In use",
+    "deleted": "Deleted by the server admin",
+    "outdated": "The relay needs a newer version of this app",
+    "revoked": "This phone was probably removed from it",
+    "setAside": "Set aside",
+    "noneSetAside": "No other groups. Add one to keep this group and set up another next to it.",
+    "add": "Add a group",
+    "addTitle": "Add a group?",
+    "addBody": "{{name}} is set aside with its keys, and you can switch back to it from Groups at any time. Nothing syncs with it meanwhile.\n\nThis phone then joins the new group as a new device, from the setup screen.",
+    "addBodyDeleted": "{{name}} was deleted by the server admin, so its keys are deleted from this phone.\n\nThis phone then joins the new group as a new device, from the setup screen.",
+    "switch": "Switch",
+    "switching": "Switching…",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "The keys this phone holds for the group are deleted. To use it again, pair this phone with a device that is still in it.\n\nNothing is removed from the relay: the group still lists this phone until another device revokes it, which re-keys the group."
+  },
+  "join": {
+    "title": "{{name}} wants to join this group",
+    "titleUnnamed": "A device wants to join this group",
+    "why": "It used the pairing code this device showed. Adding it gives it the group key and everything this group copies from now on.",
+    "check": "Check that this fingerprint is the one that device is showing. If it is not, turn it down: something other than your device answered the code.",
+    "reject": "Turn it down",
+    "rejected": "The device was turned down. It got nothing from this group."
+  },
+  "pairing": {
+    "title": "Pairing",
+    "cameraDenied": "Scanning needs the camera. You can paste the code instead.",
+    "copyCode": "Copy the code",
+    "expired": "Expired — show a new code",
+    "validUntil": "Valid until {{time}} · single use",
+    "added": "{{name}} was added to the group.",
+    "invite": {
+      "title": "Add a device to this group",
+      "why": "The code is short-lived and pairs exactly one device. The joining device scans it, or pastes the same string.",
+      "demo": "In the demo, a simulated device joins with the code a few seconds after it is shown.",
+      "show": "Show a pairing code",
+      "again": "New pairing code",
+      "shown": "Scan this from the joining device, or send it the text below. When it uses the code, this device asks you to check its fingerprint before it gets anything."
+    },
+    "accept": {
+      "title": "Or read a code the other device is showing",
+      "why": "The other way round, for when that device is the one with the screen you are looking at — a desktop, which cannot scan. It shows a code; read it here.",
+      "demo": "The demo has no device to show a code: this needs a real device and a real relay.",
+      "scan": "Scan its code",
+      "placeholder": "Or paste the code here",
+      "connect": "Connect",
+      "camera": "Point the camera at the code the joining device is showing. Nothing is added until you have read its name and fingerprint and said yes.",
+      "notWaiting": "That is not a code from a device waiting to join. Open this app on that device and use “Show a code”.",
+      "confirmTitle": "Add {{name}} to this group?",
+      "confirmWhy": "This gives that device the group key, and everything this group copies from now on. The name above is whatever it calls itself; the fingerprint below is what actually identifies it.",
+      "check": "Check that it matches the fingerprint that device is showing:"
+    },
+    "move": {
+      "title": "Moving this device to another group",
+      "why": "This device can only be in one group, because it holds one group key. Delete its keys in Settings and the app returns to its setup screen, where it can join or create another."
+    },
+    "admin": {
+      "title": "The relay’s admin page",
+      "why": "Where creation links and the device roster live, for the operator of this relay.",
+      "open": "Open in a browser"
+    }
+  },
+  "setup": {
+    "why": "This device is not in a group yet. Its keypair has been generated and stays on this phone.",
+    "camera": "Point the camera at a pairing code, or at the creation link on your relay’s admin page.",
+    "waiting": "Waiting for the other device. Check that it shows this phone’s fingerprint: {{fingerprint}}",
+    "otherGroups": "Your other groups",
+    "join": {
+      "title": "Join a group",
+      "why": "On a device that is already in the group, open Pairing and show its code. Scan it, or paste it below — both carry the same string. That device then asks its user to check this phone’s fingerprint:",
+      "scan": "Scan a QR code"
+    },
+    "offer": {
+      "title": "Or show a code from this phone",
+      "why": "If the other device is the one that cannot scan — a desktop has no camera by design — this phone can show the code instead. Type the relay’s address: this device does not know it yet, and the code has to say where to find it.",
+      "show": "Show a code",
+      "again": "New code",
+      "shown": "Show this to a device that is already in the group.",
+      "note": "The other device will ask its user to confirm this device’s name and fingerprint before it adds anything. This device’s fingerprint is:",
+      "withdraw": "Withdraw the code",
+      "withdrawn": "The code was withdrawn."
+    },
+    "create": {
+      "title": "Create the first group",
+      "why": "For the first device only. Sign in to your relay’s admin page and scan the creation link it shows, with the same button above, or paste it below."
+    },
+    "paste": {
+      "title": "Or paste a code",
+      "why": "A pairing code or a creation link. Which one it is, this screen works out for itself.",
+      "placeholder": "Pairing code, or https://relay.example.com/<token>"
+    },
+    "demo": {
+      "start": "Try a demo",
+      "why": "Simulated relay and devices. Nothing leaves this phone."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "device": {
+      "title": "This device",
+      "name": "Name",
+      "relay": "Relay",
+      "relayDemo": "Demo (simulated)",
+      "relayNone": "not paired",
+      "operator": "The relay is run by {{host}}. Its website is where to ask for more room.",
+      "keyGeneration": "Key generation",
+      "fingerprint": "Fingerprint",
+      "publicKey": "Public key"
+    },
+    "syncing": {
+      "title": "Syncing",
+      "tile": "Quick-settings tile",
+      "tileWhy": "Add the TwoPlacePaste tile from the quick-settings edit screen. A tap opens a small panel over whatever you are doing, syncs once, and says what happened.",
+      "tileUnavailable": "This platform has no quick-settings tile.",
+      "background": "No background sync",
+      "backgroundWhy": "Android blocks clipboard reads from apps that are not focused, and the ways around that are an accessibility service or posing as a keyboard. Both are worse than a tile tap."
+    },
+    "group": {
+      "title": "Group",
+      "demoWhy": "This is the demo: its relay and other devices are simulated on this phone. Closing it discards them and returns the app to its setup screen.",
+      "closeDemo": "Close demo",
+      "leaveWhy": "Deletes this device’s keys and returns the app to its setup screen. This is also how the device is moved to another group, unless Keep several groups is on.",
+      "leaveWhyMulti": "Deletes this device’s keys for the group in use and returns the app to its setup screen. The groups set aside keep their keys.",
+      "leave": "Leave the group",
+      "multi": "Keep several groups",
+      "multiWhy": "Adds a Groups tab to keep other groups next to this one and switch between them. Off by default.",
+      "multiOff": "The group in use stays. The others are kept for when you turn this back on.",
+      "hideSpace": "Hide out-of-space banners",
+      "hideSpaceWhy": "Stops the banners that say the store is almost full or that history removed older entries to make room. A save or upload the relay refuses for lack of room is still shown. Off by default."
+    },
+    "leave": {
+      "title": "Leave the group?",
+      "body": "This device’s keys are deleted from this phone and the app returns to its setup screen, where it can join or create another group.\n\nNothing is removed from the relay: to stop this device from reading what the group writes next, revoke it from another device, which re-keys the group.",
+      "confirm": "Leave"
+    },
+    "closeDemo": {
+      "title": "Close the demo?",
+      "body": "Its group, history and store are discarded and the app returns to its setup screen."
+    },
+    "version": {
+      "title": "Version",
+      "version": "Version",
+      "built": "Built",
+      "builtLocally": "locally"
+    },
+    "about": {
+      "title": "About",
+      "license": "TwoPlacePaste is open source under the Mozilla Public License 2.0, and is built on other open-source software.",
+      "source": "Source code",
+      "notices": "Open-source licenses"
+    }
+  },
+  "licenses": {
+    "title": "Open-source licenses",
+    "failed": "The licenses could not be read.",
+    "none": "This build carries no license list. Release builds do; see LICENSING.md in the source code."
+  },
+  "demo": {
+    "group": "Demo group",
+    "laptop": "Demo laptop",
+    "tablet": "Demo tablet",
+    "phone": "Demo phone",
+    "phoneNumbered": "Demo phone {{n}}",
+    "copied": "{{name}} copied something new. Sync or open History to see it.",
+    "welcome": "Welcome to the TwoPlacePaste demo. This text was copied on “{{laptop}}” and arrived here end-to-end encrypted.",
+    "meeting": "Meeting moved to 3 pm, room 2.",
+    "order": "Order number: 4417-2290",
+    "plants": "Remember to water the plants.",
+    "pangram": "The quick brown fox jumps over the lazy dog.",
+    "flight": "Flight TP 512 leaves at 07:40 from gate B12.",
+    "shopping": "Milk\nBread\nCoffee beans\nLemons\n",
+    "wifi": {
+      "body": "Guest Wi-Fi: Demo-Guest / password: sunflower-42",
+      "name": "Guest Wi-Fi",
+      "description": "For visitors. A made-up example.",
+      "tag": "home"
+    },
+    "picture": {
+      "name": "Gradient",
+      "description": "A sample image.",
+      "tag": "pictures"
+    }
+  },
+  "android": {
+    "tileLabel": "Paste sync",
+    "channelName": "Uploads",
+    "channelDescription": "Files and text you shared to TwoPlacePaste, while they upload.",
+    "preparing": "Preparing…"
   }
 }

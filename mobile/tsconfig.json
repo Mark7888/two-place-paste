@@ -20,6 +20,6 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["jest", "node"]
   },
-  "include": ["src/**/*", "index.js", "jest.config.js", "babel.config.js", "metro.config.js"],
+  "include": ["src/**/*", "index.js", "jest.config.js", "jest.setup.ts", "babel.config.js", "metro.config.js"],
   "exclude": ["node_modules", "android"]
 }

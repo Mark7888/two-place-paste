@@ -6,11 +6,8 @@ description: Add a language to the apps, or complete one.
 The apps' texts are JSON files, one per language. Adding a language means adding a file: no code
 changes, and the language pickers list whatever files there are.
 
-:::note
-Localization is being built in steps. The desktop app reads all of its text from these files: its
-window, the tray menu and the notifications. The Android app, apart from its language screens, is
-still English in the code and moves over next.
-:::
+Both apps read all of their text from these files, including the tray menu, the quick-settings tile and
+the notifications.
 
 ## Where the files are
 

@@ -1787,13 +1787,13 @@ export class Client {
       expiresAt: inv.openUntil,
       confirm: async (): Promise<Device> => {
         if (answered) {
-          throw new TppError('invalid', 'this join request has already been answered');
+          throw new TppError('invalid', 'this join request has already been answered', { reason: 'already-done' });
         }
         answered = true;
         if (this.invitations.get(token) !== inv) {
           // The invitation ended — expired, or this device switched or left
           // its group — so the key on hand may not be the group it was for.
-          throw new TppError('join-rejected', 'that pairing is no longer open; show a new code');
+          throw new TppError('join-rejected', 'that pairing is no longer open', { reason: 'pairing-closed' });
         }
         this.requireGroup();
         const wrapped = wrap(this.state.groupKey, notice.devicePublicKey, this.state.epoch);
@@ -1807,7 +1807,13 @@ export class Client {
             PairingComplete,
           );
         } catch (err) {
-          end(null, new TppError('join-rejected', 'handing the group key to the joining device failed', { cause: err }));
+          end(
+            null,
+            new TppError('join-rejected', 'handing the group key to the joining device failed', {
+              cause: err,
+              reason: 'handover-failed',
+            }),
+          );
           throw err;
         }
         const device: Device = {
@@ -1838,6 +1844,7 @@ export class Client {
           if (!isCode(err, ErrorCode.ERROR_CODE_UNSUPPORTED_MESSAGE)) {
             throw new TppError('join-rejected', 'the relay could not be told the join was turned down', {
               cause: err,
+              reason: 'rejection-unsent',
             });
           }
         }
@@ -1943,7 +1950,7 @@ export class Client {
       // A device holding a group key cannot offer itself to another group
       // without discarding the key it has, and discarding it is a separate,
       // deliberate act — `forget`, from the Settings screen.
-      throw new TppError('invalid', 'this device is already in a group');
+      throw new TppError('invalid', 'this device is already in a group', { reason: 'already-in-group' });
     }
     const base = normalizeServerURL(serverUrl.trim() === '' ? this.state.serverUrl : serverUrl);
     const publicKey = devicePublicKey(this.state);
@@ -2029,13 +2036,14 @@ export class Client {
       throw new TppError(
         'invalid',
         `that code is held by ${base}, and this device is paired with ${this.state.serverUrl}`,
+        { reason: 'other-relay' },
       );
     }
 
     let done = false;
     const confirm = async (): Promise<Device> => {
       if (done) {
-        throw new TppError('invalid', 'that code has already been accepted');
+        throw new TppError('invalid', 'that code has already been accepted', { reason: 'already-done' });
       }
       this.requireGroup();
       // The wrap targets the key the user just confirmed, never one the relay
@@ -2219,7 +2227,7 @@ export class Client {
       this.requireParkedReadable();
       const incoming = this.parked.find((g) => groupRef(g.groupId) === ref);
       if (ref === '' || incoming === undefined || incoming.groupId === this.state.groupId) {
-        throw new TppError('unknown-group', 'That group is no longer on this device.');
+        throw new TppError('unknown-group', 'no group set aside has that ref');
       }
       this.disconnect();
       const outgoing = this.state;
@@ -2253,7 +2261,7 @@ export class Client {
       this.requireParkedReadable();
       const target = this.parked.find((g) => groupRef(g.groupId) === ref);
       if (ref === '' || target === undefined || target.groupId === this.state.groupId) {
-        throw new TppError('unknown-group', 'That group is no longer on this device.');
+        throw new TppError('unknown-group', 'no group set aside has that ref');
       }
       const next = withoutGroup(this.parked, target.groupId);
       await this.writeParked(next);
@@ -2307,7 +2315,7 @@ export class Client {
     if (this.parkedLocked) {
       throw new TppError(
         'parked-unreadable',
-        'The other groups were saved by a newer version of TwoPlacePaste; update it to use them.',
+        'the groups set aside could not be read, so nothing changes them',
       );
     }
   }
@@ -2347,14 +2355,14 @@ export class Client {
     const roster = await this.devices();
     const target = roster.devices.find((d) => d.id === deviceId);
     if (!target) {
-      throw new TppError('invalid', `device ${deviceId} is not in this group`);
+      throw new TppError('invalid', `device ${deviceId} is not in this group`, { reason: 'device-gone' });
     }
     const remaining = roster.devices.filter((d) => d.id !== deviceId);
 
     let done = false;
     const confirm = async (): Promise<Roster> => {
       if (done) {
-        throw new TppError('invalid', 'this revocation has already been carried out');
+        throw new TppError('invalid', 'this revocation has already been carried out', { reason: 'already-done' });
       }
       // The store link below seals the store key of the epoch being
       // replaced, so this device must hold that epoch's group key. One behind
@@ -3164,7 +3172,10 @@ export class Client {
         sha256: sum,
       });
     } catch (err) {
-      throw new TppError('invalid', `the item's details: ${(err as Error).message}`, { cause: err });
+      throw new TppError('invalid', `the item's details: ${(err as Error).message}`, {
+        cause: err,
+        reason: 'item-details',
+      });
     }
     const createdAt = item.createdAt ?? this.now();
     const itemId = newEntryID();
@@ -3306,10 +3317,7 @@ export class Client {
           out.unreadable.push({
             id: m.itemId,
             savedAt: msToDate(m.savedAtUnixMs) ?? new Date(0),
-            reason:
-              err.kind === 'epoch-ahead'
-                ? 'saved with a group key this device has not received yet'
-                : 'it could not be decrypted on this device',
+            reason: err.kind === 'epoch-ahead' ? 'newer-key' : 'not-decrypted',
           });
         }
       }
@@ -3556,7 +3564,10 @@ export class Client {
         sha256: hexBytes(it.sha256Hex),
       });
     } catch (err) {
-      throw new TppError('invalid', `the item's details: ${(err as Error).message}`, { cause: err });
+      throw new TppError('invalid', `the item's details: ${(err as Error).message}`, {
+        cause: err,
+        reason: 'item-details',
+      });
     }
     const next = it.metaRev + 1n;
     const sealed = sealStoreMeta(it.secrets.metaKey, generateNonce(), it.id, next, encoded);

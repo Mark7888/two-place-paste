@@ -16,17 +16,22 @@
  */
 
 import React, { useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { tile } from '../platform';
 import { SessionProvider, useSession } from './SessionContext';
-import { Button, Choice, FILE_CHOICES_TITLE, FileChoices, Notice } from './ui';
+import { useLanguage, useLanguageSync } from './i18n';
+import { Button, Choice, FileChoices, Notice } from './ui';
 import { TransferPanel } from './TransferPanel';
 import { getTransfers, subscribeTransfers } from './transfers';
 import { colors, styles } from './theme';
 
 function Panel(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
+  const language = useLanguage();
+  useLanguageSync(session.ready);
   const transfers = useSyncExternalStore(subscribeTransfers, getTransfers);
   const question = session.question;
   const error = session.error;
@@ -45,13 +50,13 @@ function Panel(): React.JSX.Element {
     <Pressable
       style={styles.overlayRoot}
       accessibilityRole="button"
-      accessibilityLabel="Dismiss"
+      accessibilityLabel={t('common.dismiss')}
       onPress={dismiss}
     >
       <Pressable style={styles.sheet} onPress={() => undefined}>
         {question !== null && question.kind === 'file' ? (
           <>
-            <Text style={styles.sheetTitle}>{FILE_CHOICES_TITLE}</Text>
+            <Text style={styles.sheetTitle}>{t('fileChoice.title')}</Text>
             <FileChoices
               name={question.name}
               detail={question.detail}
@@ -61,21 +66,20 @@ function Panel(): React.JSX.Element {
           </>
         ) : question !== null ? (
           <>
-            <Text style={styles.sheetTitle}>Which way should this sync go?</Text>
+            <Text style={styles.sheetTitle}>{t('direction.title')}</Text>
             <Text style={styles.muted}>
-              This device cannot say when its clipboard was last set, so there is nothing to compare
-              the group’s latest entry against. Whichever you pick overwrites the other side.
+              {t('direction.why')}
             </Text>
             <Choice
               icon="upload"
-              title="Sync up"
-              why="Send this device’s clipboard to the group."
+              title={t('direction.up')}
+              why={t('direction.upWhyShort')}
               onPress={() => session.answer(question.id, 'up')}
             />
             <Choice
               icon="download"
-              title="Sync down"
-              why="Copy the group’s latest entry to this device."
+              title={t('direction.down')}
+              why={t('direction.downWhyShort')}
               onPress={() => session.answer(question.id, 'down')}
             />
           </>
@@ -85,25 +89,25 @@ function Panel(): React.JSX.Element {
           // sync silently not happening comes to look like one that did — the
           // user is told what went wrong and dismisses it themselves.
           <>
-            <Text style={styles.sheetTitle}>That did not work</Text>
+            <Text style={styles.sheetTitle}>{t('overlay.failed')}</Text>
             <Notice message={error} tone="error" />
-            <Button label="Close" variant="secondary" onPress={dismiss} />
+            <Button label={t('common.close')} variant="secondary" onPress={dismiss} />
           </>
-        ) : session.syncing || !session.ready ? (
+        ) : session.syncing || !session.ready || language.stage === 'loading' ? (
           session.transfers.length > 0 || transfers.length > 0 ? (
             // A large download waits its turn, then shows here as it moves.
             <TransferPanel />
           ) : (
             <View style={[styles.rowInline, { paddingVertical: 4 }]}>
               <ActivityIndicator color={colors.accent} />
-              <Text style={[styles.text, { flex: 1 }]}>Syncing…</Text>
+              <Text style={[styles.text, { flex: 1 }]}>{t('overlay.syncing')}</Text>
             </View>
           )
         ) : (
           // The store closes this window as soon as it has a *successful*
           // outcome, so this is the last frame before that — and what the user
           // sees if the close is ever slower than the render.
-          <Notice message={session.notice === '' ? 'Done.' : session.notice} tone="ok" />
+          <Notice message={session.notice === '' ? t('overlay.done') : session.notice} tone="ok" />
         )}
       </Pressable>
     </Pressable>

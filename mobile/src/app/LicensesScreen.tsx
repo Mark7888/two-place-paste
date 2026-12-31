@@ -12,6 +12,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +28,7 @@ export function LicensesScreen({
   visible: boolean;
   onClose: () => void;
 }): React.JSX.Element {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   // undefined while loading; null when this build carries no notices.
   const [pieces, setPieces] = useState<string[] | null | undefined>(undefined);
@@ -52,14 +54,13 @@ export function LicensesScreen({
 
   let body: React.JSX.Element;
   if (failed) {
-    body = <Text style={[styles.muted, { padding: 16 }]}>The licenses could not be read.</Text>;
+    body = <Text style={[styles.muted, { padding: 16 }]}>{t('licenses.failed')}</Text>;
   } else if (pieces === undefined) {
     body = <ActivityIndicator style={{ padding: 16 }} color={colors.accent} />;
   } else if (pieces === null) {
     body = (
       <Text style={[styles.muted, { padding: 16 }]}>
-        This build carries no license list. Release builds do; see LICENSING.md in the source
-        code.
+        {t('licenses.none')}
       </Text>
     );
   } else {
@@ -91,10 +92,10 @@ export function LicensesScreen({
     >
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={[styles.rowInline, { paddingHorizontal: 16, paddingVertical: 8 }]}>
-          <Text style={[styles.sheetTitle, { flex: 1 }]}>Open-source licenses</Text>
+          <Text style={[styles.sheetTitle, { flex: 1 }]}>{t('licenses.title')}</Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel={t('common.close')}
             onPress={onClose}
             hitSlop={12}
             style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}

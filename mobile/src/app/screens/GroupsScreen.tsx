@@ -9,21 +9,24 @@
  */
 
 import React, { useState } from 'react';
+import { t as translate } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { Alert, Text, View } from 'react-native';
 
 import type { ParkedGroup } from '../../core';
 import { useSession } from '../SessionContext';
-import { failureMessage } from '../session';
+import { describeError } from '../i18n/errors';
 import { Button, Notice, Screen, Section } from '../ui';
 import { styles } from '../theme';
 
 /** groupLabel is what a group is called on screen: its name, or its relay when the admin gave it none. */
 export function groupLabel(name: string, serverUrl: string): string {
-  return name !== '' ? name : serverUrl !== '' ? serverUrl : 'Unnamed group';
+  return name !== '' ? name : serverUrl !== '' ? serverUrl : translate('groups.unnamed');
 }
 
 export function GroupsScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const state = session.client?.snapshot();
@@ -36,59 +39,58 @@ export function GroupsScreen(): React.JSX.Element {
     setBusy(true);
     setMessage('');
     void op()
-      .catch((err: unknown) => setMessage(failureMessage(err)))
+      .catch((err: unknown) => setMessage(describeError(err)))
       .finally(() => setBusy(false));
   };
 
   const add = () => {
     Alert.alert(
-      'Add a group?',
+      t('groups.addTitle'),
       session.groupDeleted
-        ? `${current} was deleted by the server admin, so its keys are deleted from this phone.\n\nThis phone then joins the new group as a new device, from the setup screen.`
-        : `${current} is set aside with its keys, and you can switch back to it from Groups at any time. Nothing syncs with it meanwhile.\n\nThis phone then joins the new group as a new device, from the setup screen.`,
+        ? t('groups.addBodyDeleted', { name: current })
+        : t('groups.addBody', { name: current }),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Continue', onPress: () => run(() => session.addGroup()) },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.continue'), onPress: () => run(() => session.addGroup()) },
       ],
     );
   };
 
   return (
     <Screen>
-      <Text style={styles.title}>Groups</Text>
+      <Text style={styles.title}>{t('groups.title')}</Text>
       <Text style={styles.muted}>
-        One group is in use at a time. The others are set aside with their keys, and switching to
-        one picks up where it left off.
+        {t('groups.why')}
       </Text>
 
-      <Section title="In use">
+      <Section title={t('groups.inUse')}>
         <View style={styles.rowBody}>
           <Text style={styles.text} numberOfLines={1}>
             {current}
           </Text>
           <Text style={styles.small} numberOfLines={1}>
             {session.groupDeleted
-              ? 'Deleted by the server admin'
+              ? t('groups.deleted')
               : session.outdated
-                ? 'The relay needs a newer version of this app'
+                ? t('groups.outdated')
                 : session.probablyRevoked
-                ? 'This phone was probably removed from it'
-                : (state?.serverUrl ?? '')}
+                  ? t('groups.revoked')
+                  : (state?.serverUrl ?? '')}
           </Text>
         </View>
       </Section>
 
-      <Section title="Set aside">
+      <Section title={t('groups.setAside')}>
         {session.parkedGroups.length === 0 ? (
           <Text style={styles.muted}>
-            No other groups. Add one to keep this group and set up another next to it.
+            {t('groups.noneSetAside')}
           </Text>
         ) : (
           <ParkedGroupList groups={session.parkedGroups} busy={busy} onError={setMessage} />
         )}
       </Section>
 
-      <Button label="Add a group" icon="plus" variant="secondary" onPress={add} disabled={busy} />
+      <Button label={t('groups.add')} icon="plus" variant="secondary" onPress={add} disabled={busy} />
 
       {message !== '' && <Notice message={message} tone="error" />}
     </Screen>
@@ -109,6 +111,7 @@ export function ParkedGroupList({
   onError: (message: string) => void;
 }): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [busy, setBusy] = useState('');
 
   const run = (ref: string, op: () => Promise<void>) => {
@@ -118,18 +121,18 @@ export function ParkedGroupList({
     setBusy(ref);
     onError('');
     void op()
-      .catch((err: unknown) => onError(failureMessage(err)))
+      .catch((err: unknown) => onError(describeError(err)))
       .finally(() => setBusy(''));
   };
 
   const remove = (g: ParkedGroup) => {
     Alert.alert(
-      `Remove ${groupLabel(g.groupName, g.serverUrl)}?`,
-      'The keys this phone holds for the group are deleted. To use it again, pair this phone with a device that is still in it.\n\nNothing is removed from the relay: the group still lists this phone until another device revokes it, which re-keys the group.',
+      t('groups.removeTitle', { name: groupLabel(g.groupName, g.serverUrl) }),
+      t('groups.removeBody'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Remove',
+          text: t('common.remove'),
           style: 'destructive',
           onPress: () => run(g.ref, () => session.removeGroup(g.ref)),
         },
@@ -152,7 +155,7 @@ export function ParkedGroupList({
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Button
-                label={busy === g.ref ? 'Switching…' : 'Switch'}
+                label={busy === g.ref ? t('groups.switching') : t('groups.switch')}
                 icon="sync"
                 onPress={() => run(g.ref, () => session.switchGroup(g.ref))}
                 disabled={busy !== '' || outerBusy}
@@ -160,7 +163,7 @@ export function ParkedGroupList({
             </View>
             <View style={{ flex: 1 }}>
               <Button
-                label="Remove"
+                label={t('common.remove')}
                 icon="trash"
                 variant="secondary"
                 onPress={() => remove(g)}

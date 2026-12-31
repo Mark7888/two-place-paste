@@ -114,7 +114,7 @@ export function externalBody(file: StagedFile, deps: NativeSealDeps): ExternalBo
     size: file.size,
     sha256,
     seal: async (params) => {
-      deps.progress('Encrypting…', 0, 0);
+      deps.progress('encrypting', 0, 0);
       const sealed = await deps.port.sealStaged(file.token, params);
       const container: StagedFile = { token: sealed.token, name: '', contentType: '', size: sealed.size, sha256: '' };
       let released = false;
@@ -123,8 +123,8 @@ export function externalBody(file: StagedFile, deps: NativeSealDeps): ExternalBo
         size: sealed.size,
         head: sealed.head,
         read: () => {
-          deps.progress('Preparing upload…', 0, sealed.size);
-          return deps.readStaged(container, (done, total) => deps.progress('Preparing upload…', done, total));
+          deps.progress('preparingUpload', 0, sealed.size);
+          return deps.readStaged(container, (done, total) => deps.progress('preparingUpload', done, total));
         },
         readSlice: (offset, length) => deps.readSlice(sealed.token, offset, length),
         release: () => {

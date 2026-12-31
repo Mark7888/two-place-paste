@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 
 import { catalogs } from '../../locales';
 import { appInfo, secureStore } from '../../platform';
+import { setPreferredLanguages } from './format';
 import { LanguageStore, type LanguageState } from './language';
 import { startTexts } from './texts';
 
@@ -41,8 +42,20 @@ export function useLanguage(): LanguageState {
 }
 
 /**
- * useLanguageSync keeps the language current while the app's window is up. The
- * shell mounts it once.
+ * refreshLanguage reads the language from the system again, and the phone's own
+ * languages, whose region decides how a date is written. It never rejects.
+ */
+export async function refreshLanguage(): Promise<void> {
+  await Promise.all([
+    store.refresh(),
+    appInfo.preferredLanguages().then(setPreferredLanguages, () => undefined),
+  ]);
+}
+
+/**
+ * useLanguageSync keeps the language current while a window of the app is up.
+ * Each surface mounts it once: the shell, the tile's panel and the share panel,
+ * either of which may be all there is of the app.
  *
  * It is read from here rather than when the process starts: before Android 13
  * the system has the answer only once a window exists.
@@ -52,10 +65,10 @@ export function useLanguageSync(sessionReady: boolean): void {
     if (!sessionReady) {
       return undefined;
     }
-    void store.refresh();
+    void refreshLanguage();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void store.refresh();
+        void refreshLanguage();
       }
     });
     return () => subscription.remove();

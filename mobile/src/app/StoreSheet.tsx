@@ -8,12 +8,13 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { STORE_LIMITS, utf8, type StoreDetails, type StoreItem } from '../core';
 import { Icon } from './icons';
-import { formatSize } from './preview';
-import { failureMessage } from './session';
+import { describeError } from './i18n/errors';
+import { when } from './i18n/format';
 import { DuplicateError } from './storeState';
 import { colors, styles } from './theme';
 import { Button, Notice, Sheet } from './ui';
@@ -27,7 +28,7 @@ export function StoreSheet({
   initial,
   knownTags,
   available,
-  saveLabel = 'Save',
+  saveLabel,
   onSubmit,
   onDone,
   onClose,
@@ -46,6 +47,7 @@ export function StoreSheet({
   onDone: (message: string) => void;
   onClose: () => void;
 }): React.JSX.Element {
+  const { t } = useTranslation();
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
   const [tags, setTags] = useState<string[]>(initial.tags);
@@ -72,21 +74,21 @@ export function StoreSheet({
   }, [visible]);
 
   const addTag = (raw: string) => {
-    const t = raw.trim().replace(/,$/, '').trim();
-    if (t === '' || tags.includes(t)) {
+    const tag = raw.trim().replace(/,$/, '').trim();
+    if (tag === '' || tags.includes(tag)) {
       setDraft('');
       return;
     }
     if (tags.length >= STORE_LIMITS.tags) {
-      setError(`An item carries at most ${STORE_LIMITS.tags} tags.`);
+      setError(t('storeForm.tooManyTags', { count: STORE_LIMITS.tags }));
       return;
     }
-    if (bytesOf(t) > STORE_LIMITS.tag) {
-      setError(`A tag is at most ${STORE_LIMITS.tag} bytes.`);
+    if (bytesOf(tag) > STORE_LIMITS.tag) {
+      setError(t('storeForm.tagTooLong', { count: STORE_LIMITS.tag }));
       return;
     }
     setError('');
-    setTags([...tags, t]);
+    setTags([...tags, tag]);
     setDraft('');
   };
 
@@ -106,14 +108,14 @@ export function StoreSheet({
       if (err instanceof DuplicateError) {
         setDuplicates(err.duplicates);
       } else {
-        setError(failureMessage(err));
+        setError(describeError(err));
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const suggestions = knownTags.filter((t) => !tags.includes(t) && (draft === '' || t.startsWith(draft.trim())));
+  const suggestions = knownTags.filter((tag) => !tags.includes(tag) && (draft === '' || tag.startsWith(draft.trim())));
 
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
@@ -121,39 +123,40 @@ export function StoreSheet({
         <View style={{ gap: 12 }}>
           <Notice
             tone="info"
-            message="The store already holds this content. Save it again anyway — under another name, say — or go back."
+            message={t('storeForm.duplicate')}
           />
           {duplicates.map((d) => (
             <View key={d.id} style={styles.card}>
               <Text style={styles.text}>{d.name}</Text>
-              <Text style={styles.small}>saved {d.savedAt.toLocaleString()}</Text>
+              <Text style={styles.small}>{t('store.savedWhen', { when: when(d.savedAt) })}</Text>
             </View>
           ))}
-          <Button label={busy ? 'Saving…' : 'Save anyway'} onPress={() => void submit(true)} disabled={busy} />
-          <Button label="Back" variant="secondary" onPress={() => setDuplicates(null)} disabled={busy} />
+          <Button label={busy ? t('common.saving') : t('common.saveAnyway')} onPress={() => void submit(true)} disabled={busy} />
+          <Button label={t('common.back')} variant="secondary" onPress={() => setDuplicates(null)} disabled={busy} />
         </View>
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
           {what !== undefined && (
             <Text style={styles.small}>
-              Saving {what}
-              {available !== undefined ? ` · ${formatSize(available)} left in the store` : ''}
+              {available !== undefined
+                ? t('storeForm.savingRoom', { what, room: available })
+                : t('storeForm.saving', { what })}
             </Text>
           )}
           {error !== '' && <Notice message={error} tone="error" />}
 
-          <Field label="Name" count={`${nameBytes}/${STORE_LIMITS.name}`} over={nameBytes > STORE_LIMITS.name}>
+          <Field label={t('storeForm.name')} count={`${nameBytes}/${STORE_LIMITS.name}`} over={nameBytes > STORE_LIMITS.name}>
             <TextInput
               style={styles.input}
               value={name}
               onChangeText={setName}
-              placeholder="What is it?"
+              placeholder={t('storeForm.namePlaceholder')}
               placeholderTextColor={colors.faint}
-              accessibilityLabel="Name"
+              accessibilityLabel={t('storeForm.name')}
             />
           </Field>
           <Field
-            label="Description"
+            label={t('storeForm.description')}
             count={`${descBytes}/${STORE_LIMITS.description}`}
             over={descBytes > STORE_LIMITS.description}
           >
@@ -162,21 +165,21 @@ export function StoreSheet({
               value={description}
               onChangeText={setDescription}
               multiline
-              accessibilityLabel="Description"
+              accessibilityLabel={t('storeForm.description')}
             />
           </Field>
-          <Field label="Tags" count={`${tags.length}/${STORE_LIMITS.tags}`} over={false}>
+          <Field label={t('storeForm.tags')} count={`${tags.length}/${STORE_LIMITS.tags}`} over={false}>
             {tags.length > 0 && (
               <View style={chipRow}>
-                {tags.map((t) => (
+                {tags.map((tag) => (
                   <Pressable
-                    key={t}
+                    key={tag}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove the tag ${t}`}
-                    onPress={() => setTags(tags.filter((x) => x !== t))}
+                    accessibilityLabel={t('storeForm.removeTag', { tag })}
+                    onPress={() => setTags(tags.filter((x) => x !== tag))}
                     style={[chip, chipOn]}
                   >
-                    <Text style={chipOnText}>{t}</Text>
+                    <Text style={chipOnText}>{tag}</Text>
                     <Icon name="close" size={12} color={colors.accent} />
                   </Pressable>
                 ))}
@@ -188,16 +191,16 @@ export function StoreSheet({
               onChangeText={(v) => (v.endsWith(',') ? addTag(v) : setDraft(v))}
               onSubmitEditing={() => addTag(draft)}
               blurOnSubmit={false}
-              placeholder="Type a tag and press Enter"
+              placeholder={t('storeForm.tagPlaceholder')}
               placeholderTextColor={colors.faint}
-              accessibilityLabel="New tag"
+              accessibilityLabel={t('storeForm.newTag')}
             />
             {suggestions.length > 0 && (
               <View style={chipRow}>
-                {suggestions.slice(0, 12).map((t) => (
-                  <Pressable key={t} accessibilityRole="button" onPress={() => addTag(t)} style={chip}>
+                {suggestions.slice(0, 12).map((tag) => (
+                  <Pressable key={tag} accessibilityRole="button" onPress={() => addTag(tag)} style={chip}>
                     <Icon name="plus" size={12} color={colors.muted} />
-                    <Text style={chipText}>{t}</Text>
+                    <Text style={chipText}>{tag}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -205,7 +208,7 @@ export function StoreSheet({
           </Field>
 
           <Button
-            label={busy ? 'Saving…' : saveLabel}
+            label={busy ? t('common.saving') : (saveLabel ?? t('common.save'))}
             onPress={() => void submit(false)}
             disabled={busy || invalid}
           />

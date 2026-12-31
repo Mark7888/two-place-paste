@@ -17,6 +17,8 @@
 module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/src/core', '<rootDir>/src/app'],
+  // The app's modules word what they return, so they need the texts started.
+  setupFiles: ['<rootDir>/jest.setup.ts'],
   // Only *.test.ts is a test; helpers next to them are not.
   testMatch: ['**/*.test.ts'],
   // Metro's require.context does not exist in Node; the twin reads the folder.

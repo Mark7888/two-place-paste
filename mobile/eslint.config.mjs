@@ -1,10 +1,34 @@
 // Flat config. The rules that matter here are the ones that catch what a
 // typecheck does not: a floating promise in a screen, an `any` that slipped in,
-// a console call that would put an error — and one day a key — into logcat,
-// and a hook placed where React will not always reach it.
+// a console call that would put an error — and one day a key — into logcat, a
+// text written in the code instead of the catalog, and a hook placed where React
+// will not always reach it.
 import js from '@eslint/js';
+import i18next from 'eslint-plugin-i18next';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
+
+// Props a person sees, or a screen reader reads out: React Native's, then our
+// own components'.
+const shownProps = [
+  'accessibilityHint',
+  'accessibilityLabel',
+  'placeholder',
+  'title',
+  'detail',
+  'label',
+  'message',
+  'saveLabel',
+  'text',
+  'what',
+  'why',
+];
+
+// Texts that are the same in every language: the product's name, addresses, and
+// anything with no letter in it.
+const sameEverywhere = [/^\P{L}*$/u, /^TwoPlacePaste$/, /^https:\/\/\S+$/];
+
+const inCatalog = 'Text belongs in src/locales/en.json; show it with t()';
 
 export default tseslint.config(
   { ignores: ['node_modules/**', 'android/**', 'src/protocol/gen/**', 'coverage/**'] },
@@ -47,6 +71,49 @@ export default tseslint.config(
       // synchronous implementation satisfies an asynchronous port — the
       // in-memory store, the iOS clipboard. That is not a defect.
       '@typescript-eslint/require-await': 'off',
+    },
+  },
+  {
+    files: ['src/app/**/*.{ts,tsx}'],
+    ignores: ['**/__tests__/**'],
+    plugins: { i18next },
+    rules: {
+      // Every text comes from en.json by its key, or it can never be shown in
+      // another language (docs/internal/plans/localization.md §4.4). This sees
+      // the text between tags and in the props above, whether it is written
+      // there directly or picked by a condition. It cannot see one that is put
+      // in a variable first.
+      'i18next/no-literal-string': [
+        'error',
+        {
+          mode: 'jsx-only',
+          'jsx-attributes': { include: shownProps.map((name) => `^${name}$`) },
+          'jsx-components': { exclude: [] },
+          words: { exclude: sameEverywhere },
+          'should-validate-template': true,
+          message: inCatalog,
+        },
+      ],
+      // The same for a dialog of the system's and for an error worded for the
+      // user, neither of which is JSX.
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          "CallExpression[callee.object.name='Alert'][callee.property.name='alert']",
+          "NewExpression[callee.name='UserError']",
+        ].flatMap((where) => [
+          { selector: `${where} > :matches(Literal[value=/\\p{L}/u], TemplateLiteral).arguments`, message: inCatalog },
+          {
+            selector: `${where} > ConditionalExpression.arguments > :matches(Literal[value=/\\p{L}/u], TemplateLiteral)`,
+            message: inCatalog,
+          },
+        ]),
+        {
+          selector:
+            "CallExpression[callee.object.name='Alert'] Property[key.name='text'] > :matches(Literal, TemplateLiteral).value",
+          message: inCatalog,
+        },
+      ],
     },
   },
   {

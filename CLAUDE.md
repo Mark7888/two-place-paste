@@ -114,8 +114,18 @@ only, and blocks nothing. Run the matching local checks before pushing.
   lacks is shown in English.
 - New text a user reads goes into the app's `en.json` and is shown by its key
   (`t("sync.upload")`), never written in the code. Lint refuses it in
-  `desktop/ui`, but cannot see a text put in a variable first. Android screens
-  that still have English in the code move over in phase 4.
+  `desktop/ui` and `mobile/src/app`, but cannot see a text put in a variable
+  first.
+- In the Android app, `src/core` never words anything for the user: a
+  `TppError` has a kind and, where a user must tell cases apart, a `reason`;
+  its message is English, for a developer. `describeError`
+  (`src/app/i18n/errors.ts`) has the texts, and `new UserError(t(…))` is for a
+  refusal of the app's own. Outside a component, call i18next's `t` when the
+  text is needed, never in a module-level constant: the language can change.
+- Texts that Kotlin shows (tile, notifications) are the `android` group of the
+  mobile catalogs, which `locales.gradle` turns into string resources
+  (`tileLabel` is `R.string.tile_label`). Read them with
+  `ContextCompat.getString`, and don't add them to `strings.xml`.
 - The desktop's Go code names a text and never writes one:
   `i18n.T("skipped.upload").With("size", n)`, raw values, whole sentences.
   Errors for the user are `localui.Fail(status, err, text)`, or
@@ -128,8 +138,8 @@ only, and blocks nothing. Run the matching local checks before pushing.
   map its code to a text of ours.
 - In `<Trans>`, pass a name that a user or another device chose as a component
   (`<name/>`), not in `values`: values are read for tags.
-- In the desktop UI, sizes, dates and times go through `src/format.ts`, or
-  `{{size, bytes}}` in a text.
+- Sizes, dates and times go through `desktop/ui/src/format.ts` and
+  `mobile/src/app/i18n/format.ts`, or `{{size, bytes}}` in a text.
 - Don't add or change translations into other languages unless asked. Hungarian
   is translated by hand.
 - Check with `npm run lint` and `npm run typecheck` in the app's folder (the

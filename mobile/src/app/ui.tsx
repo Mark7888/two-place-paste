@@ -1,6 +1,7 @@
 /** The controls every screen is built from. */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   Animated,
@@ -16,7 +17,8 @@ import {
 import { clipboard, files, type SavedFile } from '../platform';
 
 import { Icon, type IconName } from './icons';
-import { failureMessage, type FileChoice } from './session';
+import { describeError } from './i18n/errors';
+import type { FileChoice } from './session';
 import { colors, styles, touchTarget } from './theme';
 
 export function Button({
@@ -225,6 +227,7 @@ export function Sheet({
   children: React.ReactNode;
   dismissable?: boolean;
 }): React.JSX.Element {
+  const { t } = useTranslation();
   return (
     <Modal
       visible={visible}
@@ -237,7 +240,7 @@ export function Sheet({
       <Pressable
         style={styles.scrim}
         accessibilityRole="button"
-        accessibilityLabel={dismissable ? 'Dismiss' : title}
+        accessibilityLabel={dismissable ? t('common.dismiss') : title}
         onPress={dismissable ? onClose : undefined}
       >
         {/* The inner Pressable swallows taps so the panel itself does not
@@ -248,7 +251,7 @@ export function Sheet({
             {dismissable && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close"
+                accessibilityLabel={t('common.close')}
                 onPress={onClose}
                 hitSlop={12}
                 style={{
@@ -358,13 +361,14 @@ export function Screen({
  */
 export function CopyButton({
   value,
-  label = 'Copy',
+  label,
   onResult,
 }: {
   value: string;
   label?: string;
   onResult?: (message: string, ok: boolean) => void;
 }): React.JSX.Element {
+  const { t } = useTranslation();
   const [done, setDone] = React.useState(false);
 
   React.useEffect(() => {
@@ -377,7 +381,7 @@ export function CopyButton({
 
   return (
     <Button
-      label={done ? 'Copied' : label}
+      label={done ? t('common.copied') : (label ?? t('common.copy'))}
       icon={done ? 'check' : undefined}
       variant="secondary"
       onPress={() => {
@@ -385,16 +389,13 @@ export function CopyButton({
           .writeText(value)
           .then(() => {
             setDone(true);
-            onResult?.('Copied. Paste it on the other device.', true);
+            onResult?.(t('common.copiedHint'), true);
           })
-          .catch((err: unknown) => onResult?.(failureMessage(err), false));
+          .catch((err: unknown) => onResult?.(describeError(err), false));
       }}
     />
   );
 }
-
-/** FILE_CHOICES_TITLE heads the sheet `FileChoices` sits in, on every screen that asks. */
-export const FILE_CHOICES_TITLE = 'What should happen to it?';
 
 /**
  * FileChoices is the question put when a received entry is not simply copied:
@@ -417,6 +418,7 @@ export function FileChoices({
   onChoose: (choice: FileChoice) => void;
   disabled?: boolean;
 }): React.JSX.Element {
+  const { t } = useTranslation();
   return (
     <>
       {/* Which file this is, first: with two downloads going, the question
@@ -430,32 +432,32 @@ export function FileChoices({
       {canCopy ? (
         <Choice
           icon="copy"
-          title="Copy"
-          why="Put it on this device’s clipboard, ready to paste."
+          title={t('common.copy')}
+          why={t('fileChoice.copyWhy')}
           disabled={disabled}
           onPress={() => onChoose('copy')}
         />
       ) : (
-        <Text style={styles.muted}>Android’s clipboard cannot hold files.</Text>
+        <Text style={styles.muted}>{t('fileChoice.noFiles')}</Text>
       )}
       <Choice
         icon="download"
-        title="Save to Downloads"
-        why="Keep a copy in Downloads/TwoPlacePaste on this device."
+        title={t('fileChoice.save')}
+        why={t('fileChoice.saveWhy')}
         disabled={disabled}
         onPress={() => onChoose('save')}
       />
       <Choice
         icon="open"
-        title="Open"
-        why="Show it in an app that opens this type. Nothing is saved to Downloads."
+        title={t('common.open')}
+        why={t('fileChoice.openWhy')}
         disabled={disabled}
         onPress={() => onChoose('open')}
       />
       <Choice
         icon="share"
-        title="Share"
-        why="Send it to another app, such as mail or chat. Nothing is saved to Downloads."
+        title={t('fileChoice.share')}
+        why={t('fileChoice.shareWhy')}
         disabled={disabled}
         onPress={() => onChoose('share')}
       />
@@ -478,6 +480,7 @@ export function OutcomeNotice({
   saved: SavedFile | null;
   onError: (message: string) => void;
 }): React.JSX.Element | null {
+  const { t } = useTranslation();
   const [opening, setOpening] = React.useState(false);
   const open = () => {
     if (saved === null || opening) {
@@ -486,14 +489,14 @@ export function OutcomeNotice({
     setOpening(true);
     files
       .openSaved(saved)
-      .catch((err: unknown) => onError(failureMessage(err)))
+      .catch((err: unknown) => onError(describeError(err)))
       .finally(() => setOpening(false));
   };
   return (
     <Notice
       message={message}
       tone={ok ? 'ok' : 'error'}
-      action={ok && saved !== null ? { label: 'Open', onPress: open, disabled: opening } : undefined}
+      action={ok && saved !== null ? { label: t('common.open'), onPress: open, disabled: opening } : undefined}
     />
   );
 }

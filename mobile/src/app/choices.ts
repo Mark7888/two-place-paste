@@ -14,6 +14,8 @@
  * Node like the rest of `src/app`'s logic.
  */
 
+import { t } from 'i18next';
+
 import type { PreviewKind } from './preview';
 
 /** ChoiceRule says whether an entry asks first, and whether Copy is one of the answers. */
@@ -57,7 +59,7 @@ export function choiceRule(kind: PreviewKind, ctx: ChoiceContext): ChoiceRule {
  */
 export function receiveLabel(rule: ChoiceRule): string {
   if (!rule.ask) {
-    return 'Copy to this device';
+    return t('receive.copy');
   }
-  return rule.canCopy ? 'Copy, save or share' : 'Save or open on this device';
+  return rule.canCopy ? t('receive.copySaveShare') : t('receive.saveOpen');
 }

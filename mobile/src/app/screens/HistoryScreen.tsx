@@ -20,6 +20,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import type { EntryMeta, Progress } from '../../core';
@@ -32,7 +33,6 @@ import { receiveLabel } from '../choices';
 import {
   choiceFor,
   deliver,
-  failureMessage,
   handleFile,
   needsFileChoice,
   pendingFromEntry,
@@ -41,8 +41,10 @@ import {
   type PendingFile,
   nameOf,
 } from '../session';
-import { describeHeader, formatSize, headerPreviewable, previewOf, storeRoom, type Preview } from '../preview';
-import { Button, FILE_CHOICES_TITLE, FileChoices, Notice, OutcomeNotice, Sheet, Shimmer, } from '../ui';
+import { describeError } from '../i18n/errors';
+import { formatSize, when } from '../i18n/format';
+import { describeHeader, headerPreviewable, previewOf, storeRoom, type Preview } from '../preview';
+import { Button, FileChoices, Notice, OutcomeNotice, Sheet, Shimmer } from '../ui';
 import { colors, styles } from '../theme';
 import { PreviewBody } from '../PreviewBody';
 import { StoreSheet } from '../StoreSheet';
@@ -53,6 +55,7 @@ type Loaded = { ok: true; preview: Preview } | { ok: false; error: string };
 
 export function HistoryScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [entries, setEntries] = useState<EntryMeta[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -119,7 +122,7 @@ export function HistoryScreen(): React.JSX.Element {
       setMessage('');
     } catch (err) {
       setOk(false);
-      setMessage(failureMessage(err));
+      setMessage(describeError(err));
     } finally {
       inFlight.current = false;
       setLoading(false);
@@ -167,7 +170,7 @@ export function HistoryScreen(): React.JSX.Element {
         );
         setPreviews((prev) => ({ ...prev, [id]: { ok: true, preview: previewOf(item) } }));
       } catch (err) {
-        setPreviews((prev) => ({ ...prev, [id]: { ok: false, error: failureMessage(err) } }));
+        setPreviews((prev) => ({ ...prev, [id]: { ok: false, error: describeError(err) } }));
       } finally {
         fetching.current.delete(id);
         fetchingEntry(id, false);
@@ -210,7 +213,7 @@ export function HistoryScreen(): React.JSX.Element {
         setMessage(result.message);
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
         setSaved(null);
       } finally {
         fetchingEntry(meta.id, false);
@@ -245,7 +248,7 @@ export function HistoryScreen(): React.JSX.Element {
         // The question comes back, naming the file, with the reason: the
         // other option is one tap away, and the entry is cached by now.
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
         setSaved(null);
         setFile(pending);
       } finally {
@@ -261,9 +264,9 @@ export function HistoryScreen(): React.JSX.Element {
   return (
     <View style={styles.screen}>
       <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 8 }}>
-        <Text style={styles.title}>History</Text>
+        <Text style={styles.title}>{t('history.title')}</Text>
         <Text style={styles.lede}>
-          Newest first. Entries expire within 24 hours. Tap one to see what is in it.
+          {t('history.why')}
         </Text>
         <TransferPanel />
         {message !== '' && (
@@ -296,10 +299,10 @@ export function HistoryScreen(): React.JSX.Element {
           <View style={styles.card}>
             <Text style={styles.muted}>
               {loading
-                ? 'Loading the group’s entries…'
+                ? t('history.loading')
                 : entries === null
-                  ? 'Pull down to load the group’s entries.'
-                  : 'The group has no entries yet.'}
+                  ? t('history.pull')
+                  : t('history.empty')}
             </Text>
           </View>
         }
@@ -321,40 +324,40 @@ export function HistoryScreen(): React.JSX.Element {
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Entry from ${item.createdAt.toLocaleString()}`}
+                accessibilityLabel={t('history.entryFrom', { when: when(item.createdAt) })}
                 accessibilityState={{ disabled: !canOpen, expanded }}
                 onPress={() => toggle(item)}
                 disabled={!canOpen}
                 android_ripple={{ color: colors.accentSoft }}
                 style={{ gap: 4 }}
               >
-                <Text style={styles.text}>{item.createdAt.toLocaleString()}</Text>
+                <Text style={styles.text}>{when(item.createdAt)}</Text>
                 <Text style={styles.small}>
                   {describeHeader(item.header)} · {formatSize(item.header?.size ?? item.size)}
                   {savedHash(item.header?.sha256Hex) ? '  ·  ' : ''}
                   {savedHash(item.header?.sha256Hex) && (
-                    <Text style={{ color: colors.ok }}>saved in the store</Text>
+                    <Text style={{ color: colors.ok }}>{t('history.saved')}</Text>
                   )}
                 </Text>
                 <Text style={{ color: canOpen ? colors.accent : colors.faint, fontSize: 13 }}>
                   {!canOpen
-                    ? 'Predates the last re-key — cannot be opened'
+                    ? t('history.hint.oldEpoch')
                     : expanded
-                      ? 'Hide'
+                      ? t('history.hint.hide')
                       : previewable
-                        ? 'Tap to preview'
+                        ? t('history.hint.preview')
                         : !rule.ask
-                          ? 'No preview — tap to copy'
+                          ? t('history.hint.copy')
                           : rule.canCopy
-                            ? 'No preview — tap to copy, save or share'
-                            : 'No preview — tap to save or open'}
+                            ? t('history.hint.copySaveShare')
+                            : t('history.hint.saveOpen')}
                 </Text>
               </Pressable>
 
               {expanded && (
                 <View style={{ gap: 10, paddingTop: 2 }}>
                   {!previewable ? null : loaded === undefined ? (
-                    <Text style={styles.small}>Decrypting…</Text>
+                    <Text style={styles.small}>{t('common.decrypting')}</Text>
                   ) : !loaded.ok ? (
                     <Notice message={loaded.error} tone="error" />
                   ) : (
@@ -362,7 +365,7 @@ export function HistoryScreen(): React.JSX.Element {
                   )}
                   <Button
                     label={
-                      jobs.has(item.id) ? 'Downloading…' : receiveLabel(rule)
+                      jobs.has(item.id) ? t('common.downloading') : receiveLabel(rule)
                     }
                     variant="secondary"
                     onPress={() => copy(item)}
@@ -370,7 +373,7 @@ export function HistoryScreen(): React.JSX.Element {
                   />
                   {store.status === 'ready' && (
                     <Button
-                      label="Save to store"
+                      label={t('common.saveToStore')}
                       icon="store"
                       variant="secondary"
                       onPress={() => setSaving(item)}
@@ -386,11 +389,11 @@ export function HistoryScreen(): React.JSX.Element {
 
       <StoreSheet
         visible={saving !== null}
-        title="Save to store"
-        what={saving === null ? undefined : `${describeHeader(saving.header)} from the history`}
+        title={t('common.saveToStore')}
+        what={saving === null ? undefined : t('history.saveWhat', { what: describeHeader(saving.header) })}
         available={storeRoom(store.limits)}
         initial={{ name: saving?.header?.filename ?? '', description: '', tags: [] }}
-        knownTags={storeIndex.tags().map((t) => t.tag)}
+        knownTags={storeIndex.tags().map((x) => x.tag)}
         onClose={() => setSaving(null)}
         onSubmit={async (details, allowDuplicate) => {
           if (client === null || saving === null) {
@@ -406,9 +409,9 @@ export function HistoryScreen(): React.JSX.Element {
                 const entry = await entryBody(client, saving.id, saving);
                 return saveItem(client, toClipboardItem(entry), details, allowDuplicate);
               },
-              () => 'Saved to the store.',
+              () => t('transfers.stored'),
             );
-            return `Saved “${it.name}” to the store.`;
+            return t('store.savedNamed', { name: it.name });
           } finally {
             fetchingEntry(saving.id, false);
           }
@@ -421,7 +424,7 @@ export function HistoryScreen(): React.JSX.Element {
         }}
       />
 
-      <Sheet visible={file !== null} title={FILE_CHOICES_TITLE} onClose={() => setFile(null)}>
+      <Sheet visible={file !== null} title={t('fileChoice.title')} onClose={() => setFile(null)}>
         <FileChoices
           name={file?.name ?? ''}
           detail={file?.detail ?? ''}

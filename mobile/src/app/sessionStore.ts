@@ -24,6 +24,7 @@
  * and waits. Whichever surface is on screen renders it.
  */
 
+import { t } from 'i18next';
 import { AppState, Linking, type AppStateStatus } from 'react-native';
 
 import type { Client, Device, Handlers, JoinRequest, ParkedGroup, Progress } from '../core';
@@ -31,7 +32,6 @@ import { secureStore, share, tile } from '../platform';
 import { stripCodeEnvelope } from '../core';
 import {
   download,
-  failureMessage,
   handleFile,
   isFileChoice,
   openSession,
@@ -40,7 +40,9 @@ import {
   type FileChoice,
 } from './session';
 import { DemoGate, DemoMode } from './demo';
-import { setExistingInstall } from './i18n';
+import { refreshLanguage, setExistingInstall } from './i18n';
+import { demoTexts } from './i18n/demoTexts';
+import { describeError, UserError } from './i18n/errors';
 import { clearStore, invalidate as invalidateStore, refreshLimits, storeEvents } from './storeState';
 import { noteEvicted, resetSpace, setHideBanners } from './spaceState';
 import { emitProgress } from './transferEvents';
@@ -362,16 +364,16 @@ export async function setMultiGroup(on: boolean): Promise<void> {
 /** groupClient is the client the group operations act on, when they may run at all. */
 function groupClient(): Client {
   if (!multiGroup) {
-    throw new Error('Turn on “Keep several groups” in Settings to use more than one group.');
+    throw new UserError(t('errors.groups.off'));
   }
   if (demoMode.active) {
-    throw new Error('Close the demo first.');
+    throw new UserError(t('errors.groups.demo'));
   }
   if (client === null) {
-    throw new Error('TwoPlacePaste is still starting.');
+    throw new UserError(t('errors.groups.starting'));
   }
   if (syncing) {
-    throw new Error('Wait for the sync to finish first.');
+    throw new UserError(t('errors.groups.syncing'));
   }
   return client;
 }
@@ -385,10 +387,10 @@ export async function switchGroup(ref: string): Promise<void> {
   const c = groupClient();
   await c.switchGroup(ref);
   resetScreens();
-  notice = `Switched to ${c.groupName !== '' ? c.groupName : 'the other group'}.`;
+  notice = c.groupName !== '' ? t('notice.switched', { name: c.groupName }) : t('notice.switchedUnnamed');
   emit();
   if (AppState.currentState === 'active') {
-    await c.connect().catch((err: unknown) => setNotice(failureMessage(err)));
+    await c.connect().catch((err: unknown) => setNotice(describeError(err)));
     emit();
   }
 }
@@ -441,15 +443,16 @@ export async function startDemo(): Promise<void> {
   try {
     const demo = await demoMode.start(real, {
       handlers,
-      onActivity: (message) => setNotice(message),
+      texts: demoTexts(),
+      onActivity: (name) => setNotice(t('demo.copied', { name })),
     });
     client = demo;
     resetScreens();
     demoMode.setForeground(AppState.currentState === 'active');
     emit();
-    await demo.connect().catch((err: unknown) => setNotice(failureMessage(err)));
+    await demo.connect().catch((err: unknown) => setNotice(describeError(err)));
   } catch (err) {
-    lastError = failureMessage(err);
+    lastError = describeError(err);
   }
   emit();
 }
@@ -538,14 +541,14 @@ const handlers: Handlers = {
   onEpoch: (epoch) => {
     // A rekey installs a key and nothing else: the local clipboard is
     // never touched here (SPEC §3.3).
-    notice = `The group was re-keyed; this device is at epoch ${epoch}.`;
+    notice = t('notice.rekeyed', { epoch: epoch.toString() });
     keyRefused = '';
     emit();
   },
   onKeyRefused: (_epoch, err) => {
-    keyRefused =
-      `The server offered this device a new group key it could not verify, so it kept the one it has (${err.message}). ` +
-      'If this keeps happening, the server needs updating or is not to be trusted; leaving the group and pairing this device again fixes it either way.';
+    // The detail is the core's own, in English: which check the key failed is
+    // for whoever runs the relay.
+    keyRefused = t('errors.keyRefused', { detail: err.message });
     emit();
   },
   onJoinRequest: (request) => {
@@ -553,11 +556,11 @@ const handlers: Handlers = {
     emit();
   },
   onDeviceRevoked: () => {
-    notice = 'A device was removed from the group.';
+    notice = t('notice.deviceRemoved');
     emit();
   },
   onDevicePaired: (device) => {
-    notice = `${device.name} joined the group.`;
+    notice = t('notice.deviceJoined', { name: device.name });
     emit();
   },
   onProbablyRevoked: () => {
@@ -565,7 +568,7 @@ const handlers: Handlers = {
     emit();
   },
   onGroupDeleted: () => {
-    notice = 'The server admin deleted this group.';
+    notice = t('notice.groupDeleted');
     emit();
   },
   onClientOutdated: () => emit(),
@@ -642,7 +645,7 @@ export function init(): void {
       ready = true;
       emit();
       if (opened.inGroup) {
-        await opened.connect().catch((err: unknown) => setNotice(failureMessage(err)));
+        await opened.connect().catch((err: unknown) => setNotice(describeError(err)));
         emit();
       }
       watchForeground();
@@ -650,7 +653,7 @@ export function init(): void {
       // where it is answered.
       drainTileRequest();
     } catch (err) {
-      notice = failureMessage(err);
+      notice = describeError(err);
       ready = true;
       emit();
     }
@@ -690,7 +693,7 @@ function watchLinks(): void {
     if (demoMode.active) {
       // A code from a real relay means nothing to the demo's, which would
       // refuse to dial it anyway. Said plainly rather than failed later.
-      lastError = 'Close the demo first to join a real group.';
+      lastError = t('notice.demoLink');
       emit();
       return;
     }
@@ -720,7 +723,7 @@ function watchForeground(): void {
       return;
     }
     if (state === 'active') {
-      void c.connect().catch(() => setNotice('The relay could not be reached.'));
+      void c.connect().catch(() => setNotice(t('errors.relayUnreachable')));
     } else {
       c.disconnect();
     }
@@ -804,8 +807,11 @@ function runTileSync(): void {
 
   void (async () => {
     try {
+      // The tap may be what started the app, before anything has read which
+      // language it is in; the outcome is a toast, worded once.
+      await refreshLanguage();
       if (!c.inGroup) {
-        finish(false, 'TwoPlacePaste is not paired yet.');
+        finish(false, t('results.notPaired'));
         return;
       }
       await c.connect();
@@ -817,7 +823,7 @@ function runTileSync(): void {
         // user's to make, on a surface with no way to make it.
         const choice = await ask(true, { kind: 'direction' });
         if (choice === null) {
-          cancel('No direction chosen; nothing was synced.');
+          cancel(t('results.noDirection'));
           return;
         }
         result = choice === 'up' ? await upload(c) : await download(c);
@@ -834,14 +840,14 @@ function runTileSync(): void {
           canCopy: file.canCopy,
         });
         if (!isFileChoice(choice) || (choice === 'copy' && !file.canCopy)) {
-          cancel('The file was not saved, opened or shared.');
+          cancel(t('results.noChoice'));
           return;
         }
         result = await handleFile(c, file, choice);
       }
       finish(result.direction !== 'nothing', result.message);
     } catch (err) {
-      finish(false, failureMessage(err));
+      finish(false, describeError(err));
     } finally {
       syncing = false;
       emit();

@@ -9,63 +9,71 @@
  */
 
 import React, { useSyncExternalStore } from 'react';
+import { t as translate } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from './icons';
-import { formatSize } from './preview';
+import { formatSize } from './i18n/format';
 import { colors, styles } from './theme';
 import type { Transfer } from './transferQueue';
-import { getTransfers, positionText, subscribeTransfers, transferQueue } from './transfers';
+import { getTransfers, phaseText, positionText, subscribeTransfers, transferQueue } from './transfers';
 
 /** whereText says which way a transfer goes, and to or from where. */
 export function whereText(t: Pick<Transfer, 'direction' | 'target'>): string {
-  const where = t.target === 'store' ? 'the store' : 'the group';
-  return t.direction === 'upload' ? `To ${where}` : `From ${where}`;
+  if (t.direction === 'upload') {
+    return t.target === 'store' ? translate('transfers.toStore') : translate('transfers.toGroup');
+  }
+  return t.target === 'store' ? translate('transfers.fromStore') : translate('transfers.fromGroup');
 }
 
 /** stateText is where a transfer is, in a few words. */
 export function stateText(t: Transfer): string {
   switch (t.state) {
     case 'waiting':
-      return 'Waiting';
+      return translate('transfers.waiting');
     case 'running': {
-      const phase = t.phase !== '' ? t.phase : t.direction === 'upload' ? 'Preparing…' : 'Downloading…';
-      return t.total > 0 ? `${phase} ${Math.floor((t.done * 100) / t.total)}%` : phase;
+      const phase = phaseText(t);
+      return t.total > 0
+        ? translate('transfers.percent', { phase, percent: Math.floor((t.done * 100) / t.total) })
+        : phase;
     }
     case 'done':
-      return t.message !== '' ? t.message : 'Done';
+      return t.message !== '' ? t.message : translate('transfers.done');
     case 'failed':
-      return t.message !== '' ? t.message : 'Failed';
+      return t.message !== '' ? t.message : translate('transfers.failed');
   }
 }
 
 export function TransferPanel(): React.JSX.Element | null {
+  const { t } = useTranslation();
   const transfers = useSyncExternalStore(subscribeTransfers, getTransfers);
   if (transfers.length === 0) {
     return null;
   }
   const position = positionText();
-  const anyFinished = transfers.some((t) => t.state === 'done' || t.state === 'failed');
+  const anyFinished = transfers.some((x) => x.state === 'done' || x.state === 'failed');
   return (
-    <View style={[styles.card, { gap: 10 }]} accessibilityLabel="Transfers">
+    <View style={[styles.card, { gap: 10 }]} accessibilityLabel={t('transfers.title')}>
       <View style={styles.rowInline}>
         <Text style={[styles.heading, { flex: 1 }]}>
-          Transfers{position !== '' ? ` · ${position}` : ''}
+          {position !== '' ? t('transfers.titlePosition', { position }) : t('transfers.title')}
         </Text>
         {anyFinished && (
           <Pressable accessibilityRole="button" onPress={() => transferQueue.clearFinished()} hitSlop={12}>
-            <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '600' }}>Clear</Text>
+            <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '600' }}>{t('transfers.clear')}</Text>
           </Pressable>
         )}
       </View>
-      {transfers.map((t) => (
-        <TransferRow key={t.id} transfer={t} />
+      {transfers.map((x) => (
+        <TransferRow key={x.id} transfer={x} />
       ))}
     </View>
   );
 }
 
 function TransferRow({ transfer: t }: { transfer: Transfer }): React.JSX.Element {
+  // Rendered by the panel, which follows the language for it.
   const finished = t.state === 'done' || t.state === 'failed';
   const tone = t.state === 'failed' ? colors.danger : t.state === 'done' ? colors.ok : colors.muted;
   const percent = t.total > 0 ? Math.min(100, Math.floor((t.done * 100) / t.total)) : 0;
@@ -73,7 +81,11 @@ function TransferRow({ transfer: t }: { transfer: Transfer }): React.JSX.Element
   return (
     <View
       style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', opacity: finished ? 0.8 : 1 }}
-      accessibilityLabel={`${t.direction === 'upload' ? 'Upload' : 'Download'}: ${t.name}. ${details}. ${stateText(t)}`}
+      accessibilityLabel={translate(t.direction === 'upload' ? 'transfers.upload' : 'transfers.download', {
+        name: t.name,
+        details,
+        state: stateText(t),
+      })}
     >
       <View style={{ paddingTop: 2 }}>
         <Icon

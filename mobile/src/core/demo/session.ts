@@ -38,9 +38,6 @@ export const DEMO_WRITE_INTERVAL_MS = 90_000;
 /** DEMO_JOIN_DELAY_MS is how long after this phone shows a pairing code a simulated device joins with it. */
 export const DEMO_JOIN_DELAY_MS = 5_000;
 
-/** DEMO_GROUP_NAME is what the demo's admin calls its group. */
-export const DEMO_GROUP_NAME = 'Demo group';
-
 const MiB = 1 << 20;
 
 /**
@@ -72,10 +69,11 @@ export interface DemoOptions {
   deviceName: string;
   /** handlers are this phone's client's callbacks, the same the app gives its real client. */
   handlers?: Handlers;
+  texts: DemoTexts;
   scheduler?: Scheduler;
   now?: () => Date;
-  /** onActivity is told, in one line, when a simulated device did something the user should hear about. */
-  onActivity?: (message: string) => void;
+  /** onActivity is told the name of a simulated device that has just copied something. */
+  onActivity?: (deviceName: string) => void;
 }
 
 /** Peer is one simulated device. */
@@ -85,17 +83,32 @@ interface Peer {
 }
 
 /**
- * SAMPLE_LINES are what the simulated devices copy, in turn. Invented text,
- * none of it anyone's.
+ * DemoTexts is what the demo's devices are called, copy and save, handed in by
+ * the app: the core holds no text a person reads. All of it is invented, none
+ * of it anyone's.
  */
-const SAMPLE_LINES = [
-  'Meeting moved to 3 pm, room 2.',
-  'https://example.com/recipes/lemon-cake',
-  'Order number: 4417-2290',
-  'Remember to water the plants.',
-  'The quick brown fox jumps over the lazy dog.',
-  'Flight TP 512 leaves at 07:40 from gate B12.',
-];
+export interface DemoTexts {
+  group: string;
+  laptop: string;
+  tablet: string;
+  /** phone names the nth device that joins with a code. */
+  phone: (n: number) => string;
+  /** welcome is the first entry, copied on the laptop. */
+  welcome: string;
+  /** lines are what the simulated devices copy, in turn. */
+  lines: readonly string[];
+  /** shopping is the body of a text file. */
+  shopping: string;
+  wifi: DemoItem & { body: string };
+  picture: DemoItem;
+}
+
+/** DemoItem is how an item in the demo's store is described. */
+export interface DemoItem {
+  name: string;
+  description: string;
+  tag: string;
+}
 
 const TEXT = 'text/plain; charset=utf-8';
 
@@ -126,7 +139,7 @@ export class DemoSession {
     const relay = new FakeRelay({
       baseUrl: DEMO_RELAY_URL,
       now: () => now().getTime(),
-      groupName: DEMO_GROUP_NAME,
+      groupName: options.texts.group,
       // Smaller than a real relay's limits, on purpose: everything the demo
       // holds is held in the app's own memory.
       limits: {
@@ -154,7 +167,7 @@ export class DemoSession {
 
     const opened: Client[] = [];
     try {
-      const laptop = await opener('Demo laptop');
+      const laptop = await opener(options.texts.laptop);
       opened.push(laptop);
       await laptop.createGroup(relay.creationURL);
 
@@ -162,12 +175,12 @@ export class DemoSession {
       opened.push(phone);
       await join(laptop, phone);
 
-      const tablet = await opener('Demo tablet');
+      const tablet = await opener(options.texts.tablet);
       opened.push(tablet);
       await join(laptop, tablet);
 
       const demo = new DemoSession(relay, phone, options, options.scheduler ?? timerScheduler);
-      demo.peers.push({ name: 'Demo laptop', client: laptop }, { name: 'Demo tablet', client: tablet });
+      demo.peers.push({ name: options.texts.laptop, client: laptop }, { name: options.texts.tablet, client: tablet });
       await demo.seed(laptop, tablet);
       relay.onRevoked = (deviceId) => demo.dropPeer(deviceId);
       relay.onPairingStarted = (inviterId, token) => demo.answerPairing(inviterId, token);
@@ -238,10 +251,11 @@ export class DemoSession {
     }
     this.writing = true;
     try {
-      const line = SAMPLE_LINES[this.nextLine++ % SAMPLE_LINES.length];
+      const { lines } = this.options.texts;
+      const line = lines[this.nextLine++ % lines.length];
       await peer.client.putEntry({ contentType: TEXT, body: utf8(line) });
       if (!this.stopped) {
-        this.options.onActivity?.(`${peer.name} copied something new. Sync or open History to see it.`);
+        this.options.onActivity?.(peer.name);
       }
     } catch {
       // A write that fails while the demo is being closed is not news.
@@ -253,26 +267,25 @@ export class DemoSession {
   /** seed fills history and the store, so every screen has something on it from the start. */
   private async seed(laptop: Client, tablet: Client): Promise<void> {
     const image = samplePNG(96, 64);
+    const { welcome, shopping, wifi, picture } = this.options.texts;
     await laptop.putEntry({
       contentType: TEXT,
-      body: utf8(
-        'Welcome to the TwoPlacePaste demo. This text was copied on “Demo laptop” and arrived here end-to-end encrypted.',
-      ),
+      body: utf8(welcome),
     });
     await tablet.putEntry({ contentType: 'image/png', filename: 'gradient.png', body: image });
     await laptop.putEntry({
       contentType: 'text/plain',
       filename: 'shopping-list.txt',
-      body: utf8('Milk\nBread\nCoffee beans\nLemons\n'),
+      body: utf8(shopping),
     });
 
     await laptop.saveToStore(
-      { contentType: TEXT, body: utf8('Guest Wi-Fi: Demo-Guest / password: sunflower-42') },
-      { name: 'Guest Wi-Fi', description: 'For visitors. A made-up example.', tags: ['home'] },
+      { contentType: TEXT, body: utf8(wifi.body) },
+      { name: wifi.name, description: wifi.description, tags: [wifi.tag] },
     );
     await tablet.saveToStore(
       { contentType: 'image/png', filename: 'gradient.png', body: image },
-      { name: 'Gradient', description: 'A sample image.', tags: ['pictures'] },
+      { name: picture.name, description: picture.description, tags: [picture.tag] },
     );
   }
 
@@ -298,7 +311,7 @@ export class DemoSession {
       return;
     }
     this.joined++;
-    const name = this.joined === 1 ? 'Demo phone' : `Demo phone ${this.joined}`;
+    const name = this.options.texts.phone(this.joined);
     const client = await Client.open({
       store: new MemoryStore(),
       deviceName: name,

@@ -15,6 +15,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { Item, StoreItem, StoreSort } from '../../core';
@@ -27,13 +28,14 @@ import { useSession } from '../SessionContext';
 import { TransferPanel } from '../TransferPanel';
 import { Icon, type IconName } from '../icons';
 import { PreviewBody } from '../PreviewBody';
-import { formatSize, headerPreviewable, MAX_FILE_PREVIEW_BYTES, previewOf, storeRoom, type Preview } from '../preview';
+import { describeError, UserError } from '../i18n/errors';
+import { day, formatSize, when } from '../i18n/format';
+import { headerPreviewable, MAX_FILE_PREVIEW_BYTES, previewOf, storeRoom, type Preview } from '../preview';
 import { receiveLabel } from '../choices';
 import {
   choiceFor,
   deliver,
   describeItem,
-  failureMessage,
   handleFile,
   pendingFromStore,
   toClipboardItem,
@@ -52,16 +54,16 @@ import {
   subscribeStore,
 } from '../storeState';
 import { colors, styles } from '../theme';
-import { Button, FILE_CHOICES_TITLE, FileChoices, Notice, OutcomeNotice, Sheet, } from '../ui';
+import { Button, FileChoices, Notice, OutcomeNotice, Sheet } from '../ui';
 
-const SORTS: { id: StoreSort; label: string }[] = [
-  { id: 'newest', label: 'Newest' },
-  { id: 'oldest', label: 'Oldest' },
-  { id: 'name', label: 'A–Z' },
-  { id: 'name-desc', label: 'Z–A' },
-  { id: 'largest', label: 'Largest' },
-  { id: 'smallest', label: 'Smallest' },
-];
+const SORTS = [
+  { id: 'newest', label: 'store.sort.newest' },
+  { id: 'oldest', label: 'store.sort.oldest' },
+  { id: 'name', label: 'store.sort.name' },
+  { id: 'name-desc', label: 'store.sort.nameDesc' },
+  { id: 'largest', label: 'store.sort.largest' },
+  { id: 'smallest', label: 'store.sort.smallest' },
+] as const satisfies readonly { id: StoreSort; label: string }[];
 
 /** Loaded is a preview that arrived, or the reason one could not. */
 type Loaded = { ok: true; preview: Preview } | { ok: false; error: string };
@@ -86,6 +88,7 @@ function stagedShare(p: Payload) {
 
 export function StoreScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const client = session.client;
   const store = useSyncExternalStore(subscribeStore, getStoreSnapshot);
   const [text, setText] = useState('');
@@ -139,7 +142,7 @@ export function StoreScreen(): React.JSX.Element {
       try {
         await work();
       } catch (err) {
-        report(false, failureMessage(err));
+        report(false, describeError(err));
       } finally {
         setBusy(null);
       }
@@ -150,7 +153,7 @@ export function StoreScreen(): React.JSX.Element {
     run('clipboard', async () => {
       const item = await clipboard.read();
       if (item === null) {
-        report(false, 'The clipboard is empty, or holds nothing this app can carry.');
+        report(false, t('store.clipboardEmpty'));
         return;
       }
       setDialog({ kind: 'clipboard', item });
@@ -164,12 +167,12 @@ export function StoreScreen(): React.JSX.Element {
         return;
       }
       if (picked.tooLarge) {
-        report(false, `${picked.name} is ${formatSize(picked.size)}; the store has room for ${formatSize(room)}.`);
+        report(false, t('store.fileTooLarge', { name: picked.name, size: picked.size, room }));
         return;
       }
       if (picked.size === 0) {
         share.discard(picked.token);
-        report(false, 'That file is empty.');
+        report(false, t('errors.fileEmpty'));
         return;
       }
       const file: StagedFile = {
@@ -193,7 +196,7 @@ export function StoreScreen(): React.JSX.Element {
   /** fetchItem downloads an item, or reuses the one its preview just read. */
   const fetchItem = async (it: StoreItem): Promise<Item> => {
     if (client === null) {
-      throw new Error('not connected');
+      throw new UserError(t('errors.notPaired'));
     }
     const kept = lastFetched.current;
     if (kept !== null && kept.id === it.id) {
@@ -225,7 +228,7 @@ export function StoreScreen(): React.JSX.Element {
         const item = await fetchItem(it);
         setPreviews((prev) => ({ ...prev, [it.id]: { ok: true, preview: previewOf(item) } }));
       } catch (err) {
-        setPreviews((prev) => ({ ...prev, [it.id]: { ok: false, error: failureMessage(err) } }));
+        setPreviews((prev) => ({ ...prev, [it.id]: { ok: false, error: describeError(err) } }));
       } finally {
         fetching.current.delete(it.id);
       }
@@ -269,14 +272,15 @@ export function StoreScreen(): React.JSX.Element {
     });
   };
 
-  const confirmDelete = (it: { id: string; name: string }) => {
+  // name is null for an item this device cannot open.
+  const confirmDelete = (it: { id: string; name: string | null }) => {
     Alert.alert(
-      'Delete from the store?',
-      `“${it.name}” is deleted for every device of the group. This cannot be undone.`,
+      t('store.deleteTitle'),
+      it.name === null ? t('store.deleteBodyUnreadable') : t('store.deleteBody', { name: it.name }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () =>
             run(it.id, async () => {
@@ -285,7 +289,7 @@ export function StoreScreen(): React.JSX.Element {
               }
               await deleteItem(client, it.id);
               setOpen(null);
-              report(true, `Deleted “${it.name}”.`);
+              report(true, it.name === null ? t('store.deletedUnreadable') : t('store.deleted', { name: it.name }));
             }),
         },
       ],
@@ -294,9 +298,9 @@ export function StoreScreen(): React.JSX.Element {
 
   const header = (
     <View style={{ gap: 12 }}>
-      <Text style={styles.title}>Store</Text>
+      <Text style={styles.title}>{t('store.title')}</Text>
       <Text style={styles.lede}>
-        What the group keeps on purpose. Items do not expire, and the relay cannot read a name, a tag or a byte.
+        {t('store.why')}
       </Text>
       <TransferPanel />
       {message !== '' && (
@@ -308,11 +312,11 @@ export function StoreScreen(): React.JSX.Element {
           <SpaceBar limits={store.limits} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>
-              <Button label="Save clipboard" icon="upload" onPress={saveClipboard} disabled={busy !== null} />
+              <Button label={t('store.saveClipboard')} icon="upload" onPress={saveClipboard} disabled={busy !== null} />
             </View>
             {files.available && (
               <View style={{ flex: 1 }}>
-                <Button label="Add file" icon="plus" variant="secondary" onPress={addFile} disabled={busy !== null} />
+                <Button label={t('store.addFile')} icon="plus" variant="secondary" onPress={addFile} disabled={busy !== null} />
               </View>
             )}
           </View>
@@ -322,9 +326,9 @@ export function StoreScreen(): React.JSX.Element {
               style={{ flex: 1, color: colors.text, fontSize: 15, minHeight: 44 }}
               value={text}
               onChangeText={setText}
-              placeholder="Search names and descriptions"
+              placeholder={t('store.searchPlaceholder')}
               placeholderTextColor={colors.faint}
-              accessibilityLabel="Search the store"
+              accessibilityLabel={t('store.searchLabel')}
             />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
@@ -336,26 +340,26 @@ export function StoreScreen(): React.JSX.Element {
                 onPress={() => setSort(s.id)}
                 style={[chip, sort === s.id && chipOn]}
               >
-                <Text style={sort === s.id ? chipOnText : chipText}>{s.label}</Text>
+                <Text style={sort === s.id ? chipOnText : chipText}>{t(s.label)}</Text>
               </Pressable>
             ))}
           </ScrollView>
           {tagCounts.length > 0 && (
             <View style={chipRow}>
-              {tagCounts.map((t) => {
-                const on = tags.includes(t.tag);
+              {tagCounts.map(({ tag, count }) => {
+                const on = tags.includes(tag);
                 return (
                   <Pressable
-                    key={t.tag}
+                    key={tag}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    accessibilityLabel={`Tag ${t.tag}, ${t.count} items`}
-                    onPress={() => setTags(on ? tags.filter((x) => x !== t.tag) : [...tags, t.tag])}
+                    accessibilityLabel={t('store.tagLabel', { tag, count })}
+                    onPress={() => setTags(on ? tags.filter((x) => x !== tag) : [...tags, tag])}
                     style={[chip, on && chipOn]}
                   >
                     <Icon name="tag" size={12} color={on ? colors.accent : colors.muted} />
                     <Text style={on ? chipOnText : chipText}>
-                      {t.tag} <Text style={{ color: colors.faint }}>{t.count}</Text>
+                      {tag} <Text style={{ color: colors.faint }}>{count}</Text>
                     </Text>
                   </Pressable>
                 );
@@ -371,25 +375,24 @@ export function StoreScreen(): React.JSX.Element {
     store.status === 'off' ? (
       <View style={styles.card}>
         <Text style={styles.muted}>
-          The server admin has not turned the store on for this group. Ask them to, from the group’s page in the admin
-          screens.
+          {t('store.notEnabled')}
         </Text>
       </View>
     ) : store.status === 'loading' || store.status === 'idle' ? (
       <View style={styles.card}>
-        <Text style={styles.muted}>Opening the store…</Text>
+        <Text style={styles.muted}>{t('store.opening')}</Text>
       </View>
     ) : store.status === 'ready' ? (
       <View style={styles.card}>
         <Text style={styles.muted}>
           {total === 0
-            ? 'Nothing saved yet. Save the clipboard, add a file, or save an entry from the History.'
-            : 'No item matches.'}
+            ? t('store.empty')
+            : t('store.noMatch')}
         </Text>
       </View>
     ) : undefined;
 
-  const knownTags = tagCounts.map((t) => t.tag);
+  const knownTags = tagCounts.map((x) => x.tag);
 
   return (
     <View style={styles.screen}>
@@ -422,14 +425,14 @@ export function StoreScreen(): React.JSX.Element {
                   <Text style={[styles.text, { fontWeight: '600' }]}>{it.name}</Text>
                   {it.description !== '' && <Text style={styles.muted}>{it.description}</Text>}
                   <Text style={styles.small}>
-                    {it.savedAt.toLocaleDateString()} · {it.filename !== '' ? it.filename : it.contentType.split(';')[0]} ·{' '}
+                    {day(it.savedAt)} · {it.filename !== '' ? it.filename : it.contentType.split(';')[0]} ·{' '}
                     {formatSize(it.bodySize)}
                   </Text>
                   {it.tags.length > 0 && (
                     <View style={chipRow}>
-                      {it.tags.map((t) => (
-                        <View key={t} style={[chip, { minHeight: 24 }]}>
-                          <Text style={[chipText, { fontSize: 12 }]}>{t}</Text>
+                      {it.tags.map((tag) => (
+                        <View key={tag} style={[chip, { minHeight: 24 }]}>
+                          <Text style={[chipText, { fontSize: 12 }]}>{tag}</Text>
                         </View>
                       ))}
                     </View>
@@ -439,14 +442,14 @@ export function StoreScreen(): React.JSX.Element {
               {expanded && (
                 <View style={{ gap: 8, paddingTop: 4 }}>
                   {!previewable(it) ? null : loaded === undefined ? (
-                    <Text style={styles.small}>Decrypting…</Text>
+                    <Text style={styles.small}>{t('common.decrypting')}</Text>
                   ) : !loaded.ok ? (
                     <Notice message={loaded.error} tone="error" />
                   ) : (
                     <PreviewBody preview={loaded.preview} />
                   )}
                   <Button
-                    label={busy === it.id ? 'Downloading…' : receiveLabel(rule)}
+                    label={busy === it.id ? t('common.downloading') : receiveLabel(rule)}
                     icon={rule.ask ? 'download' : 'check'}
                     onPress={() => copy(it)}
                     disabled={busy !== null}
@@ -454,7 +457,7 @@ export function StoreScreen(): React.JSX.Element {
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={{ flex: 1 }}>
                       <Button
-                        label="Edit"
+                        label={t('store.edit')}
                         icon="edit"
                         variant="secondary"
                         onPress={() => setDialog({ kind: 'edit', item: it })}
@@ -463,7 +466,7 @@ export function StoreScreen(): React.JSX.Element {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Button
-                        label="Delete"
+                        label={t('common.delete')}
                         icon="trash"
                         variant="secondary"
                         onPress={() => confirmDelete(it)}
@@ -479,17 +482,19 @@ export function StoreScreen(): React.JSX.Element {
         ListFooterComponent={
           store.status === 'ready' && store.unreadable.length > 0 ? (
             <View style={{ gap: 8 }}>
-              <Text style={styles.sectionTitle}>Items this device cannot open</Text>
+              <Text style={styles.sectionTitle}>{t('store.unreadable.title')}</Text>
               {store.unreadable.map((u) => (
                 <View key={u.id} style={[styles.card, styles.rowInline]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.text}>Saved {u.savedAt.toLocaleString()}</Text>
-                    <Text style={styles.small}>{u.reason}</Text>
+                    <Text style={styles.text}>{t('store.unreadable.saved', { when: when(u.savedAt) })}</Text>
+                    <Text style={styles.small}>
+                      {u.reason === 'newer-key' ? t('store.unreadable.newerKey') : t('store.unreadable.notDecrypted')}
+                    </Text>
                   </View>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Delete this unreadable item"
-                    onPress={() => confirmDelete({ id: u.id, name: 'This unreadable item' })}
+                    accessibilityLabel={t('store.unreadable.delete')}
+                    onPress={() => confirmDelete({ id: u.id, name: null })}
                     hitSlop={12}
                   >
                     <Icon name="trash" size={20} color={colors.danger} />
@@ -503,7 +508,7 @@ export function StoreScreen(): React.JSX.Element {
 
       <StoreSheet
         visible={dialog !== null}
-        title={dialog?.kind === 'edit' ? 'Edit item' : 'Save to store'}
+        title={dialog?.kind === 'edit' ? t('storeForm.editTitle') : t('common.saveToStore')}
         what={
           dialog === null || dialog.kind === 'edit'
             ? undefined
@@ -518,7 +523,7 @@ export function StoreScreen(): React.JSX.Element {
             : { name: dialog?.kind === 'staged' ? suggestedName(stagedShare(dialog.payload)) : '', description: '', tags: [] }
         }
         knownTags={knownTags}
-        saveLabel={dialog?.kind === 'edit' ? 'Save changes' : 'Save'}
+        saveLabel={dialog?.kind === 'edit' ? t('storeForm.saveChanges') : t('common.save')}
         onClose={closeDialog}
         onSubmit={async (details, allowDuplicate) => {
           if (client === null || dialog === null) {
@@ -526,7 +531,7 @@ export function StoreScreen(): React.JSX.Element {
           }
           if (dialog.kind === 'edit') {
             const it = await editItem(client, dialog.item, details);
-            return `Saved the changes to “${it.name}”.`;
+            return t('store.savedChanges', { name: it.name });
           }
           if (dialog.kind === 'staged') {
             // The duplicate check is made here, while "Save anyway" can still
@@ -540,10 +545,10 @@ export function StoreScreen(): React.JSX.Element {
             }
             await background.askToNotify();
             await enqueue(dialog.payload, 'store', details);
-            return `Saving “${details.name}” to the store in the background.`;
+            return t('store.savingInBackground', { name: details.name });
           }
           const it = await saveItem(client, dialog.item, details, allowDuplicate);
-          return `Saved “${it.name}” to the store.`;
+          return t('store.savedNamed', { name: it.name });
         }}
         onDone={(msg) => {
           setDialog(null);
@@ -551,7 +556,7 @@ export function StoreScreen(): React.JSX.Element {
         }}
       />
 
-      <Sheet visible={file !== null} title={FILE_CHOICES_TITLE} onClose={() => setFile(null)}>
+      <Sheet visible={file !== null} title={t('fileChoice.title')} onClose={() => setFile(null)}>
         <FileChoices
           name={file?.name ?? ''}
           detail={file?.detail ?? ''}
@@ -566,12 +571,18 @@ export function StoreScreen(): React.JSX.Element {
 
 /** SpaceBar is the store's room: bytes and items used against the limits. */
 function SpaceBar({ limits }: { limits: { maxBytes: number; usedBytes: number; availableBytes: number; maxItems: number; usedItems: number } }): React.JSX.Element {
+  const { t } = useTranslation();
   const pct = limits.maxBytes > 0 ? Math.min(100, (limits.usedBytes / limits.maxBytes) * 100) : 0;
+  const room = {
+    used: limits.usedBytes,
+    items: limits.usedItems,
+    count: limits.maxItems,
+    free: limits.availableBytes,
+  };
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.small}>
-        {formatSize(limits.usedBytes)} of {limits.maxBytes > 0 ? formatSize(limits.maxBytes) : 'no limit'} ·{' '}
-        {limits.usedItems} of {limits.maxItems} items · {formatSize(limits.availableBytes)} free for one item
+        {limits.maxBytes > 0 ? t('store.space', { ...room, max: limits.maxBytes }) : t('store.spaceNoLimit', room)}
       </Text>
       {limits.maxBytes > 0 && (
         <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceRaised, overflow: 'hidden' }}>

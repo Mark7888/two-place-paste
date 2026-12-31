@@ -1,13 +1,18 @@
-// The app's languages, for Android (docs/internal/plans/localization.md, D13).
+// The app's languages and native texts, for Android
+// (docs/internal/plans/localization.md, D13).
 //
 // Android 13 and later offer a language per app in the system's settings, and
-// list what res/xml/locales_config.xml names. That file is generated from the
-// catalogs in src/locales, one <lang>.json each, so a new language appears
-// there without being listed anywhere by hand.
+// list what res/xml/locales_config.xml names. The tile and the notifications
+// are drawn without JavaScript, from string resources. Both are generated from
+// the catalogs in src/locales, one <lang>.json each, so a new language appears
+// in both without being listed anywhere by hand.
+//
+// A catalog's `android` group becomes the resources: `tileLabel` is
+// R.string.tile_label.
 //
 // Applied from build.gradle.
 
-abstract class TppLocalesConfigTask extends DefaultTask {
+abstract class TppLocalesTask extends DefaultTask {
     @InputFiles
     @PathSensitive(PathSensitivity.NAME_ONLY)
     abstract ConfigurableFileCollection getCatalogs()
@@ -17,19 +22,61 @@ abstract class TppLocalesConfigTask extends DefaultTask {
 
     @TaskAction
     void generate() {
-        def tags = catalogs.files.collect { it.name - ".json" }.sort()
-        if (!tags.contains("en")) {
+        def texts = catalogs.files.collectEntries { file ->
+            [(file.name - ".json"): new groovy.json.JsonSlurper().parse(file, "UTF-8").android ?: [:]]
+        }.sort()
+        if (!texts.containsKey("en")) {
             throw new GradleException("src/locales has no en.json")
         }
-        def out = new File(outputDir.get().asFile, "xml/locales_config.xml")
-        out.parentFile.mkdirs()
-        out.setText(
-            '<?xml version="1.0" encoding="utf-8"?>\n' +
-                '<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n' +
-                tags.collect { "    <locale android:name=\"${it}\" />\n" }.join("") +
-                '</locale-config>\n',
-            "UTF-8"
-        )
+        def out = outputDir.get().asFile
+        // A language that was removed must not leave its folder behind.
+        out.deleteDir()
+
+        write(new File(out, "xml/locales_config.xml"),
+            '<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n' +
+                texts.keySet().collect { "    <locale android:name=\"${it}\" />\n" }.join("") +
+                '</locale-config>\n')
+
+        def english = texts["en"]
+        texts.each { tag, own ->
+            // A text the language lacks is written in English rather than left
+            // to Android's own fallback: Android Lint fails a release build
+            // over a resource that some language does not have.
+            def lines = english.collect { key, source ->
+                def text = own[key]?.trim() ? own[key] : source
+                "    <string name=\"${resourceName(key)}\">${escape(text)}</string>\n"
+            }
+            write(new File(out, "${folder(tag)}/tpp_texts.xml"), "<resources>\n" + lines.join("") + "</resources>\n")
+        }
+    }
+
+    /** folder is where Android looks for a language: values-hu, or values-b+pt+BR for a tag with more than a language. */
+    static String folder(String tag) {
+        if (tag == "en") {
+            return "values"
+        }
+        return tag.contains("-") ? "values-b+" + tag.replace("-", "+") : "values-" + tag
+    }
+
+    static String resourceName(String key) {
+        return key.replaceAll(/([A-Z])/) { all, letter -> "_" + letter.toLowerCase(Locale.ROOT) }
+    }
+
+    /** escape writes a text for a string resource, which has escapes of its own on top of XML's. */
+    static String escape(String text) {
+        def escaped = text
+            .replace("\\", "\\\\")
+            .replace("'", "\\'")
+            .replace('"', '\\"')
+            .replace("\n", "\\n")
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+        return escaped ==~ /(?s)[@?].*/ ? "\\" + escaped : escaped
+    }
+
+    static void write(File file, String body) {
+        file.parentFile.mkdirs()
+        file.setText('<?xml version="1.0" encoding="utf-8"?>\n' + body, "UTF-8")
     }
 }
 
@@ -38,7 +85,7 @@ if (plugins.hasPlugin("com.android.application")) {
 
     androidComponents {
         onVariants(selector().all()) { variant ->
-            def task = tasks.register("generate${variant.name.capitalize()}LocalesConfig", TppLocalesConfigTask) {
+            def task = tasks.register("generate${variant.name.capitalize()}Locales", TppLocalesTask) {
                 catalogs.from(locales)
                 outputDir.set(layout.buildDirectory.dir("generated/tpp-locales/${variant.name}"))
             }

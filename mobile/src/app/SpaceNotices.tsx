@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Linking, Pressable, Text, View } from 'react-native';
 
 import { Icon } from './icons';
@@ -22,10 +23,7 @@ import {
   type SpaceFailure,
 } from './spaceState';
 import { getStoreSnapshot, subscribeStore } from './storeState';
-import { formatSize } from './preview';
 import { colors } from './theme';
-
-export const OPEN_OPERATOR_WEBSITE = 'Open operator website';
 
 /** operatorHost is the host a link to the operator's website shows, read by hand: Hermes has no URL parser to lean on. */
 export function operatorHost(url: string): string {
@@ -39,27 +37,16 @@ export function openOperatorWebsite(url: string): void {
   void Linking.openURL(url).catch(() => undefined);
 }
 
-export const FAILURES: Record<SpaceFailure, { title: string; body: string }> = {
-  store_full: {
-    title: 'The store is full',
-    body: 'That did not fit in the group’s store. Delete some items, or ask your relay operator for more room.',
-  },
-  relay_store_full: {
-    title: 'The relay’s storage is full',
-    body: 'The group’s store has room, but the relay’s storage for every store together does not. Contact your relay operator.',
-  },
-  relay_full: {
-    title: 'The relay can’t store this right now',
-    body: 'Try again later. If it keeps happening for a few minutes, contact your relay operator.',
-  },
-};
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
+/** FAILURES is each refusal's group of texts in the catalog. */
+const FAILURES = {
+  store_full: 'space.storeFull',
+  relay_store_full: 'space.relayStoreFull',
+  relay_full: 'space.relayFull',
+} as const satisfies Record<SpaceFailure, string>;
 
 export function SpaceNotices(): React.JSX.Element | null {
   const session = useSession();
+  const { t } = useTranslation();
   const space = useSyncExternalStore(subscribeSpace, getSpaceSnapshot);
   const store = useSyncExternalStore(subscribeStore, getStoreSnapshot);
   const view = spaceView(space, store.limits);
@@ -73,16 +60,16 @@ export function SpaceNotices(): React.JSX.Element | null {
       return;
     }
     shown.current = view.failureSeq;
-    const { title, body } = FAILURES[view.failure];
-    const ok = { text: 'OK', onPress: () => dismiss('failure') };
+    const texts = FAILURES[view.failure];
+    const ok = { text: t('common.ok'), onPress: () => dismiss('failure') };
     Alert.alert(
-      title,
-      body,
+      t(`${texts}.title`),
+      t(`${texts}.body`),
       link === null
         ? [ok]
         : [
             {
-              text: OPEN_OPERATOR_WEBSITE,
+              text: t('space.operatorWebsite'),
               onPress: () => {
                 openOperatorWebsite(link);
                 dismiss('failure');
@@ -99,24 +86,21 @@ export function SpaceNotices(): React.JSX.Element | null {
   }
   const banners: { key: SpaceBanner; icon: 'store' | 'history'; text: string }[] = [];
   if (view.storeNearlyFull) {
-    const used: string[] = [];
-    if (view.storeMaxBytes > 0) {
-      used.push(`${formatSize(view.storeUsedBytes)} of ${formatSize(view.storeMaxBytes)}`);
-    }
-    if (view.storeMaxItems > 0) {
-      used.push(`${view.storeUsedItems} of ${plural(view.storeMaxItems, 'item', 'items')}`);
-    }
-    banners.push({
-      key: 'store',
-      icon: 'store',
-      text: `Your store is almost full (${used.join(', ')}). Delete some items, or ask your relay operator for more room.`,
-    });
+    const bytes = { used: view.storeUsedBytes, max: view.storeMaxBytes };
+    const items = { items: view.storeUsedItems, count: view.storeMaxItems };
+    const usage =
+      view.storeMaxItems <= 0
+        ? t('space.usageBytes', bytes)
+        : view.storeMaxBytes <= 0
+          ? t('space.usageItems', items)
+          : t('space.usageBoth', { ...bytes, ...items });
+    banners.push({ key: 'store', icon: 'store', text: t('space.nearlyFull', { usage }) });
   }
   if (view.evicted > 0) {
     banners.push({
       key: 'evicted',
       icon: 'history',
-      text: `History is full: the relay removed ${plural(view.evicted, 'older entry', 'older entries')} early to make room for new ones. Ask your relay operator for more room.`,
+      text: t('space.evicted', { count: view.evicted }),
     });
   }
   if (banners.length === 0) {
@@ -143,19 +127,19 @@ export function SpaceNotices(): React.JSX.Element | null {
             {link !== null && (
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel={OPEN_OPERATOR_WEBSITE}
+                accessibilityLabel={t('space.operatorWebsite')}
                 onPress={() => openOperatorWebsite(link)}
                 hitSlop={8}
               >
                 <Text style={{ color: colors.warn, fontWeight: '600', textDecorationLine: 'underline' }}>
-                  {OPEN_OPERATOR_WEBSITE}
+                  {t('space.operatorWebsite')}
                 </Text>
               </Pressable>
             )}
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel={t('common.close')}
             onPress={() => dismiss(b.key)}
             hitSlop={12}
           >

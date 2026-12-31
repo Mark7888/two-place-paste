@@ -12,16 +12,18 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { useSession } from './SessionContext';
-import { failureMessage } from './session';
+import { describeError } from './i18n/errors';
 import { dropExpiredJoins } from './sessionStore';
 import { Button, Notice, Sheet } from './ui';
 import { styles } from './theme';
 
 export function JoinRequestSheet(): React.JSX.Element | null {
   const session = useSession();
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,11 +55,11 @@ export function JoinRequestSheet(): React.JSX.Element | null {
         const device = await session.answerJoin(request, confirm);
         session.setNotice(
           device === null
-            ? 'The device was turned down. It got nothing from this group.'
-            : `${device.name} joined the group.`,
+            ? t('join.rejected')
+            : t('notice.deviceJoined', { name: device.name }),
         );
       } catch (err) {
-        setError(failureMessage(err));
+        setError(describeError(err));
       } finally {
         setBusy(false);
         session.refresh();
@@ -65,12 +67,18 @@ export function JoinRequestSheet(): React.JSX.Element | null {
     })();
   };
 
-  const name = request?.deviceName || 'A device';
+  const name = request?.deviceName ?? '';
   return (
     <Sheet
       visible
       dismissable={request === null}
-      title={request === null ? 'Pairing' : `${name} wants to join this group`}
+      title={
+        request === null
+          ? t('pairing.title')
+          : name !== ''
+            ? t('join.title', { name })
+            : t('join.titleUnnamed')
+      }
       // Closing is not an answer: the request stays until it gets one, or its
       // code runs out. Only an error can be closed.
       onClose={() => (request === null ? setError('') : undefined)}
@@ -78,12 +86,10 @@ export function JoinRequestSheet(): React.JSX.Element | null {
       {request !== null && (
         <>
           <Text style={styles.text}>
-            It used the pairing code this device showed. Adding it gives it the group key and
-            everything this group copies from now on.
+            {t('join.why')}
           </Text>
           <Text style={styles.muted}>
-            Check that this fingerprint is the one that device is showing. If it is not, turn it
-            down: something other than your device answered the code.
+            {t('join.check')}
           </Text>
           <Text style={styles.mono} selectable>
             {request.fingerprint}
@@ -95,14 +101,14 @@ export function JoinRequestSheet(): React.JSX.Element | null {
         {request !== null && (
           <>
             <Button
-              label={busy ? 'Adding…' : `Add ${request.deviceName}`}
+              label={busy ? t('common.adding') : t('common.addNamed', { name })}
               onPress={() => answer(true)}
               disabled={busy}
             />
-            <Button label="Turn it down" variant="secondary" onPress={() => answer(false)} disabled={busy} />
+            <Button label={t('join.reject')} variant="secondary" onPress={() => answer(false)} disabled={busy} />
           </>
         )}
-        {request === null && <Button label="Close" variant="secondary" onPress={() => setError('')} />}
+        {request === null && <Button label={t('common.close')} variant="secondary" onPress={() => setError('')} />}
       </View>
     </Sheet>
   );

@@ -10,6 +10,8 @@
  * store on. It is never written to disk: the items carry their keys.
  */
 
+import { t } from 'i18next';
+
 import {
   StoreIndex,
   hashHex,
@@ -25,7 +27,7 @@ import {
   type UploadBody,
 } from '../core';
 import { ErrorCode } from '../protocol/gen/tpp/v1/error';
-import { failureMessage } from './session';
+import { describeError, UserError } from './i18n/errors';
 import { noteStoreFailure } from './spaceState';
 
 /** StoreStatus is where the store is: not asked yet, being listed, off, listed, or failed. */
@@ -143,7 +145,7 @@ export function loadStore(client: Client, force = false): Promise<void> {
         status = 'off';
       } else {
         status = 'error';
-        error = failureMessage(err);
+        error = describeError(err);
       }
     } finally {
       loading = null;
@@ -168,11 +170,11 @@ export async function refreshLimits(client: Client): Promise<void> {
 }
 
 /** DuplicateError refuses a save whose body the store already holds, naming the items. */
-export class DuplicateError extends Error {
+export class DuplicateError extends UserError {
   readonly duplicates: StoreItem[];
 
   constructor(duplicates: StoreItem[]) {
-    super('The store already holds this content.');
+    super(t('store.duplicate'));
     this.name = 'DuplicateError';
     this.duplicates = duplicates;
   }
@@ -222,7 +224,7 @@ export async function editItem(client: Client, item: StoreItem, details: StoreDe
   } catch (err) {
     if (isCode(err, ErrorCode.ERROR_CODE_REVISION_CONFLICT)) {
       void loadStore(client, true);
-      throw new Error('Another device edited this item first. The list now shows its version.', { cause: err });
+      throw new UserError(t('store.editedElsewhere'), { cause: err });
     }
     throw err;
   }

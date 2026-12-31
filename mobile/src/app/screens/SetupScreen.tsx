@@ -30,6 +30,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { PermissionsAndroid, Platform, Text, TextInput, View } from 'react-native';
 import { Camera, CameraType } from 'react-native-camera-kit';
 import QRCode from 'react-native-qrcode-svg';
@@ -37,7 +38,9 @@ import QRCode from 'react-native-qrcode-svg';
 import type { Offer } from '../../core';
 import { classifyCode, fingerprint, isKind, pairingLink } from '../../core';
 import { useSession } from '../SessionContext';
-import { enterGroup, failureMessage } from '../session';
+import { describeError } from '../i18n/errors';
+import { clock } from '../i18n/format';
+import { enterGroup } from '../session';
 import { Button, Card, CopyButton, LinkButton, Notice, Screen } from '../ui';
 import { ParkedGroupList } from './GroupsScreen';
 import { useExpiry } from '../expiry';
@@ -45,6 +48,7 @@ import { colors, styles } from '../theme';
 
 export function SetupScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [typed, setTyped] = useState('');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,21 +99,21 @@ export function SetupScreen(): React.JSX.Element {
         const started = await client.startOffer(relayUrl);
         setOffer(started);
         setOk(true);
-        setMessage('Show this to a device that is already in the group.');
+        setMessage(t('setup.offer.shown'));
         started.accepted
           .then(() => {
-            setMessage('This device is now in the group. It starts empty by design.');
+            setMessage(t('results.groupJoined'));
             setOffer(null);
             session.refresh();
           })
           .catch((err: unknown) => {
             setOk(false);
-            setMessage(failureMessage(err));
+            setMessage(describeError(err));
             setOffer(null);
           });
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setBusy(false);
       }
@@ -130,14 +134,12 @@ export function SetupScreen(): React.JSX.Element {
           setJoining(true);
           // The other device's user confirms this phone before it hands the
           // key over (SPEC §3.2 step 4), so joining waits on a person.
-          setMessage(
-            `Waiting for the other device. Check that it shows this phone’s fingerprint: ${fingerprint(client.publicKey)}`,
-          );
+          setMessage(t('setup.waiting', { fingerprint: fingerprint(client.publicKey) }));
         }
         setMessage(await enterGroup(client, code));
       } catch (err) {
         setOk(isKind(err, 'join-cancelled'));
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setJoining(false);
         setBusy(false);
@@ -167,7 +169,7 @@ export function SetupScreen(): React.JSX.Element {
         const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
         if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
           setOk(false);
-          setMessage('Scanning needs the camera. You can paste the code instead.');
+          setMessage(t('pairing.cameraDenied'));
           return;
         }
       }
@@ -188,9 +190,9 @@ export function SetupScreen(): React.JSX.Element {
         />
         <View style={styles.content}>
           <Text style={styles.muted}>
-            Point the camera at a pairing code, or at the creation link on your relay’s admin page.
+            {t('setup.camera')}
           </Text>
-          <Button label="Cancel" variant="secondary" onPress={() => setScanning(false)} />
+          <Button label={t('common.cancel')} variant="secondary" onPress={() => setScanning(false)} />
         </View>
       </View>
     );
@@ -203,7 +205,7 @@ export function SetupScreen(): React.JSX.Element {
           <>
             {message !== '' && <Notice message={message} tone={ok ? 'ok' : 'error'} />}
             {joining && (
-              <Button label="Cancel" variant="secondary" onPress={() => session.client?.cancelJoin()} />
+              <Button label={t('common.cancel')} variant="secondary" onPress={() => session.client?.cancelJoin()} />
             )}
             {session.error !== '' && <Notice message={session.error} tone="error" />}
           </>
@@ -212,7 +214,7 @@ export function SetupScreen(): React.JSX.Element {
     >
       <Text style={styles.title}>TwoPlacePaste</Text>
       <Text style={styles.muted}>
-        This device is not in a group yet. Its keypair has been generated and stays on this phone.
+        {t('setup.why')}
       </Text>
 
       {/*
@@ -221,7 +223,7 @@ export function SetupScreen(): React.JSX.Element {
         offered here, so the user is never stuck with groups they cannot reach.
       */}
       {session.multiGroup && session.parkedGroups.length > 0 && (
-        <Card title="Your other groups">
+        <Card title={t('setup.otherGroups')}>
           <ParkedGroupList
             groups={session.parkedGroups}
             busy={busy}
@@ -233,23 +235,19 @@ export function SetupScreen(): React.JSX.Element {
         </Card>
       )}
 
-      <Card title="Join a group">
+      <Card title={t('setup.join.title')}>
         <Text style={styles.muted}>
-          On a device that is already in the group, open Pairing and show its code. Scan it, or
-          paste it below — both carry the same string. That device then asks its user to check
-          this phone’s fingerprint:
+          {t('setup.join.why')}
         </Text>
         <Text style={styles.mono} selectable>
           {fingerprint(session.client?.publicKey ?? new Uint8Array())}
         </Text>
-        <Button label="Scan a QR code" onPress={scan} disabled={busy} />
+        <Button label={t('setup.join.scan')} onPress={scan} disabled={busy} />
       </Card>
 
-      <Card title="Or show a code from this phone">
+      <Card title={t('setup.offer.title')}>
         <Text style={styles.muted}>
-          If the other device is the one that cannot scan — a desktop has no camera by design —
-          this phone can show the code instead. Type the relay’s address: this device does not know
-          it yet, and the code has to say where to find it.
+          {t('setup.offer.why')}
         </Text>
         <TextInput
           style={styles.input}
@@ -262,7 +260,7 @@ export function SetupScreen(): React.JSX.Element {
           keyboardType="url"
         />
         <Button
-          label={offer === null ? 'Show a code' : 'New code'}
+          label={offer === null ? t('setup.offer.show') : t('setup.offer.again')}
           variant="secondary"
           onPress={show}
           disabled={busy || relayUrl.trim() === ''}
@@ -291,22 +289,21 @@ export function SetupScreen(): React.JSX.Element {
             </Text>
             <CopyButton
               value={pairingLink(relayUrl, offer.code)}
-              label="Copy the code"
+              label={t('pairing.copyCode')}
               onResult={(text, good) => {
                 setOk(good);
                 setMessage(text);
               }}
             />
             {offerExpired ? (
-              <Text style={styles.expiredTag}>Expired — show a new code</Text>
+              <Text style={styles.expiredTag}>{t('pairing.expired')}</Text>
             ) : (
               <Text style={styles.muted}>
-                Valid until {offer.expiresAt.toLocaleTimeString()} · single use
+                {t('pairing.validUntil', { time: clock(offer.expiresAt) })}
               </Text>
             )}
             <Text style={styles.muted}>
-              The other device will ask its user to confirm this device’s name and fingerprint
-              before it adds anything. This device’s fingerprint is:
+              {t('setup.offer.note')}
             </Text>
             <Text style={styles.mono} selectable>
               {fingerprint(session.client?.publicKey ?? new Uint8Array())}
@@ -315,52 +312,50 @@ export function SetupScreen(): React.JSX.Element {
         )}
         {offer !== null && (
           <Button
-            label="Withdraw the code"
+            label={t('setup.offer.withdraw')}
             variant="secondary"
             onPress={() => {
               offer.cancel();
               setOffer(null);
-              setMessage('The code was withdrawn.');
+              setMessage(t('setup.offer.withdrawn'));
             }}
           />
         )}
       </Card>
 
-      <Card title="Create the first group">
+      <Card title={t('setup.create.title')}>
         <Text style={styles.muted}>
-          For the first device only. Sign in to your relay’s admin page and scan the creation link
-          it shows, with the same button above, or paste it below.
+          {t('setup.create.why')}
         </Text>
       </Card>
 
-      <Card title="Or paste a code">
+      <Card title={t('setup.paste.title')}>
         <Text style={styles.muted}>
-          A pairing code or a creation link. Which one it is, this screen works out for itself.
+          {t('setup.paste.why')}
         </Text>
         <TextInput
           style={styles.input}
           value={typed}
           onChangeText={setTyped}
-          placeholder="Pairing code, or https://relay.example.com/<token>"
+          placeholder={t('setup.paste.placeholder')}
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
           autoCorrect={false}
           multiline
         />
         <Button
-          label="Continue"
+          label={t('common.continue')}
           variant="secondary"
           onPress={() => submit(typed)}
           disabled={busy || typed.trim() === ''}
         />
       </Card>
 
-
       {session.demoAvailable && (
         <View style={{ alignItems: 'center', marginTop: 8 }}>
-          <LinkButton label="Try a demo" onPress={tryDemo} disabled={busy} />
+          <LinkButton label={t('setup.demo.start')} onPress={tryDemo} disabled={busy} />
           <Text style={[styles.small, { textAlign: 'center' }]}>
-            Simulated relay and devices. Nothing leaves this phone.
+            {t('setup.demo.why')}
           </Text>
         </View>
       )}

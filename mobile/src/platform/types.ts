@@ -317,8 +317,11 @@ export interface BackgroundPort {
    */
   progress(title: string, detail: string, done: number, total: number): void;
 
-  /** result says how upload `id` ended, in a notification of its own. A status, never content. */
-  result(id: number, ok: boolean, message: string): void;
+  /**
+   * result says how transfer `id` ended, in a notification of its own: `title`,
+   * and `message` under it when it is not empty. A status, never content.
+   */
+  result(id: number, ok: boolean, title: string, message: string): void;
 }
 
 /** NativeSealPort seals a staged file without it entering JavaScript. */
@@ -338,4 +341,23 @@ export interface NativeSealPort {
 
   /** openBytes opens ciphertext-with-tag in memory the way downloads are opened, for the self-test; it rejects what does not verify. */
   openBytes(key: Uint8Array, nonce: Uint8Array, aad: Uint8Array, sealed: Uint8Array): Promise<Uint8Array>;
+}
+
+/**
+ * PlatformErrorCode names the failures of a platform the user can do something
+ * about, so the app can word them. The native modules reject with the same
+ * codes (FileModule.kt); every other failure keeps its module's own code and an
+ * English message.
+ */
+export type PlatformErrorCode = 'tpp_no_app_open' | 'tpp_no_app_share' | 'tpp_storage_denied';
+
+/** PlatformError is such a failure noticed on this side of the bridge. */
+export class PlatformError extends Error {
+  constructor(
+    readonly code: PlatformErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'PlatformError';
+  }
 }

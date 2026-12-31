@@ -41,6 +41,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -63,14 +64,14 @@ import { SpaceNotices } from './SpaceNotices';
 
 type Tab = 'sync' | 'history' | 'store' | 'devices' | 'groups' | 'pairing' | 'settings';
 
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: 'sync', label: 'Sync', icon: 'sync' },
-  { id: 'history', label: 'History', icon: 'history' },
-  { id: 'store', label: 'Store', icon: 'store' },
-  { id: 'devices', label: 'Devices', icon: 'devices' },
-  { id: 'groups', label: 'Groups', icon: 'groups' },
-  { id: 'pairing', label: 'Pairing', icon: 'link' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
+const TABS: { id: Tab; icon: IconName }[] = [
+  { id: 'sync', icon: 'sync' },
+  { id: 'history', icon: 'history' },
+  { id: 'store', icon: 'store' },
+  { id: 'devices', icon: 'devices' },
+  { id: 'groups', icon: 'groups' },
+  { id: 'pairing', icon: 'link' },
+  { id: 'settings', icon: 'settings' },
 ];
 
 const SCREENS: Record<Tab, () => React.JSX.Element> = {
@@ -85,6 +86,7 @@ const SCREENS: Record<Tab, () => React.JSX.Element> = {
 
 function Shell(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [requested, setRequested] = useState<Tab>('sync');
   const insets = useSafeAreaInsets();
   const language = useLanguage();
@@ -135,8 +137,8 @@ function Shell(): React.JSX.Element {
   // Groups is a tab only while "Keep several groups" is on, and never in the
   // demo, whose client is not the device's. Turning the setting off while on
   // the tab lands on Sync, by the same rule as any tab that is not shown.
-  const tabs = TABS.filter((t) => t.id !== 'groups' || (session.multiGroup && !session.demo));
-  const active: Tab = tabs.some((t) => t.id === requested) ? requested : 'sync';
+  const tabs = TABS.filter((tab) => tab.id !== 'groups' || (session.multiGroup && !session.demo));
+  const active: Tab = tabs.some((tab) => tab.id === requested) ? requested : 'sync';
   const Screen = SCREENS[active];
 
   return (
@@ -147,7 +149,7 @@ function Shell(): React.JSX.Element {
       */}
       {session.demo && (
         <View style={styles.demoBanner} accessibilityRole="text">
-          <Text style={styles.demoBannerText}>Demo — nothing leaves this phone</Text>
+          <Text style={styles.demoBannerText}>{t('app.demoBanner')}</Text>
         </View>
       )}
       {/* Over every tab: running out of room is news wherever the user is. */}
@@ -168,11 +170,12 @@ function Shell(): React.JSX.Element {
       >
         {tabs.map((entry) => {
           const selected = entry.id === active;
+          const label = t(`app.tabs.${entry.id}`);
           return (
             <Pressable
               key={entry.id}
               accessibilityRole="tab"
-              accessibilityLabel={entry.label}
+              accessibilityLabel={label}
               accessibilityState={{ selected }}
               style={styles.tab}
               // A press that drifts a little is still a press: without this a
@@ -192,7 +195,7 @@ function Shell(): React.JSX.Element {
                 numberOfLines={1}
                 style={[styles.tabLabel, selected && styles.tabLabelActive]}
               >
-                {entry.label}
+                {label}
               </Text>
             </Pressable>
           );

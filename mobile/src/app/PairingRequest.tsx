@@ -15,17 +15,19 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import type { OfferAcceptance } from '../core';
 import { classifyCode } from '../core';
 import { useSession } from './SessionContext';
-import { failureMessage } from './session';
+import { describeError } from './i18n/errors';
 import { Button, Notice, Sheet } from './ui';
 import { styles } from './theme';
 
 export function PairingRequest(): React.JSX.Element | null {
   const session = useSession();
+  const { t } = useTranslation();
   const [pending, setPending] = useState<OfferAcceptance | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -50,7 +52,7 @@ export function PairingRequest(): React.JSX.Element | null {
     setDone('');
     if (classifyCode(code) !== 'offer-code') {
       setError(
-        'That code is not from a device waiting to join. On that device, open TwoPlacePaste and use “Show a code”.',
+        t('pairing.accept.notWaiting'),
       );
       return;
     }
@@ -59,7 +61,7 @@ export function PairingRequest(): React.JSX.Element | null {
       try {
         setPending(await client.prepareAcceptOffer(code));
       } catch (err) {
-        setError(failureMessage(err));
+        setError(describeError(err));
       } finally {
         setBusy(false);
       }
@@ -82,10 +84,10 @@ export function PairingRequest(): React.JSX.Element | null {
       try {
         const device = await pending.confirm();
         setPending(null);
-        setDone(`${device.name} was added to the group.`);
-        session.setNotice(`${device.name} joined the group.`);
+        setDone(t('pairing.added', { name: device.name }));
+        session.setNotice(t('notice.deviceJoined', { name: device.name }));
       } catch (err) {
-        setError(failureMessage(err));
+        setError(describeError(err));
       } finally {
         setBusy(false);
         session.refresh();
@@ -101,18 +103,16 @@ export function PairingRequest(): React.JSX.Element | null {
   return (
     <Sheet
       visible={visible}
-      title={pending === null ? 'Pairing' : `Add ${pending.deviceName} to this group?`}
+      title={pending === null ? t('pairing.title') : t('pairing.accept.confirmTitle', { name: pending.deviceName })}
       onClose={dismiss}
     >
       {pending !== null && (
         <>
           <Text style={styles.text}>
-            This gives that device the group key, and everything this group copies from now on. The
-            name above is whatever it calls itself; the fingerprint below is what actually
-            identifies it.
+            {t('pairing.accept.confirmWhy')}
           </Text>
           <Text style={styles.muted}>
-            Check that it matches the fingerprint that device is showing:
+            {t('pairing.accept.check')}
           </Text>
           <Text style={styles.mono} selectable>
             {pending.fingerprint}
@@ -124,13 +124,13 @@ export function PairingRequest(): React.JSX.Element | null {
       <View style={{ gap: 10 }}>
         {pending !== null && (
           <Button
-            label={busy ? 'Adding…' : `Add ${pending.deviceName}`}
+            label={busy ? t('common.adding') : t('common.addNamed', { name: pending.deviceName })}
             onPress={admit}
             disabled={busy}
           />
         )}
         <Button
-          label={pending === null ? 'Close' : 'Cancel'}
+          label={pending === null ? t('common.close') : t('common.cancel')}
           variant="secondary"
           onPress={dismiss}
           disabled={busy}

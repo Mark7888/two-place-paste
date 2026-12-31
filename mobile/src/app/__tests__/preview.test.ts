@@ -1,6 +1,5 @@
 import {
   describeHeader,
-  formatSize,
   headerPreviewable,
   isText,
   kindOf,
@@ -10,6 +9,7 @@ import {
   PREVIEW_CHARS,
   storeRoom,
 } from '../preview';
+import { formatSize } from '../i18n/format';
 import { utf8, type Item } from '../../core';
 
 function item(contentType: string, body: Uint8Array, filename = ''): Item {

@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">TwoPlacePaste</string>
-    <string name="tile_label">Paste sync</string>
+    <!-- The texts are generated from src/locales by locales.gradle. The name is the same in every language. -->
+    <string name="app_name" translatable="false">TwoPlacePaste</string>
 </resources>

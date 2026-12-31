@@ -44,6 +44,7 @@
     "@types/react": "~19.2.7",
     "babel-jest": "~30.2.0",
     "eslint": "~9.38.0",
+    "eslint-plugin-i18next": "~6.1.5",
     "eslint-plugin-react-hooks": "~7.1.1",
     "jest": "~30.2.0",
     "typescript": "~5.9.3",
