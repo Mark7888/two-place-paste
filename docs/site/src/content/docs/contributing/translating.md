@@ -7,8 +7,9 @@ The apps' texts are JSON files, one per language. Adding a language means adding
 changes, and the language pickers list whatever files there are.
 
 :::note
-Localization is being built in steps, and so far only the language screens read their text from
-these files. Everything else is still English in the code and moves over screen by screen.
+Localization is being built in steps. The desktop app's window reads all of its text from these
+files, except for messages from its background service. The tray menu and the Android app, apart from
+its language screens, are still English in the code and move over next.
 :::
 
 ## Where the files are
@@ -39,6 +40,10 @@ file lacks is shown in English.
 
 - Keep `{{placeholders}}` exactly as they are in English. They are replaced by a value, and you can
   move them to wherever your language needs them.
+- Some placeholders name a format, such as `{{size, bytes}}`. Keep that too: it turns the number into
+  "1.5 MB" in your language.
+- Keep tags such as `<strong>…</strong>` and `<name/>`. The first marks the words to emphasise, so put
+  it around the same words; the second is replaced by a name.
 - A text that depends on a number has one key per plural form: `files_one`, `files_other`. Use the
   forms your language needs, which can be more than English has (`_few`, `_many`) or fewer.
 - Leave a text out rather than guess. It is then shown in English and listed as missing.

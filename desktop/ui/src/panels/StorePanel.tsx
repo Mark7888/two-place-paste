@@ -1,4 +1,6 @@
+import { t as translate } from "i18next";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import {
   api,
   protectedEntry,
@@ -39,6 +41,7 @@ type Dialog =
   | null;
 
 export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent: ServiceEvent | null }) {
+  const { t } = useTranslation();
   const [view, setView] = useState<StoreView | null>(null);
   const [text, setText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -48,7 +51,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
   const [busyId, setBusyId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; name?: string } | null>(null);
   // An exported filter set being imported, in the filter editor, from here.
   const [filterImport, setFilterImport] = useState<{ itemId: string; settings: SettingsView } | null>(null);
   const seq = useRef(0);
@@ -96,7 +99,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       setError("");
       // A tag filter for a tag nobody carries any more matches nothing.
       setTags((cur) => {
-        const next = cur.filter((t) => v.tags.some((x) => x.tag === t));
+        const next = cur.filter((tag) => v.tags.some((x) => x.tag === tag));
         return next.length === cur.length ? cur : next;
       });
     } catch (err) {
@@ -168,7 +171,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       clip = undefined;
     }
     if (clip?.available && clip.empty) {
-      setError("The clipboard is empty. Copy something first.");
+      setError(t("store.clipboardEmpty"));
       return;
     }
     // A protected entry is asked about before the form: there is no point
@@ -193,12 +196,12 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
   const pickFile = (file: File) => {
     setNotice("");
     if (file.size === 0) {
-      setError("That file is empty.");
+      setError(t("store.fileEmpty"));
       return;
     }
     const room = view?.limits?.available_bytes;
     if (room !== undefined && file.size > room) {
-      setError(`That file is ${bytes(file.size)}; the store has room for ${bytes(room)}.`);
+      setError(t("store.fileTooLarge", { size: file.size, room }));
       return;
     }
     setError("");
@@ -216,28 +219,25 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       a.click();
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      return `saved “${item.name}” as ${a.download}`;
+      return t("store.savedAsFile", { name: item.name, file: a.download });
     });
 
   if (!inGroup) {
     return (
       <>
-        <h1>Store</h1>
-        <div className="empty">This device is not in a group yet.</div>
+        <h1>{t("store.title")}</h1>
+        <div className="empty">{t("common.notInGroup")}</div>
       </>
     );
   }
 
-  const knownTags = view?.tags.map((t) => t.tag) ?? [];
+  const knownTags = view?.tags.map((x) => x.tag) ?? [];
   const limits = view?.limits;
 
   return (
     <>
-      <h1>Store</h1>
-      <p className="lede">
-        What the group keeps on purpose. Items do not expire: they stay until a device deletes them.
-        Like the history, they are encrypted here — the relay cannot read a name, a tag or a byte.
-      </p>
+      <h1>{t("store.title")}</h1>
+      <p className="lede">{t("store.why")}</p>
 
       {error ? (
         <div className="notice error">
@@ -255,13 +255,10 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       {view === null ? (
         <div className="row">
           <span className="spinner" />
-          <span className="muted">Opening the store…</span>
+          <span className="muted">{t("store.opening")}</span>
         </div>
       ) : !view.enabled ? (
-        <div className="empty">
-          The server admin has not turned the store on for this group. Ask them to, from the
-          group&apos;s page in the admin screens.
-        </div>
+        <div className="empty">{t("store.notEnabled")}</div>
       ) : (
         <>
           {limits ? <SpaceBar limits={limits} /> : null}
@@ -272,34 +269,34 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
             <input
               type="text"
               className="grow"
-              placeholder="Search names and descriptions"
-              aria-label="Search the store"
+              placeholder={t("store.searchPlaceholder")}
+              aria-label={t("store.searchLabel")}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
-            <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as StoreSort)}>
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="name">Name, A to Z</option>
-              <option value="name_desc">Name, Z to A</option>
-              <option value="largest">Largest first</option>
-              <option value="smallest">Smallest first</option>
+            <select aria-label={t("store.sortLabel")} value={sort} onChange={(e) => setSort(e.target.value as StoreSort)}>
+              <option value="newest">{t("store.sort.newest")}</option>
+              <option value="oldest">{t("store.sort.oldest")}</option>
+              <option value="name">{t("store.sort.name")}</option>
+              <option value="name_desc">{t("store.sort.nameDesc")}</option>
+              <option value="largest">{t("store.sort.largest")}</option>
+              <option value="smallest">{t("store.sort.smallest")}</option>
             </select>
           </div>
           {view.tags.length ? (
-            <div className="chips" role="group" aria-label="Filter by tag">
-              {view.tags.map((t) => {
-                const on = tags.includes(t.tag);
+            <div className="chips" role="group" aria-label={t("store.filterByTag")}>
+              {view.tags.map((entry) => {
+                const on = tags.includes(entry.tag);
                 return (
                   <button
-                    key={t.tag}
+                    key={entry.tag}
                     type="button"
                     className={`chip${on ? " on" : ""}`}
                     aria-pressed={on}
-                    onClick={() => setTags(on ? tags.filter((x) => x !== t.tag) : [...tags, t.tag])}
+                    onClick={() => setTags(on ? tags.filter((x) => x !== entry.tag) : [...tags, entry.tag])}
                   >
                     <Icon name="tag" size={12} />
-                    {t.tag} <span className="count">{t.count}</span>
+                    {entry.tag} <span className="count">{entry.count}</span>
                   </button>
                 );
               })}
@@ -307,12 +304,9 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
           ) : null}
 
           {view.total === 0 ? (
-            <div className="empty">
-              Nothing saved yet. Save the clipboard, drop a file above, or use “Save to store” on an
-              entry in the History.
-            </div>
+            <div className="empty">{t("store.empty")}</div>
           ) : view.items.length === 0 ? (
-            <div className="empty">No item matches.</div>
+            <div className="empty">{t("store.noMatch")}</div>
           ) : (
             <div className="list">
               {view.items.map((item) => {
@@ -338,9 +332,9 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                         </div>
                         {item.tags.length ? (
                           <div className="chips small">
-                            {item.tags.map((t) => (
-                              <span key={t} className="chip">
-                                {t}
+                            {item.tags.map((tag) => (
+                              <span key={tag} className="chip">
+                                {tag}
                               </span>
                             ))}
                           </div>
@@ -361,7 +355,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                                 transition: "transform 120ms",
                               }}
                             />
-                            {expanded ? "Hide" : "Preview"}
+                            {expanded ? t("common.hide") : t("common.preview")}
                           </button>
                         ) : null}
                         <button
@@ -372,12 +366,12 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                           }
                         >
                           {busyId === item.id ? <span className="spinner" /> : <Icon name="copy" size={15} />}
-                          Copy
+                          {t("common.copy")}
                         </button>
                         <button
                           className="icon-button"
-                          title="Save as file"
-                          aria-label={`Save ${item.name} as a file`}
+                          title={t("store.saveAsFile")}
+                          aria-label={t("store.saveAsFileNamed", { name: item.name })}
                           disabled={busyId !== null}
                           onClick={() => void saveAsFile(item)}
                         >
@@ -385,16 +379,16 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                         </button>
                         <button
                           className="icon-button"
-                          title="Edit"
-                          aria-label={`Edit ${item.name}`}
+                          title={t("store.edit")}
+                          aria-label={t("store.editNamed", { name: item.name })}
                           onClick={() => setDialog({ kind: "edit", item })}
                         >
                           <Icon name="edit" size={16} />
                         </button>
                         <button
                           className="icon-button danger"
-                          title="Delete"
-                          aria-label={`Delete ${item.name}`}
+                          title={t("common.delete")}
+                          aria-label={t("store.deleteNamed", { name: item.name })}
                           onClick={() => setDeleting({ id: item.id, name: item.name })}
                         >
                           <Icon name="trash" size={16} />
@@ -406,7 +400,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                         {!preview ? (
                           <div className="row">
                             <span className="spinner" />
-                            <span className="muted small">Decrypting…</span>
+                            <span className="muted small">{t("common.decrypting")}</span>
                           </div>
                         ) : "error" in preview ? (
                           <div className="notice error">
@@ -425,7 +419,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                                   onClick={() => void importFilters(item.id)}
                                 >
                                   <Icon name="download" size={14} />
-                                  Import filters…
+                                  {t("store.importFilters")}
                                 </button>
                               ) : undefined
                             }
@@ -441,22 +435,22 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
 
           {view.unreadable.length ? (
             <section className="group" style={{ marginTop: "1.5rem" }}>
-              <h2>Items this device cannot open</h2>
+              <h2>{t("store.unreadableTitle")}</h2>
               <div className="list">
                 {view.unreadable.map((u) => (
                   <div key={u.id} className="item">
                     <Icon name="alert" size={18} />
                     <div className="body">
-                      <div className="title">Saved {when(u.saved_at)}</div>
+                      <div className="title">{t("store.unreadableSaved", { when: when(u.saved_at) })}</div>
                       <div className="muted small">{u.reason}</div>
                     </div>
                     <div className="actions">
                       <button
                         className="action small danger"
-                        onClick={() => setDeleting({ id: u.id, name: "this unreadable item" })}
+                        onClick={() => setDeleting({ id: u.id })}
                       >
                         <Icon name="trash" size={15} />
-                        Delete
+                        {t("common.delete")}
                       </button>
                     </div>
                   </div>
@@ -473,18 +467,18 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
           settings={filterImport.settings}
           importFrom={filterImport.itemId}
           onClose={() => setFilterImport(null)}
-          onSaved={() => setNotice("Saved the imported filters. They apply on this device from now on.")}
+          onSaved={() => setNotice(t("store.filtersImported"))}
         />
       ) : null}
 
       <StoreDialog
         open={dialog !== null}
-        title={dialog?.kind === "edit" ? "Edit item" : "Save to store"}
+        title={dialog?.kind === "edit" ? t("store.form.editTitle") : t("common.saveToStore")}
         what={
           dialog?.kind === "clipboard"
             ? clipboardWhat(dialog.clip)
             : dialog?.kind === "file"
-              ? `${dialog.file.name} (${bytes(dialog.file.size)})`
+              ? t("store.form.savingFile", { name: dialog.file.name, size: dialog.file.size })
               : undefined
         }
         available={dialog?.kind === "edit" ? undefined : storeRoom(limits)}
@@ -497,18 +491,18 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
         }
         initialGuard={dialog?.kind === "clipboard" ? dialog.guard : undefined}
         knownTags={knownTags}
-        saveLabel={dialog?.kind === "edit" ? "Save changes" : "Save"}
+        saveLabel={dialog?.kind === "edit" ? t("store.form.saveChanges") : undefined}
         onClose={() => setDialog(null)}
         onSubmit={async (details, allowDuplicate, planId) => {
           if (dialog?.kind === "edit") {
             const it = await api.editStoreItem(dialog.item.id, details);
-            return `saved the changes to “${it.name}”`;
+            return t("store.savedChanges", { name: it.name });
           }
           const it =
             dialog?.kind === "file"
               ? await api.uploadToStore(dialog.file, details, allowDuplicate)
               : await api.saveToStore({ source: "clipboard" }, details, allowDuplicate, planId);
-          return `saved “${it.name}” to the store`;
+          return t("common.savedToStore", { name: it.name });
         }}
         onDone={(message) => {
           setDialog(null);
@@ -520,12 +514,12 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
 
       <Modal
         open={deleting !== null}
-        title="Delete from the store?"
+        title={t("store.delete.title")}
         onClose={() => setDeleting(null)}
         footer={
           <>
             <button type="button" className="action" onClick={() => setDeleting(null)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               type="button"
@@ -538,18 +532,19 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                 void run(target.id, async () => {
                   await api.deleteStoreItem(target.id);
                   await load();
-                  return `deleted ${target.name === "this unreadable item" ? "the item" : `“${target.name}”`}`;
+                  return target.name === undefined ? t("store.deleted") : t("store.deletedNamed", { name: target.name });
                 });
               }}
             >
-              Delete
+              {t("common.delete")}
             </button>
           </>
         }
       >
         <p>
-          {deleting ? <>“{deleting.name}” is deleted for every device of the group. </> : null}
-          This cannot be undone.
+          {deleting?.name === undefined
+            ? t("store.delete.body")
+            : t("store.delete.bodyNamed", { name: deleting.name })}
         </p>
       </Modal>
     </>
@@ -558,16 +553,24 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
 
 /** SpaceBar is the store's room: bytes and items used against the limits. */
 function SpaceBar({ limits }: { limits: NonNullable<StoreView["limits"]> }) {
+  const { t } = useTranslation();
   const pct = limits.max_bytes > 0 ? Math.min(100, (limits.used_bytes / limits.max_bytes) * 100) : 0;
   return (
     <div className="space-bar">
       <div className="spread small">
         <span>
-          {bytes(limits.used_bytes)}
-          <span className="muted"> of {limits.max_bytes > 0 ? bytes(limits.max_bytes) : "no limit"}</span>
+          <Trans
+            i18nKey={limits.max_bytes > 0 ? "store.space.used" : "store.space.usedNoLimit"}
+            components={{ muted: <span className="muted" /> }}
+            values={{ used: limits.used_bytes, max: limits.max_bytes }}
+          />
         </span>
         <span className="muted">
-          {limits.used_items} of {limits.max_items} items · {bytes(limits.available_bytes)} free for one item
+          {t("store.space.items", {
+            used: limits.used_items,
+            count: limits.max_items,
+            free: limits.available_bytes,
+          })}
         </span>
       </div>
       {limits.max_bytes > 0 ? (
@@ -585,6 +588,7 @@ function SpaceBar({ limits }: { limits: NonNullable<StoreView["limits"]> }) {
  * drop, so there is no dialog to open first.
  */
 function AddZone({ onClipboard, onFile }: { onClipboard: () => void; onFile: (file: File) => void }) {
+  const { t } = useTranslation();
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
 
@@ -612,17 +616,17 @@ function AddZone({ onClipboard, onFile }: { onClipboard: () => void; onFile: (fi
     >
       <Icon name="upload" size={22} />
       <div className="add-zone-text">
-        <strong>{over ? "Drop to save it to the store" : "Drop a file here to save it"}</strong>
-        <span className="small">or save what is on the clipboard</span>
+        <strong>{over ? t("store.add.dropOver") : t("store.add.drop")}</strong>
+        <span className="small">{t("store.add.or")}</span>
       </div>
       <div className="add-zone-actions">
         <button type="button" className="action primary" onClick={onClipboard}>
           <Icon name="copy" size={15} />
-          Save clipboard
+          {t("store.add.clipboard")}
         </button>
         <button type="button" className="action" onClick={() => input.current?.click()}>
           <Icon name="upload" size={15} />
-          Upload a file…
+          {t("store.add.file")}
         </button>
       </div>
       <input
@@ -639,13 +643,15 @@ function AddZone({ onClipboard, onFile }: { onClipboard: () => void; onFile: (fi
   );
 }
 
-/** clipboardWhat says what Save clipboard is about to save: the copied
- *  file by name, else the kind of thing on the clipboard. */
+/** clipboardWhat says what Save clipboard is saving: the copied file by
+ *  name, else the kind of thing on the clipboard. */
 function clipboardWhat(clip?: ClipboardView): string {
-  if (!clip || clip.empty || clip.error) return "what is on the clipboard";
-  if (clip.filename) return `${clip.filename} (${bytes(clip.bytes)}) from the clipboard`;
-  const what = clip.kind === "image" ? "the image" : clip.kind === "text" ? "the text" : "what is";
-  return `${what} on the clipboard (${bytes(clip.bytes)})`;
+  if (!clip || clip.empty || clip.error) return translate("store.form.savingClipboard");
+  const size = clip.bytes;
+  if (clip.filename) return translate("store.form.savingClipboardFile", { name: clip.filename, size });
+  if (clip.kind === "image") return translate("store.form.savingClipboardImage", { size });
+  if (clip.kind === "text") return translate("store.form.savingClipboardText", { size });
+  return translate("store.form.savingClipboardOther", { size });
 }
 
 /** fileName is what Save as file calls an item: its own filename, else its

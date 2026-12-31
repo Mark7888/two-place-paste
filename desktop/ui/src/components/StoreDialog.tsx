@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ApiError,
   protectedEntry,
@@ -26,7 +27,7 @@ import {
   type StoreItemView,
   type StoreLimitsView,
 } from "../api";
-import { bytes, when } from "../format";
+import { lowerFirst, when } from "../format";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
@@ -41,14 +42,14 @@ export function StoreDialog({
   initialGuard,
   knownTags,
   available,
-  saveLabel = "Save",
+  saveLabel,
   onSubmit,
   onDone,
   onClose,
 }: {
   open: boolean;
   title: string;
-  /** What is being saved, in a few words: "the clipboard", "report.pdf". */
+  /** What is being saved, as a line of its own: "Saving report.pdf (2.0 KB)". */
   what?: string;
   initial: StoreDetails;
   /** A protected-entry question to ask before the form, from the Store
@@ -58,6 +59,7 @@ export function StoreDialog({
   knownTags: string[];
   /** Room left in the store, to show; undefined when not known. */
   available?: number;
+  /** The save button's text, when it is not just "Save". */
   saveLabel?: string;
   /** Sends the save or edit. allowDuplicate is the "Save anyway" answer to a
    *  duplicate; planId confirms a protected clipboard. */
@@ -66,6 +68,7 @@ export function StoreDialog({
   onDone: (message: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
   const [tags, setTags] = useState<string[]>(initial.tags);
@@ -103,22 +106,22 @@ export function StoreDialog({
   }, [open]);
 
   const addTag = (raw: string) => {
-    const t = raw.trim();
-    if (!t) return;
-    if (tags.includes(t)) {
+    const tag = raw.trim();
+    if (!tag) return;
+    if (tags.includes(tag)) {
       setTagDraft("");
       return;
     }
     if (tags.length >= storeLimits.tags) {
-      setError(`An item carries at most ${storeLimits.tags} tags.`);
+      setError(t("store.form.tooManyTags", { count: storeLimits.tags }));
       return;
     }
-    if (utf8(t) > storeLimits.tag) {
-      setError(`A tag is at most ${storeLimits.tag} bytes.`);
+    if (utf8(tag) > storeLimits.tag) {
+      setError(t("store.form.tagTooLong", { count: storeLimits.tag }));
       return;
     }
     setError("");
-    setTags([...tags, t]);
+    setTags([...tags, tag]);
     setTagDraft("");
   };
 
@@ -162,7 +165,7 @@ export function StoreDialog({
     }
   };
 
-  const suggestions = knownTags.filter((t) => !tags.includes(t));
+  const suggestions = knownTags.filter((tag) => !tags.includes(tag));
 
   return (
     <Modal
@@ -179,7 +182,7 @@ export function StoreDialog({
               disabled={busy}
               onClick={() => (beforeForm ? onClose() : setGuarded(null))}
             >
-              {beforeForm ? "Cancel" : "Back"}
+              {beforeForm ? t("common.cancel") : t("common.back")}
             </button>
             <button
               type="button"
@@ -197,23 +200,23 @@ export function StoreDialog({
               }}
             >
               {busy ? <span className="spinner" /> : null}
-              {beforeForm ? "Continue" : "Save anyway"}
+              {beforeForm ? t("common.continue") : t("common.saveAnyway")}
             </button>
           </>
         ) : duplicates ? (
           <>
             <button type="button" className="action" disabled={busy} onClick={() => setDuplicates(null)}>
-              Back
+              {t("common.back")}
             </button>
             <button type="button" className="action primary" disabled={busy} onClick={() => void submit(true)}>
               {busy ? <span className="spinner" /> : null}
-              Save anyway
+              {t("common.saveAnyway")}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="action" disabled={busy} onClick={onClose}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               type="button"
@@ -222,7 +225,7 @@ export function StoreDialog({
               onClick={() => void submit(false)}
             >
               {busy ? <span className="spinner" /> : null}
-              {saveLabel}
+              {saveLabel ?? t("common.save")}
             </button>
           </>
         )
@@ -232,26 +235,23 @@ export function StoreDialog({
         <div className="notice warn">
           <Icon name="lock" />
           <span>
-            This is a protected entry{guarded.reason ? <> — {guarded.reason.charAt(0).toLowerCase() + guarded.reason.slice(1)}</> : null}.
-            The store keeps it until someone deletes it, and every device in the group can open it.
-            Save it anyway?
+            {guarded.reason
+              ? t("store.form.guardReason", { reason: lowerFirst(guarded.reason) })
+              : t("store.form.guard")}
           </span>
         </div>
       ) : duplicates ? (
         <div className="stack">
           <div className="notice warn">
             <Icon name="alert" />
-            <span>
-              The store already holds this content. Save it again anyway — under another name, say —
-              or go back.
-            </span>
+            <span>{t("store.form.duplicate")}</span>
           </div>
           <div className="list">
             {duplicates.map((d) => (
               <div key={d.id} className="item">
                 <div className="body">
                   <div className="title">{d.name}</div>
-                  <div className="muted small">saved {when(d.saved_at)}</div>
+                  <div className="muted small">{t("store.form.duplicateSaved", { when: when(d.saved_at) })}</div>
                 </div>
               </div>
             ))}
@@ -267,8 +267,8 @@ export function StoreDialog({
         >
           {what ? (
             <p className="muted small">
-              Saving {what}
-              {available !== undefined ? ` · ${bytes(available)} left in the store` : ""}
+              {what}
+              {available !== undefined ? ` · ${t("store.form.roomLeft", { size: available })}` : ""}
             </p>
           ) : null}
           {error ? (
@@ -278,7 +278,7 @@ export function StoreDialog({
             </div>
           ) : null}
           <label className="field">
-            <span className="label">Name</span>
+            <span className="label">{t("common.name")}</span>
             <input
               type="text"
               value={name}
@@ -291,7 +291,7 @@ export function StoreDialog({
             </span>
           </label>
           <label className="field">
-            <span className="label">Description</span>
+            <span className="label">{t("store.form.description")}</span>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -302,15 +302,15 @@ export function StoreDialog({
             </span>
           </label>
           <div className="field">
-            <span className="label">Tags</span>
+            <span className="label">{t("store.form.tags")}</span>
             <div className="tag-input">
-              {tags.map((t) => (
-                <span key={t} className="chip on">
-                  {t}
+              {tags.map((tag) => (
+                <span key={tag} className="chip on">
+                  {tag}
                   <button
                     type="button"
-                    aria-label={`Remove the tag ${t}`}
-                    onClick={() => setTags(tags.filter((x) => x !== t))}
+                    aria-label={t("store.form.removeTag", { tag })}
+                    onClick={() => setTags(tags.filter((x) => x !== tag))}
                   >
                     <Icon name="close" size={12} />
                   </button>
@@ -320,14 +320,14 @@ export function StoreDialog({
                 type="text"
                 value={tagDraft}
                 list={listId}
-                placeholder={tags.length ? "" : "Type a tag and press Enter"}
+                placeholder={tags.length ? "" : t("store.form.tagPlaceholder")}
                 onChange={(e) => setTagDraft(e.target.value)}
                 onKeyDown={onTagKey}
                 onBlur={() => addTag(tagDraft)}
               />
               <datalist id={listId}>
-                {suggestions.map((t) => (
-                  <option key={t} value={t} />
+                {suggestions.map((tag) => (
+                  <option key={tag} value={tag} />
                 ))}
               </datalist>
             </div>

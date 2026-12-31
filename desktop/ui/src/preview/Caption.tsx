@@ -7,7 +7,7 @@ import { bytes } from "../format";
 export function Caption({ preview, note, action }: { preview: EntryPreview; note?: string; action?: ReactNode }) {
   const text = (
     <p className="muted small">
-      {note}
+      {note ? `${note} · ` : null}
       {preview.format || preview.content_type} · {bytes(preview.bytes)}
     </p>
   );

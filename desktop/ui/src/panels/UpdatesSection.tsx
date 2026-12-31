@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import {
   api,
   type InstallRequest,
@@ -11,7 +12,7 @@ import {
 } from "../api";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
-import { bytes, relative, when } from "../format";
+import { day, daysLeft, relative, when } from "../format";
 
 // A build's stamp is seconds since this instant (scripts/version.sh).
 const STAMP_EPOCH = Date.UTC(2025, 0, 1);
@@ -35,11 +36,7 @@ function commitSuffix(version: string, sha?: string): string {
   return c && !version.includes(c) ? ` · ${c}` : "";
 }
 
-const channels = [
-  { id: "stable", label: "Stable", why: "releases" },
-  { id: "beta", label: "Beta", why: "the main branch's newest build" },
-  { id: "nightly", label: "Nightly", why: "a commit you choose" },
-] as const;
+const channels = ["stable", "beta", "nightly"] as const;
 
 const busyStates = new Set(["checking", "downloading", "installing", "restarting"]);
 
@@ -62,6 +59,7 @@ export function UpdatesSection({
   onPatch: (patch: SettingsPatch) => Promise<boolean>;
   lastEvent: ServiceEvent | null;
 }) {
+  const { t } = useTranslation();
   const [view, setView] = useState<UpdateView | null>(null);
   const [error, setError] = useState("");
   const [commit, setCommit] = useState(settings.nightly_commit);
@@ -123,7 +121,7 @@ export function UpdatesSection({
   if (!view) {
     return (
       <section className="group" id="updates">
-        <h2>Updates</h2>
+        <h2>{t("updates.title")}</h2>
         {error ? (
           <div className="notice error">
             <Icon name="alert" />
@@ -132,7 +130,7 @@ export function UpdatesSection({
         ) : (
           <div className="row">
             <span className="spinner" />
-            <span className="muted">Loading…</span>
+            <span className="muted">{t("common.loading")}</span>
           </div>
         )}
       </section>
@@ -145,30 +143,30 @@ export function UpdatesSection({
 
   return (
     <section className="group" id="updates">
-      <h2>Updates</h2>
+      <h2>{t("updates.title")}</h2>
       <div className="card stack" style={{ gap: "1rem" }}>
         <dl className="facts">
-          <dt>Version</dt>
+          <dt>{t("updates.version")}</dt>
           <dd>
             {view.current.version}
             <span className="muted mono">{commitSuffix(view.current.version, view.current.commit)}</span>
           </dd>
-          <dt>Built</dt>
-          <dd>{builtAt(view.current.stamp) ? when(builtAt(view.current.stamp)) : "locally"}</dd>
-          <dt>Last checked</dt>
+          <dt>{t("updates.built")}</dt>
+          <dd>{builtAt(view.current.stamp) ? when(builtAt(view.current.stamp)) : t("updates.builtLocally")}</dd>
+          <dt>{t("updates.lastChecked")}</dt>
           <dd>{relative(view.last_checked)}</dd>
         </dl>
 
         <label className="field" style={{ maxWidth: "22rem" }}>
-          <span className="label">Channel</span>
+          <span className="label">{t("updates.channel")}</span>
           <select
             value={settings.update_channel}
             disabled={busy}
             onChange={(e) => void onPatch({ update_channel: e.target.value as SettingsView["update_channel"] })}
           >
             {channels.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label} — {c.why}
+              <option key={c} value={c}>
+                {t(`updates.channels.${c}`)}
               </option>
             ))}
           </select>
@@ -178,7 +176,7 @@ export function UpdatesSection({
           <>
             <div className="inline-form">
               <label className="field">
-                <span className="label">Commit</span>
+                <span className="label">{t("updates.commit")}</span>
                 <input
                   type="text"
                   className="mono"
@@ -199,13 +197,10 @@ export function UpdatesSection({
                   })()
                 }
               >
-                Use this commit
+                {t("updates.useCommit")}
               </button>
             </div>
-            <p className="muted small">
-              Installs that commit&apos;s build and never updates on its own. Builds exist for commits
-              on the main branch and the latest commit of each pull request.
-            </p>
+            <p className="muted small">{t("updates.commitWhy")}</p>
             <TokenControls view={view} onView={setView} disabled={busy} />
           </>
         ) : null}
@@ -218,12 +213,8 @@ export function UpdatesSection({
             onChange={(e) => void onPatch({ auto_update: e.target.checked })}
           />
           <span className="text">
-            <strong>Install updates automatically</strong>
-            <span className="why">
-              {nightly
-                ? "Nightly installs only the commit you choose."
-                : "Checks every few hours and installs while the computer is idle. Off by default."}
-            </span>
+            <strong>{t("updates.auto")}</strong>
+            <span className="why">{nightly ? t("updates.autoNightly") : t("updates.autoWhy")}</span>
           </span>
         </label>
 
@@ -244,14 +235,14 @@ export function UpdatesSection({
         {!view.can_install && view.cannot_install ? (
           <div className="notice info">
             <Icon name="info" />
-            <span>Updates cannot be installed here: {view.cannot_install}.</span>
+            <span>{t("updates.cannotInstall", { reason: view.cannot_install })}</span>
           </div>
         ) : null}
 
         <div className="row" style={{ gap: "0.5rem", flexWrap: "wrap" }}>
           <button className="action" disabled={busy} onClick={() => void run(api.checkUpdate)}>
             {view.state === "checking" ? <span className="spinner" /> : <Icon name="refresh" size={15} />}
-            Check now
+            {t("updates.checkNow")}
           </button>
           {view.previous ? (
             <button
@@ -259,7 +250,7 @@ export function UpdatesSection({
               disabled={busy || !view.can_install}
               onClick={() => void run(api.rollbackUpdate)}
             >
-              Roll back to {view.previous.version}
+              {t("updates.rollBack", { version: view.previous.version })}
             </button>
           ) : null}
         </div>
@@ -267,13 +258,13 @@ export function UpdatesSection({
 
       <Modal
         open={confirming !== null}
-        title={confirming?.needs_confirmation ? "Install an unsigned build?" : "Install an older build?"}
+        title={confirming?.needs_confirmation ? t("updates.confirm.unsignedTitle") : t("updates.confirm.olderTitle")}
         onClose={() => setConfirming(null)}
         wide={confirming?.needs_confirmation}
         footer={
           <>
             <button className="action" onClick={() => setConfirming(null)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               className={confirming?.needs_confirmation ? "action solid-danger" : "action primary"}
@@ -284,7 +275,7 @@ export function UpdatesSection({
                 })
               }
             >
-              {confirming?.needs_confirmation ? "Install this commit" : "Install anyway"}
+              {confirming?.needs_confirmation ? t("updates.confirm.installCommit") : t("updates.confirm.installAnyway")}
             </button>
           </>
         }
@@ -312,11 +303,12 @@ function TokenControls({
   onView: (v: UpdateView) => void;
   disabled: boolean;
 }) {
+  const { t } = useTranslation();
   const [token, setToken] = useState("");
   const [replacing, setReplacing] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const t = view.token;
+  const current = view.token;
 
   const save = async () => {
     setError("");
@@ -341,25 +333,27 @@ function TokenControls({
     }
   };
 
-  const left = t.expires_at !== undefined ? new Date(t.expires_at).getTime() - Date.now() : Infinity;
+  const left = current.expires_at !== undefined ? new Date(current.expires_at).getTime() - Date.now() : Infinity;
   const expired = left <= 0;
   const expiresSoon = !expired && left < 14 * 86_400_000;
 
   return (
     <div className="stack" style={{ gap: "0.6rem" }}>
-      {t.set && !replacing ? (
+      {current.set && !replacing ? (
         <div className="row" style={{ gap: "0.5rem", flexWrap: "wrap" }}>
           <span>
-            GitHub token {t.source === "environment" ? "from TPP_DESKTOP_GITHUB_TOKEN" : "saved"}
-            <TokenExpiry token={t} />.
+            {current.source === "environment"
+              ? t("updates.token.fromEnvironment", { variable: "TPP_DESKTOP_GITHUB_TOKEN" })
+              : t("updates.token.saved")}
+            <TokenExpiry token={current} />
           </span>
-          {t.source === "keystore" ? (
+          {current.source === "keystore" ? (
             <>
               <button className="action" disabled={disabled} onClick={() => setReplacing(true)}>
-                Replace
+                {t("updates.token.replace")}
               </button>
               <button className="action" disabled={disabled} onClick={() => void remove()}>
-                Remove
+                {t("common.remove")}
               </button>
             </>
           ) : null}
@@ -368,7 +362,7 @@ function TokenControls({
         <>
           <div className="inline-form">
             <label className="field">
-              <span className="label">GitHub token</span>
+              <span className="label">{t("updates.token.label")}</span>
               <input
                 type="password"
                 value={token}
@@ -380,38 +374,36 @@ function TokenControls({
             </label>
             <button className="action" disabled={disabled || saving || token === ""} onClick={() => void save()}>
               {saving ? <span className="spinner" /> : null}
-              Save token
+              {t("updates.token.save")}
             </button>
             {replacing ? (
               <button className="action" onClick={() => setReplacing(false)}>
-                Cancel
+                {t("common.cancel")}
               </button>
             ) : null}
           </div>
           <p className="muted small">
-            Nightly downloads builds from GitHub Actions, which needs a token.{" "}
-            <a href={NEW_TOKEN_URL} target="_blank" rel="noreferrer">
-              Create a fine-grained token
-            </a>{" "}
-            with access to only Mark7888/two-place-paste and the Actions: Read-only permission. It is
-            kept in this computer&apos;s keychain and never shown again.
+            <Trans
+              i18nKey="updates.token.why"
+              components={{ create: <a href={NEW_TOKEN_URL} target="_blank" rel="noreferrer" /> }}
+            />
           </p>
         </>
       )}
-      {t.invalid ? (
+      {current.invalid ? (
         <div className="notice warn">
           <Icon name="alert" />
-          <span>GitHub rejected the saved token. Replace it to use Nightly.</span>
+          <span>{t("updates.token.invalid")}</span>
         </div>
       ) : expired && !replacing ? (
         <div className="notice warn">
           <Icon name="alert" />
-          <span>The token expired on {day(t.expires_at)}. Replace it to use Nightly.</span>
+          <span>{t("updates.token.expired", { day: day(current.expires_at) })}</span>
         </div>
-      ) : expiresSoon && !replacing ? (
+      ) : expiresSoon && current.expires_at && !replacing ? (
         <div className="notice warn">
           <Icon name="alert" />
-          <span>The token expires {relativeFuture(t.expires_at)}. Replace it before then.</span>
+          <span>{t("updates.token.expiresSoon", { left: daysLeft(current.expires_at) })}</span>
         </div>
       ) : null}
       {error ? (
@@ -425,35 +417,24 @@ function TokenControls({
 }
 
 /**
- * TokenExpiry is the token's expiry as the end of the "GitHub token saved"
- * line: the date and how far off it is, "does not expire", or nothing while
- * GitHub has not been asked yet.
+ * TokenExpiry is the token's expiry, after the "GitHub token saved." line: the
+ * date and how far off it is, that there is none, or nothing while GitHub has
+ * not been asked yet.
  */
 function TokenExpiry({ token }: { token: TokenView }) {
-  if (token.no_expiry) {
-    return <span className="muted">, does not expire</span>;
-  }
-  if (!token.expires_at) return null;
-  const past = new Date(token.expires_at).getTime() <= Date.now();
+  const { t } = useTranslation();
+  if (token.no_expiry) return <span className="muted"> {t("updates.token.noExpiry")}</span>;
+  const at = token.expires_at;
+  if (!at) return null;
+  const past = new Date(at).getTime() <= Date.now();
   return (
-    <span className="muted" title={when(token.expires_at)}>
-      , {past ? "expired" : "expires"} {day(token.expires_at)}
-      {past ? null : ` (${relativeFuture(token.expires_at)})`}
+    <span className="muted" title={when(at)}>
+      {" "}
+      {past
+        ? t("updates.token.expiredOn", { day: day(at) })
+        : t("updates.token.expiresOn", { day: day(at), left: daysLeft(at) })}
     </span>
   );
-}
-
-/** day renders a timestamp as a date alone, in the user's locale. */
-function day(iso?: string): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-}
-
-function relativeFuture(iso?: string): string {
-  if (!iso) return "soon";
-  const days = Math.round((new Date(iso).getTime() - Date.now()) / 86_400_000);
-  if (days <= 0) return "today";
-  return days === 1 ? "tomorrow" : `in ${days} days`;
 }
 
 /**
@@ -461,6 +442,7 @@ function relativeFuture(iso?: string): string {
  * spinner's size and colours, with the percentage for assistive tech.
  */
 function ProgressRing({ percent }: { percent: number }) {
+  const { t } = useTranslation();
   const r = 7;
   const c = 2 * Math.PI * r;
   return (
@@ -471,7 +453,7 @@ function ProgressRing({ percent }: { percent: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      aria-label="Download progress"
+      aria-label={t("updates.state.progressLabel")}
     >
       <circle cx="9" cy="9" r={r} className="track" />
       <circle
@@ -487,12 +469,13 @@ function ProgressRing({ percent }: { percent: number }) {
 }
 
 function StateNotice({ view }: { view: UpdateView }) {
+  const { t } = useTranslation();
   switch (view.state) {
     case "up_to_date":
       return (
         <div className="notice ok" role="status">
           <Icon name="check" />
-          <span>{view.message ? sentence(view.message) : "This is the newest build on this channel."}</span>
+          <span>{view.message ? sentence(view.message) : t("updates.state.upToDate")}</span>
         </div>
       );
     case "error":
@@ -500,12 +483,12 @@ function StateNotice({ view }: { view: UpdateView }) {
         <div className="notice error" role="status">
           <Icon name="alert" />
           <span>
-            {view.message ? sentence(view.message) : "The last update failed."}
+            {view.message ? sentence(view.message) : t("updates.state.failed")}
             {view.failed_run ? (
               <>
                 .{" "}
                 <a href={view.failed_run} target="_blank" rel="noreferrer">
-                  View the run on GitHub
+                  {t("updates.state.viewRun")}
                 </a>
               </>
             ) : null}
@@ -520,12 +503,12 @@ function StateNotice({ view }: { view: UpdateView }) {
           {pct === null ? <span className="spinner" /> : <ProgressRing percent={pct} />}
           <span>
             {p === undefined
-              ? "Downloading…"
+              ? t("updates.state.downloading")
               : pct === null
-                ? `Downloading… ${bytes(p.done)}`
+                ? t("updates.state.downloadingBytes", { done: p.done })
                 : pct >= 100
-                  ? "Verifying…"
-                  : `Downloading… ${pct}% · ${bytes(p.done)} of ${bytes(p.total)}`}
+                  ? t("updates.state.verifying")
+                  : t("updates.state.downloadingOf", { percent: pct, done: p.done, total: p.total })}
           </span>
         </div>
       );
@@ -534,27 +517,21 @@ function StateNotice({ view }: { view: UpdateView }) {
       return (
         <div className="notice info" role="status">
           <span className="spinner" />
-          <span>Installing…</span>
+          <span>{t("updates.state.installing")}</span>
         </div>
       );
     case "restarting":
       return (
         <div className="notice ok" role="status">
           <Icon name="check" />
-          <span>
-            Done. TwoPlacePaste is restarting and opens in a new tab in a few seconds; if it
-            does not, open it again from the tray icon.
-          </span>
+          <span>{t("updates.state.restarting")}</span>
         </div>
       );
     case "building":
       return (
         <div className="notice info" role="status">
           <span className="spinner" />
-          <span>
-            That commit is still building. TwoPlacePaste looks again every minute and offers it
-            here once its run has finished.
-          </span>
+          <span>{t("updates.state.building")}</span>
         </div>
       );
     default:
@@ -571,6 +548,7 @@ function Candidate({
   canInstall: boolean;
   onInstall: () => void;
 }) {
+  const { t } = useTranslation();
   if (candidate.building) return null;
   return (
     <div className={`notice ${candidate.older || !candidate.signed ? "warn" : "info"}`}>
@@ -579,14 +557,16 @@ function Candidate({
         <span>
           <strong>{candidate.version}</strong>
           <span className="mono">{commitSuffix(candidate.version, candidate.commit)}</span>
-          {builtAt(candidate.stamp) ? <span>, built {when(builtAt(candidate.stamp))}</span> : null}
-          {candidate.older ? <span> — older than the running build</span> : null}
-          {!candidate.signed ? <span> — unsigned</span> : null}
+          {builtAt(candidate.stamp) ? (
+            <span> · {t("updates.candidate.built", { when: when(builtAt(candidate.stamp)) })}</span>
+          ) : null}
+          {candidate.older ? <span> · {t("updates.candidate.older")}</span> : null}
+          {!candidate.signed ? <span> · {t("updates.candidate.unsigned")}</span> : null}
         </span>
         <span>
           <button className="action" disabled={!canInstall} onClick={onInstall}>
             <Icon name="download" size={15} />
-            Install and restart
+            {t("updates.installRestart")}
           </button>
         </span>
       </span>
@@ -595,25 +575,19 @@ function Candidate({
 }
 
 function ConfirmBody({ candidate, current }: { candidate: UpdateCandidate; current: string }) {
+  const { t } = useTranslation();
   if (!candidate.needs_confirmation) {
     return (
-      <p>
-        {candidate.version} is older than the running {current}. Settings and keys are kept, but
-        anything the newer build added may stop working.
-      </p>
+      <p>{t("updates.confirm.older", { version: candidate.version, current })}</p>
     );
   }
   const o = candidate.origin;
   return (
     <>
-      <p>
-        This build was made by a pull request&apos;s own CI run, which could not sign it. It runs
-        with your account&apos;s access to this computer and your clipboard. Install it only if you
-        have read the change.
-      </p>
+      <p>{t("updates.confirm.unsigned")}</p>
       {o ? (
         <dl className="facts">
-          <dt>Commit</dt>
+          <dt>{t("updates.commit")}</dt>
           <dd className="mono">
             <a href={o.url} target="_blank" rel="noreferrer">
               {shortCommit(candidate.commit)}
@@ -621,25 +595,25 @@ function ConfirmBody({ candidate, current }: { candidate: UpdateCandidate; curre
           </dd>
           {o.commit_message ? (
             <>
-              <dt>Message</dt>
+              <dt>{t("updates.confirm.message")}</dt>
               <dd>{o.commit_message}</dd>
             </>
           ) : null}
           {o.author ? (
             <>
-              <dt>Author</dt>
+              <dt>{t("updates.confirm.author")}</dt>
               <dd>{o.author}</dd>
             </>
           ) : null}
-          <dt>From</dt>
+          <dt>{t("updates.confirm.from")}</dt>
           <dd>
             {o.repository}
             {o.branch ? <span className="mono"> ({o.branch})</span> : null}
-            {o.fork ? <strong> — a fork</strong> : null}
+            {o.fork ? <strong> · {t("updates.confirm.fork")}</strong> : null}
           </dd>
           {o.pull_request ? (
             <>
-              <dt>Pull request</dt>
+              <dt>{t("updates.confirm.pullRequest")}</dt>
               <dd>
                 #{o.pull_request}
                 {o.pull_request_title ? ` ${o.pull_request_title}` : ""}
@@ -648,10 +622,10 @@ function ConfirmBody({ candidate, current }: { candidate: UpdateCandidate; curre
           ) : null}
           {o.run_url ? (
             <>
-              <dt>Build</dt>
+              <dt>{t("updates.confirm.build")}</dt>
               <dd>
                 <a href={o.run_url} target="_blank" rel="noreferrer">
-                  the CI run
+                  {t("updates.confirm.ciRun")}
                 </a>
               </dd>
             </>
@@ -661,10 +635,7 @@ function ConfirmBody({ candidate, current }: { candidate: UpdateCandidate; curre
       {o?.changes_workflows ? (
         <div className="notice warn">
           <Icon name="alert" />
-          <span>
-            This pull request changes .github/workflows. Its build ran with those changed workflows,
-            so how it was built is part of what you are trusting, not only the app&apos;s code.
-          </span>
+          <span>{t("updates.confirm.workflows")}</span>
         </div>
       ) : null}
     </>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { ApiError, api, type FilterExportResult } from "../api";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
@@ -35,6 +36,7 @@ export function FilterExportDialog({
   onClose: () => void;
   onDone: (res: FilterExportResult) => void;
 }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState<"clipboard" | "store" | null>(null);
   const [error, setError] = useState("");
@@ -76,17 +78,17 @@ export function FilterExportDialog({
     <Modal
       open={open}
       wide
-      title={ids ? "Export filter" : "Export filters"}
+      title={ids ? t("filters.export.titleOne") : t("filters.export.titleAll")}
       onClose={() => (busy ? undefined : onClose())}
       dismissable={busy === null}
       footer={
         <>
           <button type="button" className="action" disabled={busy !== null} onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="button" className="action" disabled={busy !== null} onClick={() => void run("clipboard")}>
             {busy === "clipboard" ? <span className="spinner" /> : <Icon name="copy" size={16} />}
-            Copy to clipboard
+            {t("filters.export.toClipboard")}
           </button>
           <button
             type="button"
@@ -95,7 +97,7 @@ export function FilterExportDialog({
             onClick={() => void run("store")}
           >
             {busy === "store" ? <span className="spinner" /> : <Icon name="store" size={16} />}
-            Save to Store
+            {t("filters.export.toStore")}
           </button>
         </>
       }
@@ -103,18 +105,16 @@ export function FilterExportDialog({
       <div className="stack">
         <p>{summary}</p>
         <p className="muted small">
-          The export holds each filter&apos;s value as you typed it. In the store it is encrypted like
-          everything else; copied, it is marked private, so clipboard history skips it and it is never
-          uploaded on its own. On another device, open the filters and use <strong>Import</strong>.
+          <Trans i18nKey="filters.export.why" components={{ strong: <strong /> }} />
         </p>
         <label className="field">
-          <span className="label">Name in the store</span>
+          <span className="label">{t("filters.export.storeName")}</span>
           <input type="text" value={name} placeholder={defaultName} onChange={(e) => setName(e.target.value)} />
         </label>
         {duplicateOf !== null ? (
           <div className="notice warn centered">
             <Icon name="alert" />
-            <span className="grow">The store already holds this export, as “{duplicateOf}”.</span>
+            <span className="grow">{t("filters.export.duplicate", { name: duplicateOf })}</span>
             <button
               type="button"
               className="action small"
@@ -122,7 +122,7 @@ export function FilterExportDialog({
               onClick={() => void run("store", true)}
             >
               {busy === "store" ? <span className="spinner" /> : null}
-              Save anyway
+              {t("common.saveAnyway")}
             </button>
           </div>
         ) : null}

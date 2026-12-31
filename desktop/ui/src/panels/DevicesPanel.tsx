@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { api, type RevokePlan, type RosterView } from "../api";
 import { relative, useNow, when } from "../format";
 import { Icon } from "../components/Icon";
@@ -17,6 +18,7 @@ import { Modal } from "../components/Modal";
 // keys the relay lists, and a name is whatever the relay says it is, so the
 // fingerprint is the one thing the user can check against the device itself.
 export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChanged: () => void }) {
+  const { t } = useTranslation();
   const [roster, setRoster] = useState<RosterView | null>(null);
   const [plan, setPlan] = useState<RevokePlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,25 +66,22 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
   if (!inGroup) {
     return (
       <>
-        <h1>Devices</h1>
-        <div className="empty">This device is not in a group yet.</div>
+        <h1>{t("devices.title")}</h1>
+        <div className="empty">{t("common.notInGroup")}</div>
       </>
     );
   }
 
   return (
     <>
-      <h1>Devices</h1>
-      <p className="lede">
-        Everything that holds this group&apos;s key. Removing one generates a new key and gives it
-        to the rest, so the removed device cannot read anything written afterwards.
-      </p>
+      <h1>{t("devices.title")}</h1>
+      <p className="lede">{t("devices.why")}</p>
 
       <div className="group-head">
-        <h2>{roster ? `In the group · epoch ${roster.epoch}` : "In the group"}</h2>
+        <h2>{roster ? t("devices.inGroupEpoch", { epoch: roster.epoch }) : t("devices.inGroup")}</h2>
         <button className="action small" onClick={() => void load()}>
           <Icon name="refresh" size={15} />
-          Refresh
+          {t("common.refresh")}
         </button>
       </div>
 
@@ -96,7 +95,7 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
       {!roster ? (
         <div className="row">
           <span className="spinner" />
-          <span className="muted">Loading the group&apos;s devices…</span>
+          <span className="muted">{t("devices.loading")}</span>
         </div>
       ) : (
         <div className="list">
@@ -105,12 +104,12 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
               <div className="body">
                 <div className="title">
                   {d.name}
-                  {d.this ? <span className="muted small"> · this device</span> : null}
+                  {d.this ? <span className="muted small"> · {t("common.thisDevice")}</span> : null}
                 </div>
                 <div className="muted small">
-                  added {when(d.created_at)} · last seen {relative(d.last_seen)}
+                  {t("devices.seen", { added: when(d.created_at), seen: relative(d.last_seen) })}
                 </div>
-                <div className="muted small mono" title="Fingerprint">
+                <div className="muted small mono" title={t("common.fingerprint")}>
                   {d.fingerprint}
                 </div>
               </div>
@@ -118,7 +117,7 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
                 {d.this ? null : (
                   <button className="action small danger" onClick={() => void prepare(d.id)}>
                     <Icon name="trash" size={15} />
-                    Revoke
+                    {t("devices.revoke")}
                   </button>
                 )}
               </div>
@@ -129,16 +128,20 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
 
       <Modal
         open={plan !== null}
-        title={plan ? `Revoke ${plan.target.name}?` : "Revoke"}
+        title={plan ? t("devices.revokeTitle", { name: plan.target.name }) : t("devices.revoke")}
         onClose={() => (busy ? undefined : setPlan(null))}
         footer={
           <>
             <button className="action" disabled={busy} onClick={() => setPlan(null)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button className="action solid-danger" disabled={busy} onClick={() => void confirm()}>
               {busy ? <span className="spinner" /> : <Icon name="trash" size={15} />}
-              {busy ? "Revoking…" : `Revoke ${plan?.target.name ?? ""}`}
+              {busy
+                ? t("devices.revoking")
+                : plan
+                  ? t("devices.revokeNamed", { name: plan.target.name })
+                  : t("devices.revoke")}
             </button>
           </>
         }
@@ -146,22 +149,20 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
         {plan ? (
           <>
             <p>
-              A new group key will be generated and given to the devices below.{" "}
-              <strong>{plan.target.name}</strong> loses access immediately and cannot rejoin without
-              pairing again.
+              <Trans
+                i18nKey="devices.revokeWhy"
+                components={{ name: <strong>{plan.target.name}</strong> }}
+              />
             </p>
-            <h3 style={{ margin: "1rem 0 0.4rem" }}>Devices that keep access</h3>
-            <p className="muted small">
-              Check each fingerprint against the one that device shows in Settings. A device you do
-              not recognise here would get the new key too.
-            </p>
+            <h3 style={{ margin: "1rem 0 0.4rem" }}>{t("devices.keepAccess")}</h3>
+            <p className="muted small">{t("devices.keepAccessWhy")}</p>
             <div className="list">
               {plan.remaining.map((d) => (
                 <div className="item" key={d.id}>
                   <div className="body">
                     <div className="title">
                       {d.name}
-                      {d.this ? <span className="muted small"> · this device</span> : null}
+                      {d.this ? <span className="muted small"> · {t("common.thisDevice")}</span> : null}
                     </div>
                     <div className="muted small mono">{d.fingerprint}</div>
                   </div>
@@ -169,8 +170,7 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
               ))}
             </div>
             <p className="muted small" style={{ marginTop: "0.9rem" }}>
-              Your local clipboard is not touched. Entries written before the change stay readable
-              only to whoever already had them, and expire within 24 hours.
+              {t("devices.revokeNote")}
             </p>
           </>
         ) : null}

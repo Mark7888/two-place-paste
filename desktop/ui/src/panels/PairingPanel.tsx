@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
 import { api, type Invite, type Offer, type OfferPlan, type Status } from "../api";
 import { useExpiry, when } from "../format";
@@ -36,6 +37,7 @@ export function PairingPanel({
   /** onLinkedDone forgets it: it was used, or the user dismissed it. */
   onLinkedDone: () => void;
 }) {
+  const { t } = useTranslation();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -56,12 +58,8 @@ export function PairingPanel({
 
   return (
     <>
-      <h1>Pairing</h1>
-      <p className="lede">
-        {inGroup
-          ? "Add another device to this group, in whichever direction has the screen you can read."
-          : "This device is not in a group yet. Join one, or create one with a link from the relay’s admin page."}
-      </p>
+      <h1>{t("pairing.title")}</h1>
+      <p className="lede">{inGroup ? t("pairing.whyInGroup") : t("pairing.whyNoGroup")}</p>
 
       {error ? (
         <div className="notice error">
@@ -127,16 +125,16 @@ function LinkedNotice({
   multiGroup: boolean;
   onDismiss: () => void;
 }) {
+  const { t } = useTranslation();
   const text = usable
     ? inGroup
-      ? "The code from the pairing link is filled in below. Press Connect if you opened that link to add a device of yours."
-      : "The code from the pairing link is filled in below. Press Join if the link came from a device of yours."
+      ? t("pairing.linked.accept")
+      : t("pairing.linked.join")
     : inGroup
-      ? "That pairing link is for joining a group, and this device is already in one. " +
-        (multiGroup
-          ? "To join the other group as well, use “Add a group…” in the Groups tab."
-          : "To move it to the other group, first use “Leave the group…” in Settings.")
-      : "That pairing link is from a device that is not in a group either. Open it on a device that is already in the group.";
+      ? multiGroup
+        ? t("pairing.linked.alreadyInGroupMulti")
+        : t("pairing.linked.alreadyInGroup")
+      : t("pairing.linked.noGroup");
 
   return (
     <div className={`notice ${usable ? "info" : "warn"}`} role="status">
@@ -145,8 +143,8 @@ function LinkedNotice({
       <button
         type="button"
         className="icon-button"
-        aria-label="Dismiss"
-        title="Dismiss"
+        aria-label={t("common.dismiss")}
+        title={t("common.dismiss")}
         onClick={onDismiss}
       >
         <Icon name="close" size={16} />
@@ -191,6 +189,7 @@ async function copyToClipboard(text: string): Promise<void> {
 }
 
 function CopyButton({ value }: { value: string }) {
+  const { t } = useTranslation();
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
 
   useEffect(() => {
@@ -205,7 +204,7 @@ function CopyButton({ value }: { value: string }) {
       onClick={() => void copyToClipboard(value).then(() => setState("done"), () => setState("failed"))}
     >
       <Icon name={state === "done" ? "check" : "copy"} size={15} />
-      {state === "done" ? "Copied" : state === "failed" ? "Select it" : "Copy"}
+      {state === "done" ? t("pairing.copied") : state === "failed" ? t("pairing.selectIt") : t("common.copy")}
     </button>
   );
 }
@@ -218,6 +217,7 @@ function CopyButton({ value }: { value: string }) {
 // string as text and offers nothing to open. The code is in the link's
 // fragment, so the relay never receives it.
 function Code({ value, expiresAt }: { value: string; expiresAt: string }) {
+  const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const expired = useExpiry(expiresAt);
 
@@ -238,9 +238,9 @@ function Code({ value, expiresAt }: { value: string; expiresAt: string }) {
       <div className={`qr-holder${expired ? " expired" : ""}`}>
         <canvas ref={canvas} />
         {expired ? (
-          <span className="tag-expired">Expired — show a new code</span>
+          <span className="tag-expired">{t("pairing.expired")}</span>
         ) : (
-          <span className="muted small">Expires {when(expiresAt)}.</span>
+          <span className="muted small">{t("pairing.expires", { when: when(expiresAt) })}</span>
         )}
       </div>
       <div className="copy-row">
@@ -254,17 +254,14 @@ function Code({ value, expiresAt }: { value: string; expiresAt: string }) {
 // Inviting: this device holds the group key and mints a token for one that does
 // not (SPEC §3.2).
 function InvitePanel({ guard, setNotice }: { guard: Guard; setNotice: SetNotice }) {
+  const { t } = useTranslation();
   const [invite, setInvite] = useState<Invite | null>(null);
 
   return (
     <section className="group">
-      <h2>Add a device</h2>
+      <h2>{t("pairing.invite.title")}</h2>
       <div className="card">
-        <p className="muted">
-          Show this to the joining device. The token is short-lived and pairs exactly one device.
-          When the device uses it, this window asks you to check its fingerprint before it gets
-          anything.
-        </p>
+        <p className="muted">{t("pairing.invite.why")}</p>
         <button
           className="action primary"
           onClick={() =>
@@ -275,7 +272,7 @@ function InvitePanel({ guard, setNotice }: { guard: Guard; setNotice: SetNotice 
           }
         >
           <Icon name="link" size={16} />
-          {invite ? "New invitation" : "Show pairing code"}
+          {invite ? t("pairing.invite.again") : t("pairing.invite.show")}
         </button>
         {invite ? <Code value={invite.link} expiresAt={invite.expires_at} /> : null}
       </div>
@@ -303,17 +300,16 @@ function AcceptOfferPanel({
   linkedCode: string;
   onAccepted: () => void;
 }) {
+  const { t } = useTranslation();
   const { value: code, setValue: setCode, field } = useLinkedCode(linkedCode);
   const [plan, setPlan] = useState<OfferPlan | null>(null);
   const [busy, setBusy] = useState(false);
 
   return (
     <section className="group">
-      <h2>Accept a code from a device with no group</h2>
+      <h2>{t("pairing.accept.title")}</h2>
       <div className="card stack" style={{ gap: "0.7rem" }}>
-        <p className="muted">
-          For a device that cannot read this screen. It shows a code; paste it below.
-        </p>
+        <p className="muted">{t("pairing.accept.why")}</p>
         <textarea
           ref={field}
           className="mono"
@@ -322,7 +318,7 @@ function AcceptOfferPanel({
             setCode(e.target.value);
             setPlan(null);
           }}
-          placeholder="tpp pairing code"
+          placeholder={t("pairing.accept.placeholder")}
         />
         <div className="row">
           {/* Primary once there is something to act on: this is the panel's
@@ -336,19 +332,19 @@ function AcceptOfferPanel({
               })
             }
           >
-            Connect
+            {t("pairing.accept.connect")}
           </button>
         </div>
       </div>
 
       <Modal
         open={plan !== null}
-        title={plan ? `Add ${plan.device_name} to this group?` : "Add a device"}
+        title={plan ? t("pairing.accept.confirmTitle", { name: plan.device_name }) : t("pairing.invite.title")}
         onClose={() => (busy ? undefined : setPlan(null))}
         footer={
           <>
             <button className="action" disabled={busy} onClick={() => setPlan(null)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               className="action primary"
@@ -362,7 +358,7 @@ function AcceptOfferPanel({
                     setPlan(null);
                     setCode("");
                     onAccepted();
-                    setNotice(`${device.name} was added to the group.`);
+                    setNotice(t("join.addedNamed", { name: device.name }));
                     onChanged();
                   } finally {
                     setBusy(false);
@@ -371,17 +367,15 @@ function AcceptOfferPanel({
               }
             >
               {busy ? <span className="spinner" /> : null}
-              Add {plan?.device_name ?? ""}
+              {plan ? t("common.addNamed", { name: plan.device_name }) : t("common.add")}
             </button>
           </>
         }
       >
         {plan ? (
           <>
-            <p>
-              Adding it gives it the group key and everything this group copies from now on.
-            </p>
-            <p className="muted">Check that this fingerprint is the one that device is showing:</p>
+            <p>{t("pairing.accept.confirmWhy")}</p>
+            <p className="muted">{t("pairing.accept.check")}</p>
             <div className="copy-row">
               <code className="value mono">{plan.fingerprint}</code>
             </div>
@@ -407,20 +401,18 @@ function ShowOfferPanel({
   setNotice: SetNotice;
   onChanged: () => void;
 }) {
+  const { t } = useTranslation();
   const [serverUrl, setServerUrl] = useState("");
   const [offer, setOffer] = useState<Offer | null>(null);
 
   return (
     <section className="group">
-      <h2>Show a code instead</h2>
+      <h2>{t("pairing.offer.title")}</h2>
       <div className="card stack" style={{ gap: "0.7rem" }}>
-        <p className="muted">
-          If the other device is the one that can scan, this one can show the code. Type the
-          relay&apos;s address — this device does not know it yet — and the code will carry it.
-        </p>
+        <p className="muted">{t("pairing.offer.why")}</p>
         <div className="inline-form">
           <label className="field">
-            <span className="label">Relay address</span>
+            <span className="label">{t("pairing.offer.address")}</span>
             <input
               type="text"
               className="mono"
@@ -435,11 +427,11 @@ function ShowOfferPanel({
             onClick={() =>
               void guard(async () => {
                 setOffer(await api.startOffer(serverUrl.trim()));
-                setNotice("Scan this from a device that is already in the group, or send it the text.");
+                setNotice(t("pairing.offer.shown"));
               })
             }
           >
-            {offer ? "New code" : "Show a code"}
+            {offer ? t("pairing.offer.again") : t("pairing.offer.show")}
           </button>
           {offer ? (
             <button
@@ -448,22 +440,18 @@ function ShowOfferPanel({
                 void guard(async () => {
                   await api.cancelOffer();
                   setOffer(null);
-                  setNotice("The code was withdrawn.");
+                  setNotice(t("pairing.offer.withdrawn"));
                   onChanged();
                 })
               }
             >
-              Withdraw
+              {t("pairing.offer.withdraw")}
             </button>
           ) : null}
         </div>
         {offer ? <Code value={offer.link} expiresAt={offer.expires_at} /> : null}
         {offer ? (
-          <p className="muted small">
-            The other device will show this device&apos;s name and a fingerprint before it adds
-            anything. Check that the fingerprint it shows is the one here — this window updates once
-            the pairing goes through.
-          </p>
+          <p className="muted small">{t("pairing.offer.note")}</p>
         ) : null}
       </div>
     </section>
@@ -491,6 +479,7 @@ function JoinPanel({
   linkedCode: string;
   onJoined: () => void;
 }) {
+  const { t } = useTranslation();
   const { value: payload, setValue: setPayload, field } = useLinkedCode(linkedCode);
   const [waiting, setWaiting] = useState(false);
   // The join in flight, so Cancel (or leaving this tab) can give it up: the
@@ -509,7 +498,7 @@ function JoinPanel({
         await api.joinPairing(payload.trim(), controller.signal);
       } catch (err) {
         if (controller.signal.aborted) {
-          setNotice("Joining was cancelled.");
+          setNotice(t("pairing.join.cancelled"));
           return;
         }
         throw err;
@@ -519,40 +508,37 @@ function JoinPanel({
       }
       setPayload("");
       onJoined();
-      setNotice("Paired. This device now holds the group key.");
+      setNotice(t("pairing.join.joined"));
       onChanged();
     });
 
   return (
     <section className="group">
-      <h2>Join a group</h2>
+      <h2>{t("pairing.join.title")}</h2>
       <div className="card stack" style={{ gap: "0.7rem" }}>
-        <p className="muted">Paste the payload shown by a device that is already in the group.</p>
+        <p className="muted">{t("pairing.join.why")}</p>
         <textarea
           ref={field}
           className="mono"
           value={payload}
           onChange={(e) => setPayload(e.target.value)}
-          placeholder="tpp pairing payload"
+          placeholder={t("pairing.join.placeholder")}
           disabled={waiting}
         />
         <div className="row">
           <button className="action primary" disabled={!payload.trim() || waiting} onClick={join}>
             {waiting ? <span className="spinner" /> : null}
-            {waiting ? "Waiting for the other device…" : "Join"}
+            {waiting ? t("pairing.join.waiting") : t("pairing.join.join")}
           </button>
           {waiting ? (
             <button className="action" onClick={() => inFlight.current?.abort()}>
-              Cancel
+              {t("common.cancel")}
             </button>
           ) : null}
         </div>
         {fingerprint ? (
           <>
-            <p className="muted small">
-              The other device will ask its user to check this device&apos;s fingerprint before it
-              hands anything over. This device&apos;s fingerprint is:
-            </p>
+            <p className="muted small">{t("pairing.join.fingerprint")}</p>
             <div className="copy-row">
               <code className="value mono">{fingerprint}</code>
             </div>
@@ -572,19 +558,17 @@ function CreateGroupPanel({
   setNotice: SetNotice;
   onChanged: () => void;
 }) {
+  const { t } = useTranslation();
   const [creationUrl, setCreationUrl] = useState("");
 
   return (
     <section className="group">
-      <h2>Create a group</h2>
+      <h2>{t("pairing.create.title")}</h2>
       <div className="card stack" style={{ gap: "0.7rem" }}>
-        <p className="muted">
-          Paste the creation link from the relay&apos;s admin page. It creates one group and is then
-          spent.
-        </p>
+        <p className="muted">{t("pairing.create.why")}</p>
         <div className="inline-form">
           <label className="field">
-            <span className="label">Creation link</span>
+            <span className="label">{t("pairing.create.link")}</span>
             <input
               type="text"
               className="mono"
@@ -600,12 +584,12 @@ function CreateGroupPanel({
               void guard(async () => {
                 await api.createGroup(creationUrl.trim());
                 setCreationUrl("");
-                setNotice("Group created. This device holds the first group key.");
+                setNotice(t("pairing.create.created"));
                 onChanged();
               })
             }
           >
-            Create
+            {t("pairing.create.create")}
           </button>
         </div>
       </div>

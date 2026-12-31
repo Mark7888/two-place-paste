@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 
 /**
@@ -7,17 +8,14 @@ import { Icon } from "./Icon";
  * because nothing syncs meanwhile.
  */
 export function OutdatedNotice({ onCheck }: { onCheck: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className="notice warn" role="status">
       <Icon name="alert" />
-      <span className="grow">
-        The relay needs a newer version of TwoPlacePaste. Update this app to keep syncing; your group
-        and its devices are unaffected. If no update is offered, your update channel has no version
-        for this relay yet: try the Beta channel, or ask your relay operator.
-      </span>
+      <span className="grow">{t("app.outdated")}</span>
       <button type="button" className="action" onClick={onCheck}>
         <Icon name="refresh" size={15} />
-        Check for updates
+        {t("common.checkForUpdates")}
       </button>
     </div>
   );

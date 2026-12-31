@@ -115,7 +115,7 @@ export function SetupWizard({
     else setIndex((i) => Math.min(i + 1, steps.length - 1));
   };
 
-  const onOffText = (on: boolean | null) => (on ? "On" : "Off");
+  const onOffText = (on: boolean | null) => (on ? t("common.on") : t("common.off"));
 
   return (
     <Modal
@@ -138,7 +138,7 @@ export function SetupWizard({
                 setIndex((i) => i - 1);
               }}
             >
-              {t("setup.back")}
+              {t("common.back")}
             </button>
           ) : null}
           <button
@@ -148,7 +148,7 @@ export function SetupWizard({
             onClick={next}
           >
             {saving ? <span className="spinner" /> : null}
-            {step === "done" ? (error ? "Try again" : "Pair this device") : t("setup.continue")}
+            {step === "done" ? (error ? t("common.tryAgain") : t("setup.pair")) : t("common.continue")}
           </button>
         </>
       }
@@ -181,10 +181,10 @@ export function SetupWizard({
 
         {step === "autostart" ? (
           <>
-            <h3>Start TwoPlacePaste when you log in?</h3>
-            <p className="muted">It runs in the tray and syncs in the background.</p>
+            <h3>{t("setup.autostart.title")}</h3>
+            <p className="muted">{t("setup.autostart.why")}</p>
             <ChoiceButtons
-              label="Start at login"
+              label={t("setup.startAtLogin")}
               options={onOff(true)}
               value={autostart}
               onChange={pickAutostart}
@@ -193,10 +193,7 @@ export function SetupWizard({
               <div className="notice warn setup-confirm">
                 <Icon name="alert" />
                 <div className="stack">
-                  <span>
-                    Are you sure? TwoPlacePaste only syncs while it is running. With this off,
-                    nothing syncs after a restart until you open it yourself.
-                  </span>
+                  <span>{t("setup.autostart.offWarning")}</span>
                   <div className="row tight">
                     <button
                       type="button"
@@ -205,14 +202,14 @@ export function SetupWizard({
                       onClick={() => setAutostartOffConfirmed(true)}
                     >
                       {autostartOffConfirmed ? <Icon name="check" size={14} /> : null}
-                      Keep it off
+                      {t("setup.autostart.keepOff")}
                     </button>
                     <button
                       type="button"
                       className="action small primary"
                       onClick={() => pickAutostart(true)}
                     >
-                      Turn it on
+                      {t("setup.autostart.turnOn")}
                     </button>
                   </div>
                 </div>
@@ -223,13 +220,10 @@ export function SetupWizard({
 
         {step === "updates" ? (
           <>
-            <h3>Install updates automatically?</h3>
-            <p className="muted">
-              Stable releases install in the background. Off means you are told about each one
-              and choose when. The channel can be changed in Settings → Updates.
-            </p>
+            <h3>{t("setup.updates.title")}</h3>
+            <p className="muted">{t("setup.updates.why")}</p>
             <ChoiceButtons
-              label="Install updates automatically"
+              label={t("setup.updates.label")}
               options={onOff(true)}
               value={autoUpdate}
               onChange={setAutoUpdate}
@@ -239,18 +233,15 @@ export function SetupWizard({
 
         {step === "sync" ? (
           <>
-            <h3>What should sync on its own?</h3>
-            <p className="muted">
-              With both off, nothing leaves or reaches this clipboard until you press Upload or
-              Download.
-            </p>
+            <h3>{t("setup.sync.title")}</h3>
+            <p className="muted">{t("setup.sync.why")}</p>
             <div className="setup-row">
               <div className="text">
-                <strong>Send what I copy</strong>
-                <span className="why">Anything you copy here is encrypted and uploaded.</span>
+                <strong>{t("setup.sendCopies")}</strong>
+                <span className="why">{t("setup.sync.sendWhy")}</span>
               </div>
               <ChoiceButtons
-                label="Send what I copy"
+                label={t("setup.sendCopies")}
                 options={onOff()}
                 value={watch}
                 onChange={setWatch}
@@ -258,11 +249,11 @@ export function SetupWizard({
             </div>
             <div className="setup-row">
               <div className="text">
-                <strong>Take what other devices send</strong>
-                <span className="why">A new entry replaces this clipboard as it arrives.</span>
+                <strong>{t("setup.sync.take")}</strong>
+                <span className="why">{t("setup.sync.takeWhy")}</span>
               </div>
               <ChoiceButtons
-                label="Take what other devices send"
+                label={t("setup.sync.take")}
                 options={onOff()}
                 value={apply}
                 onChange={setApply}
@@ -273,10 +264,10 @@ export function SetupWizard({
 
         {step === "name" ? (
           <>
-            <h3>What should this device be called?</h3>
-            <p className="muted">Your other devices show this name in their device list.</p>
+            <h3>{t("setup.name.title")}</h3>
+            <p className="muted">{t("setup.name.why")}</p>
             <label className="field">
-              <span className="label">Device name</span>
+              <span className="label">{t("setup.deviceName")}</span>
               <input
                 type="text"
                 value={name}
@@ -289,29 +280,26 @@ export function SetupWizard({
 
         {step === "done" ? (
           <>
-            <h3>All set up</h3>
-            <p className="muted">
-              Next, pair this device with one you already use, or create a group. Everything here
-              can be changed later in Settings.
-            </p>
+            <h3>{t("setup.done.title")}</h3>
+            <p className="muted">{t("setup.done.why")}</p>
             <dl className="facts">
               {settings.autostart_supported ? (
                 <>
-                  <dt>Start at login</dt>
+                  <dt>{t("setup.startAtLogin")}</dt>
                   <dd>{onOffText(autostart)}</dd>
                 </>
               ) : null}
-              <dt>Automatic updates</dt>
+              <dt>{t("setup.done.updates")}</dt>
               <dd>{onOffText(autoUpdate)}</dd>
               {settings.clipboard_supported ? (
                 <>
-                  <dt>Send what I copy</dt>
+                  <dt>{t("setup.sendCopies")}</dt>
                   <dd>{onOffText(watch)}</dd>
-                  <dt>Take what others send</dt>
+                  <dt>{t("setup.done.take")}</dt>
                   <dd>{onOffText(apply)}</dd>
                 </>
               ) : null}
-              <dt>Device name</dt>
+              <dt>{t("setup.deviceName")}</dt>
               <dd>{name.trim()}</dd>
             </dl>
             {error ? (

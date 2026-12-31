@@ -7,6 +7,8 @@
 // outlive the launch that the token is scoped to, and a token in the URL bar
 // ends up in history, in a bookmark and in a screenshot.
 
+import { t } from "i18next";
+
 const TOKEN_HEADER = "X-TPP-Token";
 
 function captureToken(): string {
@@ -708,7 +710,7 @@ function failure(status: number, text: string): ApiError {
   const message =
     typeof parsed === "object" && parsed !== null && "error" in parsed
       ? String((parsed as { error: unknown }).error)
-      : `the service answered ${status}`;
+      : t("errors.serviceAnswered", { status });
   const duplicates =
     typeof parsed === "object" && parsed !== null && "duplicates" in parsed
       ? ((parsed as { duplicates: StoreItemView[] }).duplicates ?? undefined)

@@ -1,4 +1,6 @@
+import { t as translate } from "i18next";
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { api, type GroupView, type GroupsView, type ServiceEvent } from "../api";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
@@ -8,7 +10,7 @@ const groupEvents = new Set(["groups", "connected", "group_name", "revoked", "gr
 
 /** label is what a group is called on screen: its name, or its relay when the admin gave it none. */
 function label(g: GroupView): string {
-  return g.name || g.server_url || "Unnamed group";
+  return g.name || g.server_url || translate("groups.unnamed");
 }
 
 /**
@@ -29,6 +31,7 @@ export function GroupsPanel({
   /** onAdded opens Pairing once the group in use is set aside. */
   onAdded: () => void;
 }) {
+  const { t } = useTranslation();
   const [groups, setGroups] = useState<GroupsView | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -97,11 +100,8 @@ export function GroupsPanel({
 
   return (
     <>
-      <h1>Groups</h1>
-      <p className="lede">
-        The groups this device keeps. One is in use at a time; the others are set aside with their
-        keys, and switching to one picks up where it left off.
-      </p>
+      <h1>{t("groups.title")}</h1>
+      <p className="lede">{t("groups.why")}</p>
 
       {error ? (
         <div className="notice error">
@@ -114,13 +114,13 @@ export function GroupsPanel({
         error ? null : (
           <div className="row">
             <span className="spinner" />
-            <span className="muted">Loading…</span>
+            <span className="muted">{t("common.loading")}</span>
           </div>
         )
       ) : (
         <>
           <section className="group">
-            <h2>In use</h2>
+            <h2>{t("groups.inUse")}</h2>
             {active ? (
               <div className="list">
                 <div className="item">
@@ -131,34 +131,26 @@ export function GroupsPanel({
                   <div className="actions">
                     <span className={`pill ${dead ? "off" : "on"}`}>
                       <span className="dot" />
-                      {dead ? "can’t be used" : "in use"}
+                      {dead ? t("groups.stateDead") : t("groups.stateInUse")}
                     </span>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="empty">
-                This device is not using a group. Switch to one below, or create or join one from
-                Pairing.
-              </div>
+              <div className="empty">{t("groups.noneInUse")}</div>
             )}
             {dead ? (
               <div className="notice warn" style={{ marginTop: "0.75rem" }}>
                 <Icon name="alert" />
-                <span>
-                  This device was removed from this group, or the group was deleted. Switching or
-                  adding a group discards it instead of keeping it.
-                </span>
+                <span>{t("groups.dead")}</span>
               </div>
             ) : null}
           </section>
 
           <section className="group">
-            <h2>Set aside</h2>
+            <h2>{t("groups.setAside")}</h2>
             {groups.parked.length === 0 ? (
-              <div className="empty">
-                No other groups. Add one to keep this group and set up another next to it.
-              </div>
+              <div className="empty">{t("groups.noneSetAside")}</div>
             ) : (
               <div className="list">
                 {groups.parked.map((g) => (
@@ -175,7 +167,7 @@ export function GroupsPanel({
                         onClick={() => askSwitch(g)}
                       >
                         {busy === g.ref ? <span className="spinner" /> : <Icon name="sync" size={15} />}
-                        {busy === g.ref ? "Switching…" : "Switch"}
+                        {busy === g.ref ? t("groups.switching") : t("groups.switch")}
                       </button>
                       <button
                         type="button"
@@ -184,7 +176,7 @@ export function GroupsPanel({
                         onClick={() => setRemoving(g)}
                       >
                         <Icon name="trash" size={15} />
-                        Remove…
+                        {t("groups.remove")}
                       </button>
                     </div>
                   </div>
@@ -199,7 +191,7 @@ export function GroupsPanel({
                 onClick={() => setAdding(true)}
               >
                 <Icon name="plus" size={15} />
-                Add a group…
+                {t("groups.add")}
               </button>
             </div>
           </section>
@@ -208,45 +200,46 @@ export function GroupsPanel({
 
       <Modal
         open={adding}
-        title="Add a group?"
+        title={t("groups.addDialog.title")}
         onClose={() => (busy ? undefined : setAdding(false))}
         footer={
           <>
             <button className="action" disabled={busy !== ""} onClick={() => setAdding(false)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button className="action primary" disabled={busy !== ""} onClick={() => void add()}>
               {busy === "add" ? <span className="spinner" /> : <Icon name="plus" size={15} />}
-              {busy === "add" ? "Setting it aside…" : "Continue to Pairing"}
+              {busy === "add" ? t("groups.addDialog.busy") : t("groups.addDialog.confirm")}
             </button>
           </>
         }
       >
         {active && !dead ? (
           <p>
-            <strong>{label(active)}</strong> is set aside with its keys, and you can switch back to it
-            here at any time. Nothing syncs with it meanwhile.
+            <Trans
+              i18nKey="groups.addDialog.setAside"
+              components={{ name: <strong>{label(active)}</strong> }}
+            />
           </p>
         ) : active ? (
           <p>
-            <strong>{label(active)}</strong> can&rsquo;t be used any more, so its keys are deleted
-            from this device.
+            <Trans
+              i18nKey="groups.addDialog.dead"
+              components={{ name: <strong>{label(active)}</strong> }}
+            />
           </p>
         ) : null}
-        <p>
-          This device then joins the new group as a new device: create a group with a token from your
-          server admin, or pair it with a device that is in the group, from Pairing.
-        </p>
+        <p>{t("groups.addDialog.next")}</p>
       </Modal>
 
       <Modal
         open={switching !== null}
-        title={switching ? `Switch to ${label(switching)}?` : "Switch"}
+        title={switching ? t("groups.switchDialog.title", { name: label(switching) }) : t("groups.switch")}
         onClose={() => (busy ? undefined : setSwitching(null))}
         footer={
           <>
             <button className="action" disabled={busy !== ""} onClick={() => setSwitching(null)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               className="action solid-danger"
@@ -254,43 +247,39 @@ export function GroupsPanel({
               onClick={() => (switching ? void switchTo(switching) : undefined)}
             >
               {busy ? <span className="spinner" /> : <Icon name="sync" size={15} />}
-              {busy ? "Switching…" : "Switch and discard"}
+              {busy ? t("groups.switching") : t("groups.switchDialog.confirm")}
             </button>
           </>
         }
       >
         {active ? (
           <p>
-            <strong>{label(active)}</strong> can&rsquo;t be used any more, so its keys are deleted
-            from this device instead of being set aside.
+            <Trans
+              i18nKey="groups.switchDialog.dead"
+              components={{ name: <strong>{label(active)}</strong> }}
+            />
           </p>
         ) : null}
       </Modal>
 
       <Modal
         open={removing !== null}
-        title={removing ? `Remove ${label(removing)}?` : "Remove"}
+        title={removing ? t("groups.removeDialog.title", { name: label(removing) }) : t("common.remove")}
         onClose={() => (busy ? undefined : setRemoving(null))}
         footer={
           <>
             <button className="action" disabled={busy !== ""} onClick={() => setRemoving(null)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button className="action solid-danger" disabled={busy !== ""} onClick={() => void remove()}>
               {busy ? <span className="spinner" /> : <Icon name="trash" size={15} />}
-              {busy ? "Removing…" : "Delete this group’s keys"}
+              {busy ? t("groups.removeDialog.busy") : t("groups.removeDialog.confirm")}
             </button>
           </>
         }
       >
-        <p>
-          The keys this device holds for the group are deleted from this machine. To use the group
-          again, pair this device with one that is still in it.
-        </p>
-        <p className="muted">
-          Nothing is removed from the relay. The group still lists this device until another device
-          revokes it, which re-keys the group.
-        </p>
+        <p>{t("groups.removeDialog.body")}</p>
+        <p className="muted">{t("groups.removeDialog.note")}</p>
       </Modal>
     </>
   );

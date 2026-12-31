@@ -1,8 +1,8 @@
 # Plan — Localization of the desktop and Android apps
 
 **Status:** agreed in review; phase 0 (#86, §4.0), phase 1 (desktop #88,
-mobile #89, §4.1) and the translation check (#87, §4.6) are done; phases 2–5
-are not started. §7 records the review
+mobile #89, §4.1), phase 2 (#90, §4.2) and the translation check (#87, §4.6)
+are done; phases 3–5 are not started. §7 records the review
 answers, and no questions remain open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
@@ -224,6 +224,25 @@ the rule holds for a whole app:
 - How to run the checks (`scripts/i18n/check.mjs`, lint, typecheck).
 
 Phase 3 adds the service's keys to it, and phase 4 Android's native texts.
+
+As built:
+
+- Texts the Go service writes (results, refusals, reasons, detector names, the
+  keystore's name) are still English inside a translated page. They are what
+  phase 3 replaces. The page shown without a launch token stays English for
+  good: with no token there is no catalog to fetch.
+- Dates and numbers use the app's language in the regional form the browser
+  asks for, if it has one (`en-GB` for English), so that English does not mean
+  American dates for everyone. "In 5 days" is `Intl.RelativeTimeFormat`.
+- `<Trans>` reads tags out of a text after its values are filled in. Names that
+  a user or another device chose are therefore passed as a component
+  (`<name/>` in the text), never as a value, and a test holds that.
+- The lint rule is `eslint-plugin-i18next`'s `no-literal-string`. Its
+  exceptions are the product's name, examples of what goes into a field, and
+  anything without a letter.
+- English reads as before, except in five places that were glued from pieces:
+  the GitHub token's line, an offered build's line, "a fork", and a filter
+  kind's name in the export dialog and in the name it suggests.
 
 ### 4.3 Phase 3 — desktop service and tray to codes and parameters
 

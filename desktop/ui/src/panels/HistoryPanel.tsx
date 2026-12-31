@@ -1,4 +1,6 @@
+import { t as translate } from "i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, type EntryPreview, type EntryView, type ServiceEvent } from "../api";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { bytes, relative, useNow, when } from "../format";
@@ -30,6 +32,7 @@ export function HistoryPanel({
   epoch: number;
   lastEvent: ServiceEvent | null;
 }) {
+  const { t } = useTranslation();
   const [entries, setEntries] = useState<EntryView[] | null>(null);
   const [nextBefore, setNextBefore] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -66,7 +69,7 @@ export function HistoryPanel({
   const loadStore = useCallback(async () => {
     try {
       const v = await api.store();
-      setStore(v.enabled ? { tags: v.tags.map((t) => t.tag), available: storeRoom(v.limits) } : null);
+      setStore(v.enabled ? { tags: v.tags.map((x) => x.tag), available: storeRoom(v.limits) } : null);
     } catch {
       // No store is not a reason to fail the history.
       setStore(null);
@@ -139,25 +142,22 @@ export function HistoryPanel({
   if (!inGroup) {
     return (
       <>
-        <h1>History</h1>
-        <div className="empty">This device is not in a group yet.</div>
+        <h1>{t("history.title")}</h1>
+        <div className="empty">{t("common.notInGroup")}</div>
       </>
     );
   }
 
   return (
     <>
-      <h1>History</h1>
-      <p className="lede">
-        Entries the group has written, newest first. They expire within 24 hours. The relay cannot
-        read them — their type is decrypted here, and so is a preview.
-      </p>
+      <h1>{t("history.title")}</h1>
+      <p className="lede">{t("history.why")}</p>
 
       <div className="group-head">
-        <h2>Entries</h2>
+        <h2>{t("history.entries")}</h2>
         <button className="action small" disabled={busy} onClick={() => void load()}>
           {busy ? <span className="spinner" /> : <Icon name="refresh" size={15} />}
-          {busy ? "Loading…" : "Refresh"}
+          {busy ? t("common.loading") : t("common.refresh")}
         </button>
       </div>
 
@@ -177,10 +177,10 @@ export function HistoryPanel({
       {entries === null ? (
         <div className="row">
           <span className="spinner" />
-          <span className="muted">Loading the group&apos;s entries…</span>
+          <span className="muted">{t("history.loading")}</span>
         </div>
       ) : entries.length === 0 ? (
-        <div className="empty">No entries yet. They expire within 24 hours.</div>
+        <div className="empty">{t("history.empty")}</div>
       ) : (
         <>
           <div className="list">
@@ -203,12 +203,12 @@ export function HistoryPanel({
                         <Icon name={entryIcon(e)} size={14} />
                         <span>
                           {describe(e)} · {bytes(e.bytes ?? e.size)}
-                          {readable ? "" : " · predates the last re-key"}
+                          {readable ? "" : ` · ${t("history.oldEpoch")}`}
                         </span>
                         {e.saved ? (
-                          <span className="saved-mark" title="The store already holds this">
+                          <span className="saved-mark" title={t("history.savedTitle")}>
                             <Icon name="store" size={13} />
-                            saved
+                            {t("history.saved")}
                           </span>
                         ) : null}
                       </div>
@@ -228,18 +228,18 @@ export function HistoryPanel({
                               transition: "transform 120ms",
                             }}
                           />
-                          {expanded ? "Hide" : "Preview"}
+                          {expanded ? t("common.hide") : t("common.preview")}
                         </button>
                       ) : readable ? (
                         <span className="muted small" title={e.no_preview}>
-                          No preview
+                          {t("history.noPreview")}
                         </span>
                       ) : null}
                       {store && readable ? (
                         <button
                           className="icon-button"
-                          title="Save to store"
-                          aria-label="Save this entry to the store"
+                          title={t("common.saveToStore")}
+                          aria-label={t("history.saveEntry")}
                           onClick={() => setSaving(e)}
                         >
                           <Icon name="store" size={16} />
@@ -248,11 +248,11 @@ export function HistoryPanel({
                       <button
                         className="action small"
                         disabled={!readable}
-                        title={readable ? undefined : "This entry cannot be opened by this device"}
+                        title={readable ? undefined : t("history.unreadable")}
                         onClick={() => void copy(e.id)}
                       >
                         <Icon name="copy" size={15} />
-                        Copy
+                        {t("common.copy")}
                       </button>
                     </div>
                   </div>
@@ -262,7 +262,7 @@ export function HistoryPanel({
                       {!preview ? (
                         <div className="row">
                           <span className="spinner" />
-                          <span className="muted small">Decrypting…</span>
+                          <span className="muted small">{t("common.decrypting")}</span>
                         </div>
                       ) : "error" in preview ? (
                         <div className="notice error">
@@ -281,8 +281,12 @@ export function HistoryPanel({
 
           <StoreDialog
             open={saving !== null}
-            title="Save to store"
-            what={saving ? `${describe(saving)} (${bytes(saving.bytes ?? saving.size)}) from the history` : undefined}
+            title={t("common.saveToStore")}
+            what={
+              saving
+                ? t("history.savingEntry", { name: describe(saving), size: saving.bytes ?? saving.size })
+                : undefined
+            }
             initial={{ name: saving?.filename ?? "", description: "", tags: [] }}
             knownTags={store?.tags ?? []}
             available={store?.available}
@@ -290,7 +294,7 @@ export function HistoryPanel({
             onSubmit={async (details, allowDuplicate) => {
               if (!saving) return "";
               const it = await api.saveToStore({ source: "entry", entry_id: saving.id }, details, allowDuplicate);
-              return `saved “${it.name}” to the store`;
+              return t("common.savedToStore", { name: it.name });
             }}
             onDone={(message) => {
               setSaving(null);
@@ -302,7 +306,7 @@ export function HistoryPanel({
           {nextBefore ? (
             <div className="row" style={{ marginTop: "0.9rem" }}>
               <button className="action" disabled={busy} onClick={() => void load(nextBefore)}>
-                Load older
+                {t("history.loadOlder")}
               </button>
             </div>
           ) : null}
@@ -317,5 +321,5 @@ export function HistoryPanel({
 function describe(e: EntryView): string {
   if (e.filename) return e.filename;
   if (e.content_type) return e.content_type;
-  return "type unknown";
+  return translate("history.typeUnknown");
 }

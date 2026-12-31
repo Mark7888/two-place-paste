@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 
 export function Modal({
@@ -30,6 +31,7 @@ export function Modal({
    *  direction chooser, where cancelling and "either one" are not the same. */
   dismissable?: boolean;
 }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
@@ -79,7 +81,7 @@ export function Modal({
       <div className="modal-head">
         <h2>{title}</h2>
         {dismissable ? (
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-button" aria-label={t("common.close")} onClick={onClose}>
             <Icon name="close" size={18} />
           </button>
         ) : null}

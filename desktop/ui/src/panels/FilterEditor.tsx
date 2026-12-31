@@ -1,4 +1,6 @@
+import { t as translate } from "i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   api,
   type DetectorView,
@@ -14,18 +16,13 @@ import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { FilterExportDialog } from "./FilterExportDialog";
 import { FilterImportDialog, type ImportChoice } from "./FilterImportDialog";
-import { KINDS } from "./filterKinds";
+import { KINDS, kindLabel } from "./filterKinds";
 
 /** What the export dialog is asked to export. */
 interface ExportAsk {
   ids?: string[];
   summary: string;
   defaultName: string;
-}
-
-/** kindWords is a kind as the store item's default name says it. */
-function kindWords(kind: FilterKind): string {
-  return KINDS.find((k) => k.kind === kind)?.label.toLowerCase() ?? kind;
 }
 
 /**
@@ -82,6 +79,14 @@ function rowOfError(message: string): number | null {
   return m ? Number(m[1]) - 1 : null;
 }
 
+/** matchName names a filter that matched; one with no name is described by the service. */
+function matchName(m: FilterMatch): string {
+  if (!m.name) return m.reason.replace(/^Matches /, "");
+  return m.source === "detector"
+    ? translate("filters.test.matchBuiltin", { name: m.name })
+    : translate("filters.test.matchCustom", { name: m.name });
+}
+
 export function FilterEditor({
   open,
   settings,
@@ -97,6 +102,7 @@ export function FilterEditor({
   onClose: () => void;
   onSaved: (s: SettingsView) => void;
 }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("custom");
   const [filters, setFilters] = useState<FilterView[]>([]);
   const [detectors, setDetectors] = useState<DetectorView[]>([]);
@@ -259,21 +265,24 @@ export function FilterEditor({
   const onCount = settings.detectors.filter((d) => d.enabled).length;
   const askExportAll = () => {
     const n = settings.filters.length - exactCount;
-    let summary = `${n === 1 ? "1 custom filter" : `${n} custom filters`} and the built-in filters' settings (${onCount} of ${settings.detectors.length} on).`;
-    if (exactCount > 0) {
-      summary +=
-        exactCount === 1
-          ? " 1 exact match is left out: only its hash is kept, and that means nothing on another device."
-          : ` ${exactCount} exact matches are left out: only a hash of each is kept, and that means nothing on another device.`;
-    }
-    setExportAsk({ summary, defaultName: `Filters: ${n} custom, ${onCount} built-in on` });
+    let summary = t("filters.export.summaryAll", {
+      count: n,
+      on: onCount,
+      total: settings.detectors.length,
+    });
+    if (exactCount > 0) summary += ` ${t("filters.export.exactLeftOut", { count: exactCount })}`;
+    setExportAsk({ summary, defaultName: t("filters.export.nameAll", { custom: n, on: onCount }) });
   };
   const askExportOne = (f: FilterView) => {
-    const name = f.label ? `Filter: ${f.label}` : `Filter: custom “${kindWords(f.kind)}” filter`;
+    const kind = kindLabel(f.kind);
     setExportAsk({
       ids: [f.id],
-      summary: `The custom filter ${f.label ? `“${f.label}”` : `(${kindWords(f.kind)})`}, without the built-in filters' settings.`,
-      defaultName: name,
+      summary: f.label
+        ? t("filters.export.summaryLabelled", { label: f.label })
+        : t("filters.export.summaryKind", { kind }),
+      defaultName: f.label
+        ? t("filters.export.nameLabelled", { label: f.label })
+        : t("filters.export.nameKind", { kind }),
     });
   };
   const exported = (res: FilterExportResult) => {
@@ -302,9 +311,7 @@ export function FilterEditor({
     );
     setImported(new Set([...choice.filters.map((f) => f.id), ...choice.detectors.map((d) => d.name)]));
     const total = choice.filters.length + choice.detectors.length;
-    setNotice(
-      `Imported ${total === 1 ? "1 change" : `${total} changes`}, highlighted below. Review them and press Save to keep them.`,
-    );
+    setNotice(t("filters.imported", { count: total }));
     setTab(choice.filters.length > 0 ? "custom" : "builtin");
   };
 
@@ -320,7 +327,7 @@ export function FilterEditor({
       <Modal
         open={open}
         wide
-        title="Sensitive content filters"
+        title={t("filters.title")}
         onClose={close}
         // With unsaved changes, Escape and the backdrop do nothing: Cancel is
         // the way out, and it asks before throwing the draft away.
@@ -328,22 +335,22 @@ export function FilterEditor({
         footer={
           discarding ? (
             <>
-              <span className="muted small grow-left">Discard your changes?</span>
+              <span className="muted small grow-left">{t("filters.discardAsk")}</span>
               <button className="action" onClick={() => setDiscarding(false)}>
-                Keep editing
+                {t("filters.keepEditing")}
               </button>
               <button className="action danger" onClick={onClose}>
-                Discard
+                {t("filters.discard")}
               </button>
             </>
           ) : (
             <>
               <button className="action" disabled={saving} onClick={close}>
-                Cancel
+                {t("common.cancel")}
               </button>
               <button className="action primary" disabled={saving || !dirty} onClick={() => void save()}>
                 {saving ? <span className="spinner" /> : <Icon name="check" size={16} />}
-                Save
+                {t("common.save")}
               </button>
             </>
           )
@@ -356,9 +363,9 @@ export function FilterEditor({
             aria-selected={tab === "custom"}
             onClick={() => setTab("custom")}
           >
-            Custom
+            {t("filters.custom")}
             <span className="faint"> · {filters.length}</span>
-            {customMatched && tab !== "custom" ? <span className="tab-dot" aria-label="has a match" /> : null}
+            {customMatched && tab !== "custom" ? <span className="tab-dot" aria-label={t("filters.hasMatch")} /> : null}
           </button>
           <button
             type="button"
@@ -366,12 +373,12 @@ export function FilterEditor({
             aria-selected={tab === "builtin"}
             onClick={() => setTab("builtin")}
           >
-            Built-in
+            {t("filters.builtin")}
             <span className="faint">
               {" "}
               · {detectors.filter((d) => d.enabled).length}/{detectors.length}
             </span>
-            {builtinMatched && tab !== "builtin" ? <span className="tab-dot" aria-label="has a match" /> : null}
+            {builtinMatched && tab !== "builtin" ? <span className="tab-dot" aria-label={t("filters.hasMatch")} /> : null}
           </button>
         </div>
 
@@ -381,19 +388,15 @@ export function FilterEditor({
               type="button"
               className="action small"
               disabled={dirty}
-              title={dirty ? "Save your changes first: an export holds the saved filters" : "Export every custom filter and the built-in filters' settings"}
+              title={dirty ? t("filters.exportAllUnsaved") : t("filters.exportAllWhy")}
               onClick={askExportAll}
             >
               <Icon name="upload" size={14} />
-              Export all…
+              {t("filters.exportAll")}
             </button>
             {/* A disabled button shows no tooltip, so the hint is on a wrapper. */}
             <span
-              title={
-                importCheck?.available
-                  ? "Import the filters on the clipboard"
-                  : "Copy an exported filter set first — from the store or another device"
-              }
+              title={importCheck?.available ? t("filters.importWhy") : t("filters.importUnavailable")}
             >
               <button
                 type="button"
@@ -405,7 +408,7 @@ export function FilterEditor({
               }}
               >
                 <Icon name="download" size={14} />
-                Import…
+                {t("filters.import")}
               </button>
             </span>
           </span>
@@ -415,7 +418,7 @@ export function FilterEditor({
             disabled={allOn}
             onClick={() => (tab === "custom" ? allCustom(true) : allBuiltin(true))}
           >
-            Turn all on
+            {t("common.turnAllOn")}
           </button>
           <button
             type="button"
@@ -423,7 +426,7 @@ export function FilterEditor({
             disabled={allOff}
             onClick={() => (tab === "custom" ? allCustom(false) : allBuiltin(false))}
           >
-            Turn all off
+            {t("common.turnAllOff")}
           </button>
         </div>
 
@@ -443,10 +446,7 @@ export function FilterEditor({
         {tab === "custom" ? (
           <div className="stack filter-scroll" style={{ gap: "0.6rem" }} role="tabpanel">
             {filters.length === 0 ? (
-              <p className="muted">
-                No filters yet. A text you copy that matches one stays on this device unless you
-                push it by hand.
-              </p>
+              <p className="muted">{t("filters.empty")}</p>
             ) : null}
             {filters.map((f, i) => (
               <div
@@ -456,12 +456,12 @@ export function FilterEditor({
                 <div className="filter-line">
                   <input
                     type="checkbox"
-                    aria-label="Enabled"
+                    aria-label={t("filters.enabled")}
                     checked={f.enabled}
                     onChange={(e) => update(i, { enabled: e.target.checked })}
                   />
                   <select
-                    aria-label="Kind"
+                    aria-label={t("filters.kindLabel")}
                     value={f.kind}
                     onChange={(e) => {
                       const kind = e.target.value as FilterKind;
@@ -476,34 +476,34 @@ export function FilterEditor({
                     }}
                   >
                     {KINDS.map((k) => (
-                      <option key={k.kind} value={k.kind} disabled={k.kind === "exact" && f.target === "filename"}>
-                        {k.label}
+                      <option key={k} value={k} disabled={k === "exact" && f.target === "filename"}>
+                        {kindLabel(k)}
                       </option>
                     ))}
                   </select>
                   <select
-                    aria-label="Applies to"
+                    aria-label={t("filters.targetLabel")}
                     value={f.target}
                     onChange={(e) => update(i, { target: e.target.value as FilterTarget })}
                   >
-                    <option value="text">Text</option>
+                    <option value="text">{t("filters.target.text")}</option>
                     <option value="filename" disabled={f.kind === "exact"}>
-                      File name
+                      {t("filters.target.filename")}
                     </option>
                   </select>
                   <span
                     title={
                       f.kind === "exact"
-                        ? "An exact match keeps only a hash, so it can't be exported"
+                        ? t("filters.exportOneExact")
                         : dirty
-                          ? "Save your changes first: an export holds the saved filter"
-                          : "Export this filter"
+                          ? t("filters.exportOneUnsaved")
+                          : t("filters.exportOne")
                     }
                   >
                     <button
                       type="button"
                       className="icon-button"
-                      aria-label="Export this filter"
+                      aria-label={t("filters.exportOne")}
                       disabled={f.kind === "exact" || dirty}
                       onClick={() => askExportOne(f)}
                     >
@@ -513,8 +513,8 @@ export function FilterEditor({
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label="Delete filter"
-                    title="Delete filter"
+                    aria-label={t("filters.deleteFilter")}
+                    title={t("filters.deleteFilter")}
                     onClick={() => setFilters((fs) => fs.filter((_, j) => j !== i))}
                   >
                     <Icon name="trash" size={16} />
@@ -526,23 +526,23 @@ export function FilterEditor({
                     type={f.kind === "exact" ? "password" : "text"}
                     autoComplete="off"
                     spellCheck={false}
-                    aria-label="Value"
+                    aria-label={t("filters.value")}
                     placeholder={
                       f.kind === "exact"
                         ? savedExact.has(f.id)
-                          ? "Saved — type to replace"
-                          : "The exact text; only a hash is kept"
+                          ? t("filters.valueSaved")
+                          : t("filters.valueExact")
                         : f.kind === "regex"
-                          ? "Regular expression (Go RE2)"
-                          : "Text to look for"
+                          ? t("filters.valueRegex")
+                          : t("filters.valueText")
                     }
                     value={f.value}
                     onChange={(e) => update(i, { value: e.target.value })}
                   />
                   <input
                     type="text"
-                    aria-label="Label"
-                    placeholder="Label (optional)"
+                    aria-label={t("filters.label")}
+                    placeholder={t("filters.labelPlaceholder")}
                     value={f.label}
                     onChange={(e) => update(i, { label: e.target.value })}
                   />
@@ -554,7 +554,7 @@ export function FilterEditor({
                       checked={f.case_insensitive}
                       onChange={(e) => update(i, { case_insensitive: e.target.checked })}
                     />
-                    Ignore case
+                    {t("filters.ignoreCase")}
                   </label>
                 ) : null}
               </div>
@@ -562,7 +562,7 @@ export function FilterEditor({
             <div>
               <button type="button" className="action small" onClick={() => setFilters((fs) => [...fs, blankFilter()])}>
                 <Icon name="plus" size={15} />
-                Add filter
+                {t("filters.add")}
               </button>
             </div>
           </div>
@@ -590,18 +590,18 @@ export function FilterEditor({
         )}
 
         <div className="filter-test">
-          <h3>Test</h3>
+          <h3>{t("filters.test.title")}</h3>
           <textarea
             rows={3}
             spellCheck={false}
-            placeholder="Paste a sample to see which filters match. It is not saved."
+            placeholder={t("filters.test.samplePlaceholder")}
             value={sample}
             onChange={(e) => setSample(e.target.value)}
           />
           <input
             type="text"
             spellCheck={false}
-            placeholder="Or a file name, for file name filters"
+            placeholder={t("filters.test.namePlaceholder")}
             value={sampleName}
             onChange={(e) => setSampleName(e.target.value)}
           />
@@ -610,11 +610,11 @@ export function FilterEditor({
               {testError}
             </p>
           ) : matches === null ? null : matches.length === 0 ? (
-            <p className="muted small">No filter matches this sample.</p>
+            <p className="muted small">{t("filters.test.none")}</p>
           ) : (
             <p className="small">
-              <Icon name="lock" size={13} /> Sensitive — matches{" "}
-              {matches.map((m) => (m.name ? `“${m.name}” (${m.source === "detector" ? "built-in" : "custom"})` : m.reason.replace(/^Matches /, ""))).join(", ")}
+              <Icon name="lock" size={13} />{" "}
+              {t("filters.test.matches", { list: matches.map(matchName).join(", ") })}
             </p>
           )}
         </div>

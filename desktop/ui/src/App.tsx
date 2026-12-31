@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   api,
   events,
@@ -16,7 +17,6 @@ import { PauseNotice } from "./components/PauseNotice";
 import { SessionLostDialog } from "./components/SessionLostDialog";
 import { SetupWizard } from "./components/SetupWizard";
 import { SpaceNotices, operatorHost } from "./components/SpaceNotices";
-import { bytes } from "./format";
 import { linkedCode } from "./link";
 import { SyncPanel } from "./panels/SyncPanel";
 import { HistoryPanel } from "./panels/HistoryPanel";
@@ -27,14 +27,14 @@ import { PairingPanel } from "./panels/PairingPanel";
 import { SettingsPanel } from "./panels/SettingsPanel";
 
 const tabs = [
-  { id: "sync", label: "Sync", icon: "sync" },
-  { id: "history", label: "History", icon: "history" },
-  { id: "store", label: "Store", icon: "store" },
-  { id: "devices", label: "Devices", icon: "devices" },
-  { id: "groups", label: "Groups", icon: "groups" },
-  { id: "pairing", label: "Pairing", icon: "link" },
-  { id: "settings", label: "Settings", icon: "settings" },
-] as const satisfies readonly { id: string; label: string; icon: IconName }[];
+  { id: "sync", icon: "sync" },
+  { id: "history", icon: "history" },
+  { id: "store", icon: "store" },
+  { id: "devices", icon: "devices" },
+  { id: "groups", icon: "groups" },
+  { id: "pairing", icon: "link" },
+  { id: "settings", icon: "settings" },
+] as const satisfies readonly { id: string; icon: IconName }[];
 
 type Tab = (typeof tabs)[number]["id"];
 
@@ -59,6 +59,7 @@ function readArrival(): Arrival {
 const arrival = readArrival();
 
 export function App() {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string>("");
   const [joinNotice, setJoinNotice] = useState<string>("");
@@ -168,7 +169,7 @@ export function App() {
   // off from Settings while the tab is open moves the page back to Settings.
   const multiGroup = status?.multi_group ?? false;
   const shownTabs = useMemo(
-    () => tabs.filter((t) => !optionalTabs.has(t.id) || multiGroup),
+    () => tabs.filter((s) => !optionalTabs.has(s.id) || multiGroup),
     [multiGroup],
   );
   useEffect(() => {
@@ -176,13 +177,15 @@ export function App() {
   }, [status, tab, multiGroup]);
 
   const connection = useMemo(() => {
-    if (!status) return { cls: "", text: "connecting…" };
-    if (status.group_deleted) return { cls: "off", text: "group deleted" };
-    if (status.revoked) return { cls: "off", text: "revoked" };
-    if (status.outdated) return { cls: "off", text: "update needed" };
-    if (!status.in_group) return { cls: "", text: "no group" };
-    return status.connected ? { cls: "on", text: "connected" } : { cls: "off", text: "offline" };
-  }, [status]);
+    if (!status) return { cls: "", text: t("app.connection.connecting") };
+    if (status.group_deleted) return { cls: "off", text: t("app.connection.groupDeleted") };
+    if (status.revoked) return { cls: "off", text: t("app.connection.revoked") };
+    if (status.outdated) return { cls: "off", text: t("app.connection.updateNeeded") };
+    if (!status.in_group) return { cls: "", text: t("app.connection.noGroup") };
+    return status.connected
+      ? { cls: "on", text: t("app.connection.connected") }
+      : { cls: "off", text: t("app.connection.offline") };
+  }, [status, t]);
 
   if (!hasToken) {
     return (
@@ -190,10 +193,7 @@ export function App() {
         <div className="page">
           <div className="notice error">
             <Icon name="alert" />
-            <span>
-              This page was opened without a token. Open TwoPlacePaste from the tray icon: the token
-              is generated per launch and the tray is the only thing that has it.
-            </span>
+            <span>{t("app.noToken")}</span>
           </div>
         </div>
       </div>
@@ -206,7 +206,7 @@ export function App() {
         <span className="name">TwoPlacePaste</span>
         <span className="spacer" />
         {status?.group_name ? (
-          <span className="group-name" title="This device's group">
+          <span className="group-name" title={t("app.groupTitle")}>
             {status.group_name}
           </span>
         ) : null}
@@ -225,17 +225,17 @@ export function App() {
         a tab looking clickable without being it. Here the button is the whole
         row, and `aria-current` is set from the same state that renders it.
       */}
-      <nav className="rail" aria-label="Sections">
-        {shownTabs.map((t) => (
+      <nav className="rail" aria-label={t("app.sections")}>
+        {shownTabs.map((s) => (
           <button
-            key={t.id}
+            key={s.id}
             type="button"
-            aria-current={tab === t.id ? "page" : undefined}
-            title={t.label}
-            onClick={() => setTab(t.id)}
+            aria-current={tab === s.id ? "page" : undefined}
+            title={t(`app.tabs.${s.id}`)}
+            onClick={() => setTab(s.id)}
           >
-            <Icon name={t.icon} size={18} />
-            <span>{t.label}</span>
+            <Icon name={s.icon} size={18} />
+            <span>{t(`app.tabs.${s.id}`)}</span>
           </button>
         ))}
         {status?.operator_url ? (
@@ -244,11 +244,11 @@ export function App() {
             href={status.operator_url}
             target="_blank"
             rel="noopener noreferrer"
-            title={`Open operator website (${operatorHost(status.operator_url)})`}
+            title={t("app.operatorWebsiteTitle", { host: operatorHost(status.operator_url) })}
           >
             <Icon name="external" size={18} />
             <span className="text">
-              Open operator website
+              {t("app.operatorWebsite")}
               <small>{operatorHost(status.operator_url)}</small>
             </span>
           </a>
@@ -268,15 +268,18 @@ export function App() {
               <Icon name="check" />
               <span className="grow">
                 {arrived.kind === "updated"
-                  ? "TwoPlacePaste has been updated"
-                  : "TwoPlacePaste has been rolled back"}
-                {arrived.version ? ` to ${arrived.version}` : ""}.
+                  ? arrived.version
+                    ? t("app.updatedTo", { version: arrived.version })
+                    : t("app.updated")
+                  : arrived.version
+                    ? t("app.rolledBackTo", { version: arrived.version })
+                    : t("app.rolledBack")}
               </span>
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Dismiss"
-                title="Dismiss"
+                aria-label={t("common.dismiss")}
+                title={t("common.dismiss")}
                 onClick={() => setArrived(null)}
               >
                 <Icon name="close" size={16} />
@@ -300,7 +303,7 @@ export function App() {
                     .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
                 }}
               >
-                Dismiss
+                {t("common.dismiss")}
               </button>
             </div>
           ) : null}
@@ -319,8 +322,10 @@ export function App() {
           {transfer ? (
             <div className="transfer" role="status">
               <span>
-                {transfer.direction === "upload" ? "Uploading" : "Downloading"} a large item —{" "}
-                {bytes(transfer.done ?? 0)} of {bytes(transfer.total ?? 0)}
+                {t(transfer.direction === "upload" ? "app.uploadingLarge" : "app.downloadingLarge", {
+                  done: transfer.done ?? 0,
+                  total: transfer.total ?? 0,
+                })}
               </span>
               <progress max={transfer.total} value={transfer.done} />
             </div>
@@ -338,8 +343,8 @@ export function App() {
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Dismiss"
-                title="Dismiss"
+                aria-label={t("common.dismiss")}
+                title={t("common.dismiss")}
                 onClick={() => setJoinNotice("")}
               >
                 <Icon name="close" size={16} />
@@ -355,19 +360,12 @@ export function App() {
           {status?.group_deleted ? (
             <div className="notice error">
               <Icon name="alert" />
-              <span>
-                The server admin deleted this device&rsquo;s group. Nothing more syncs here. Leave the
-                group in Settings, then create a new group with a fresh token or pair with a device in
-                another group.
-              </span>
+              <span>{t("app.groupDeleted")}</span>
             </div>
           ) : status?.revoked ? (
             <div className="notice error">
               <Icon name="alert" />
-              <span>
-                This device was revoked. Its credentials are gone; pair it again from a device that
-                is still in the group.
-              </span>
+              <span>{t("app.revoked")}</span>
             </div>
           ) : status?.outdated ? (
             <OutdatedNotice
