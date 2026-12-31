@@ -17,6 +17,7 @@ import { useSession } from '../SessionContext';
 import { describeError } from '../i18n/errors';
 import { when } from '../i18n/format';
 import { Button, Card, Notice, Screen, Sheet } from '../ui';
+import { DevicesSkeleton } from '../Skeleton';
 import { colors, styles } from '../theme';
 
 export function DevicesScreen(): React.JSX.Element {
@@ -100,6 +101,10 @@ export function DevicesScreen(): React.JSX.Element {
     })();
   };
 
+  // Nothing to show yet, and no failure to report: the roster is on its way,
+  // or about to be asked for once this frame is drawn.
+  const waiting = devices === null && client !== null && (busy || message === '');
+
   return (
     <Screen>
       <Text style={styles.title}>{t('devices.title')}</Text>
@@ -175,13 +180,16 @@ export function DevicesScreen(): React.JSX.Element {
         </Card>
       ))}
 
-      {devices === null && (
-        <Card>
-          <Text style={styles.muted}>
-            {t('devices.notLoaded')}
-          </Text>
-        </Card>
-      )}
+      {devices === null &&
+        (waiting ? (
+          <DevicesSkeleton label={t('devices.loading')} />
+        ) : (
+          <Card>
+            <Text style={styles.muted}>
+              {t('devices.notLoaded')}
+            </Text>
+          </Card>
+        ))}
     </Screen>
   );
 }

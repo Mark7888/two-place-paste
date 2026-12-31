@@ -43,10 +43,11 @@ import {
 } from '../session';
 import { describeError } from '../i18n/errors';
 import { formatSize, when } from '../i18n/format';
-import { describeHeader, headerPreviewable, previewOf, storeRoom, type Preview } from '../preview';
+import { describeHeader, headerPreviewable, previewOf, previewShape, storeRoom, type Preview } from '../preview';
 import { Button, FileChoices, Notice, OutcomeNotice, Sheet, Shimmer } from '../ui';
 import { colors, styles } from '../theme';
 import { PreviewBody } from '../PreviewBody';
+import { HistorySkeleton, PreviewSkeleton } from '../Skeleton';
 import { StoreSheet } from '../StoreSheet';
 import { getStoreSnapshot, index as storeIndex, loadStore, saveItem, savedHash, subscribeStore } from '../storeState';
 
@@ -261,6 +262,10 @@ export function HistoryScreen(): React.JSX.Element {
   // the key it was written under, so it can be neither previewed nor copied.
   const readable = (meta: EntryMeta) => meta.epoch === session.epoch;
 
+  // Nothing to show yet, and no failure to report: the first listing is on its
+  // way, or about to be asked for once this frame is drawn.
+  const waiting = entries === null && client !== null && (loading || message === '');
+
   return (
     <View style={styles.screen}>
       <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 8 }}>
@@ -289,22 +294,23 @@ export function HistoryScreen(): React.JSX.Element {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={loading}
+            // The first listing has the skeleton; two signs of one wait are one too many.
+            refreshing={loading && entries !== null}
             onRefresh={() => void load()}
             tintColor={colors.accent}
             colors={[colors.accent]}
           />
         }
         ListEmptyComponent={
-          <View style={styles.card}>
-            <Text style={styles.muted}>
-              {loading
-                ? t('history.loading')
-                : entries === null
-                  ? t('history.pull')
-                  : t('history.empty')}
-            </Text>
-          </View>
+          waiting ? (
+            <HistorySkeleton label={t('history.loading')} />
+          ) : (
+            <View style={styles.card}>
+              <Text style={styles.muted}>
+                {entries === null ? t('history.pull') : t('history.empty')}
+              </Text>
+            </View>
+          )
         }
         renderItem={({ item }) => {
           const canOpen = readable(item);
@@ -357,7 +363,10 @@ export function HistoryScreen(): React.JSX.Element {
               {expanded && (
                 <View style={{ gap: 10, paddingTop: 2 }}>
                   {!previewable ? null : loaded === undefined ? (
-                    <Text style={styles.small}>{t('common.decrypting')}</Text>
+                    <PreviewSkeleton
+                      shape={previewShape(item.header?.contentType ?? '', item.header?.filename ?? '')}
+                      label={t('common.decrypting')}
+                    />
                   ) : !loaded.ok ? (
                     <Notice message={loaded.error} tone="error" />
                   ) : (

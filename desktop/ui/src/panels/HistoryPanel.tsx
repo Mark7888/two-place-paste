@@ -6,6 +6,7 @@ import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { bytes, relative, useNow, when } from "../format";
 import { renderText } from "../text";
 import { Icon } from "../components/Icon";
+import { HistorySkeleton, PreviewSkeleton } from "../components/Skeleton";
 import { PreviewBody, entryIcon } from "../preview";
 
 /**
@@ -29,7 +30,8 @@ export function HistoryPanel({
   epoch,
   lastEvent,
 }: {
-  inGroup: boolean;
+  /** null until the first status says. */
+  inGroup: boolean | null;
   epoch: number;
   lastEvent: ServiceEvent | null;
 }) {
@@ -140,7 +142,7 @@ export function HistoryPanel({
     })();
   };
 
-  if (!inGroup) {
+  if (inGroup === false) {
     return (
       <>
         <h1>{t("history.title")}</h1>
@@ -176,10 +178,7 @@ export function HistoryPanel({
       ) : null}
 
       {entries === null ? (
-        <div className="row">
-          <span className="spinner" />
-          <span className="muted">{t("history.loading")}</span>
-        </div>
+        error ? null : <HistorySkeleton label={t("history.loading")} />
       ) : entries.length === 0 ? (
         <div className="empty">{t("history.empty")}</div>
       ) : (
@@ -261,10 +260,7 @@ export function HistoryPanel({
                   {expanded ? (
                     <div className="entry-detail">
                       {!preview ? (
-                        <div className="row">
-                          <span className="spinner" />
-                          <span className="muted small">{t("common.decrypting")}</span>
-                        </div>
+                        <PreviewSkeleton render={e.render} label={t("common.decrypting")} />
                       ) : "error" in preview ? (
                         <div className="notice error">
                           <Icon name="alert" />

@@ -178,6 +178,17 @@ export function headerPreviewable(header: EntryHeaderView | null): boolean {
   return header.contentType.startsWith('text/') || header.contentType.startsWith('image/');
 }
 
+/**
+ * previewShape is what a previewable entry or item will be drawn as, for the
+ * outline shown while it downloads. A file goes by its name, as in previewOf.
+ */
+export function previewShape(contentType: string, filename: string): 'text' | 'image' {
+  if (filename !== '') {
+    return fileFormat(filename)?.render ?? 'text';
+  }
+  return contentType.startsWith('image/') ? 'image' : 'text';
+}
+
 /** describeHeader names an entry from its header: its filename, else its type. */
 export function describeHeader(header: EntryHeaderView | null): string {
   if (header === null) {

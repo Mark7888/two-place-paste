@@ -188,6 +188,13 @@ export function App() {
       : { cls: "off", text: t("app.connection.offline") };
   }, [status, t]);
 
+  // Whether this device is in a group is not known before the first status, so
+  // the panels that need one wait rather than say it is in none. When that
+  // status could not be read there is nothing to wait for: the error above the
+  // panel is all there is to show until an event or a reconnect reads it.
+  const inGroup = status ? status.in_group : null;
+  const groupKnowable = status !== null || error === "";
+
   if (!hasToken) {
     return (
       <div className="app" style={{ display: "block", padding: "3rem 1rem" }}>
@@ -383,18 +390,18 @@ export function App() {
           ) : null}
 
           {tab === "sync" ? <SyncPanel status={status} onChanged={refresh} /> : null}
-          {tab === "history" ? (
+          {tab === "history" && groupKnowable ? (
             <HistoryPanel
-              inGroup={status?.in_group ?? false}
+              inGroup={inGroup}
               epoch={status?.epoch ?? 0}
               lastEvent={lastEvent}
             />
           ) : null}
-          {tab === "store" ? (
-            <StorePanel inGroup={status?.in_group ?? false} lastEvent={lastEvent} />
+          {tab === "store" && groupKnowable ? (
+            <StorePanel inGroup={inGroup} lastEvent={lastEvent} />
           ) : null}
-          {tab === "devices" ? (
-            <DevicesPanel inGroup={status?.in_group ?? false} onChanged={refresh} />
+          {tab === "devices" && groupKnowable ? (
+            <DevicesPanel inGroup={inGroup} onChanged={refresh} />
           ) : null}
           {tab === "groups" && multiGroup ? (
             <GroupsPanel

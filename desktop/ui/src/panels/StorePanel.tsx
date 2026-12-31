@@ -16,6 +16,7 @@ import {
 } from "../api";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
+import { PreviewSkeleton, StoreSkeleton } from "../components/Skeleton";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { FilterEditor } from "./FilterEditor";
 import { bytes, relative, useNow, when } from "../format";
@@ -41,7 +42,14 @@ type Dialog =
   | { kind: "edit"; item: StoreItemView }
   | null;
 
-export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent: ServiceEvent | null }) {
+export function StorePanel({
+  inGroup,
+  lastEvent,
+}: {
+  /** null until the first status says. */
+  inGroup: boolean | null;
+  lastEvent: ServiceEvent | null;
+}) {
   const { t } = useTranslation();
   const [view, setView] = useState<StoreView | null>(null);
   const [text, setText] = useState("");
@@ -223,7 +231,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       return t("store.savedAsFile", { name: item.name, file: a.download });
     });
 
-  if (!inGroup) {
+  if (inGroup === false) {
     return (
       <>
         <h1>{t("store.title")}</h1>
@@ -254,10 +262,21 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       ) : null}
 
       {view === null ? (
-        <div className="row">
-          <span className="spinner" />
-          <span className="muted">{t("store.opening")}</span>
-        </div>
+        error ? (
+          // Nothing else on the tab is there to press after a failed opening.
+          <button
+            className="action"
+            onClick={() => {
+              setError("");
+              void load();
+            }}
+          >
+            <Icon name="refresh" size={15} />
+            {t("common.refresh")}
+          </button>
+        ) : (
+          <StoreSkeleton label={t("store.opening")} />
+        )
       ) : !view.enabled ? (
         <div className="empty">{t("store.notEnabled")}</div>
       ) : (
@@ -399,10 +418,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                     {expanded ? (
                       <div className="entry-detail">
                         {!preview ? (
-                          <div className="row">
-                            <span className="spinner" />
-                            <span className="muted small">{t("common.decrypting")}</span>
-                          </div>
+                          <PreviewSkeleton render={item.render} label={t("common.decrypting")} />
                         ) : "error" in preview ? (
                           <div className="notice error">
                             <Icon name="alert" />

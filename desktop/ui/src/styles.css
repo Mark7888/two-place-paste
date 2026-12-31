@@ -707,6 +707,29 @@ button.action.choice .choice-why {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* What has yet to arrive, in outline (components/Skeleton.tsx). It takes its
+   room at once and shows after a moment, so a quick answer does not flicker. */
+.skeleton { animation: skeleton-in 150ms 150ms both; }
+.skeleton .item .body,
+.skeleton .add-zone-text { display: grid; gap: 0.5rem; }
+.skeleton .store-filters > .bone:last-child { flex: none; }
+.skeleton .space-bar > .bone { margin-top: 0.4rem; border-radius: 999px; }
+.skeleton .preview { display: grid; gap: 0.6rem; }
+.skeleton > .preview + .bone,
+.skeleton > .bone + .bone { margin-top: 0.6rem; }
+
+.bone {
+  display: block;
+  max-width: 100%;
+  height: 0.9rem;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--line) 35%, var(--line-soft) 50%, var(--line) 65%) 100% 0 / 300% 100%;
+  animation: bone-sweep 1.5s ease-in-out infinite;
+}
+
+@keyframes skeleton-in { from { opacity: 0; } }
+@keyframes bone-sweep { to { background-position: 0 0; } }
+
 /* A download's progress: the spinner's footprint, filling clockwise from the
    top instead of turning. */
 .progress-ring {
@@ -726,6 +749,7 @@ button.action.choice .choice-why {
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 2s; }
+  .bone { animation: none; }
   button.action:active:not(:disabled) { transform: none; }
 }
 

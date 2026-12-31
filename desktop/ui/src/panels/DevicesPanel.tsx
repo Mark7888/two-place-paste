@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { api, type RevokePlan, type RosterView } from "../api";
 import { relative, useNow, when } from "../format";
 import { Icon } from "../components/Icon";
+import { DevicesSkeleton } from "../components/Skeleton";
 import { Modal } from "../components/Modal";
 
 // The revocation dialog of SPEC §3.3 step 2.
@@ -17,7 +18,14 @@ import { Modal } from "../components/Modal";
 // Every device carries its fingerprint. The new key is wrapped to the public
 // keys the relay lists, and a name is whatever the relay says it is, so the
 // fingerprint is the one thing the user can check against the device itself.
-export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChanged: () => void }) {
+export function DevicesPanel({
+  inGroup,
+  onChanged,
+}: {
+  /** null until the first status says. */
+  inGroup: boolean | null;
+  onChanged: () => void;
+}) {
   const { t } = useTranslation();
   const [roster, setRoster] = useState<RosterView | null>(null);
   const [plan, setPlan] = useState<RevokePlan | null>(null);
@@ -63,7 +71,7 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
     }
   };
 
-  if (!inGroup) {
+  if (inGroup === false) {
     return (
       <>
         <h1>{t("devices.title")}</h1>
@@ -93,10 +101,7 @@ export function DevicesPanel({ inGroup, onChanged }: { inGroup: boolean; onChang
       ) : null}
 
       {!roster ? (
-        <div className="row">
-          <span className="spinner" />
-          <span className="muted">{t("devices.loading")}</span>
-        </div>
+        error ? null : <DevicesSkeleton label={t("devices.loading")} />
       ) : (
         <div className="list">
           {roster.devices.map((d) => (

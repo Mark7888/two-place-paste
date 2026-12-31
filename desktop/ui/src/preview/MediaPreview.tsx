@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PreviewProps } from ".";
 import { Icon } from "../components/Icon";
+import { PreviewSkeleton } from "../components/Skeleton";
 import { Caption } from "./Caption";
 
 /**
@@ -52,12 +53,7 @@ export function MediaPreview({ preview, loadMedia, action }: PreviewProps) {
     return <Caption preview={preview} note={t("preview.unplayable")} action={action} />;
   }
   if (!src) {
-    return (
-      <div className="row">
-        <span className="spinner" />
-        <span className="muted small">{t("common.decrypting")}</span>
-      </div>
-    );
+    return <PreviewSkeleton render={preview.render} label={t("common.decrypting")} />;
   }
 
   const onError = () => setUnplayable(true);
