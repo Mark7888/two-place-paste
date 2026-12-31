@@ -7,6 +7,8 @@ import (
 	"regexp/syntax"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // Kind is how a filter compares its value with the content.
@@ -84,50 +86,66 @@ type Filter struct {
 // with a client error rather than a server one.
 var ErrInvalid = errors.New("sensitive: invalid filter")
 
+// invalid is a validation failure: text for the user, and the same in
+// English for the log.
+func invalid(text i18n.Text, format string, args ...any) error {
+	return i18n.Errorf(text, "%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
+}
+
+// At is a failure of the filter at an index, which the user counts from one.
+// The editor reads the position back to mark the row.
+func At(index int, reason i18n.Text) i18n.Text {
+	return i18n.T("errors.filters.at").With("position", index+1).With("reason", reason)
+}
+
+func atFilter(index int, err error) error {
+	return i18n.Errorf(At(index, i18n.TextOf(err)), "filter %d: %w", index+1, err)
+}
+
 // Validate checks one filter. Its messages never quote the value: a filter's
 // value may be the very secret the user is protecting.
 func (f Filter) Validate() error {
 	if f.ID == "" || len(f.ID) > maxIDBytes {
-		return fmt.Errorf("%w: missing or overlong id", ErrInvalid)
+		return invalid(i18n.T("errors.filters.id"), "missing or overlong id")
 	}
 	switch f.Target {
 	case TargetText, TargetFilename:
 	default:
-		return fmt.Errorf("%w: unknown target %q", ErrInvalid, f.Target)
+		return invalid(i18n.T("errors.filters.target"), "unknown target %q", f.Target)
 	}
 	if utf8.RuneCountInString(f.Label) > MaxLabelRunes {
-		return fmt.Errorf("%w: label is longer than %d characters", ErrInvalid, MaxLabelRunes)
+		return invalid(i18n.T("errors.filters.labelTooLong").With("count", MaxLabelRunes), "label is longer than %d characters", MaxLabelRunes)
 	}
 	if len(f.Value) > MaxValueBytes {
-		return fmt.Errorf("%w: value is longer than %d bytes", ErrInvalid, MaxValueBytes)
+		return invalid(i18n.T("errors.filters.valueTooLong").With("count", MaxValueBytes), "value is longer than %d bytes", MaxValueBytes)
 	}
 	switch f.Kind {
 	case KindContains, KindPrefix, KindSuffix:
 		if f.Value == "" {
-			return fmt.Errorf("%w: value is empty", ErrInvalid)
+			return invalid(i18n.T("errors.filters.empty"), "value is empty")
 		}
 	case KindRegex:
 		if f.Value == "" {
-			return fmt.Errorf("%w: pattern is empty", ErrInvalid)
+			return invalid(i18n.T("errors.filters.emptyPattern"), "pattern is empty")
 		}
 		if _, err := regexp.Compile(f.Value); err != nil {
-			return fmt.Errorf("%w: pattern does not compile: %s", ErrInvalid, regexError(err))
+			return invalid(i18n.T("errors.filters.pattern").With("detail", regexError(err)), "pattern does not compile: %s", regexError(err))
 		}
 	case KindExact:
 		if f.Target != TargetText {
-			return fmt.Errorf("%w: an exact match applies to text only", ErrInvalid)
+			return invalid(i18n.T("errors.filters.exactTextOnly"), "an exact match applies to text only")
 		}
 		if f.Value != "" {
-			return fmt.Errorf("%w: an exact match keeps only its hash", ErrInvalid)
+			return invalid(i18n.T("errors.filters.exactHash"), "an exact match keeps only its hash")
 		}
 		if !validHash(f.Hash) {
-			return fmt.Errorf("%w: an exact match has no valid hash", ErrInvalid)
+			return invalid(i18n.T("errors.filters.exactHash"), "an exact match has no valid hash")
 		}
 	default:
-		return fmt.Errorf("%w: unknown kind %q", ErrInvalid, f.Kind)
+		return invalid(i18n.T("errors.filters.kind"), "unknown kind %q", f.Kind)
 	}
 	if f.Kind != KindExact && f.Hash != "" {
-		return fmt.Errorf("%w: only an exact match has a hash", ErrInvalid)
+		return invalid(i18n.T("errors.filters.strayHash"), "only an exact match has a hash")
 	}
 	return nil
 }
@@ -146,15 +164,15 @@ func regexError(err error) string {
 // ValidateList checks a whole list: each filter, the count and unique ids.
 func ValidateList(fs []Filter) error {
 	if len(fs) > MaxFilters {
-		return fmt.Errorf("%w: more than %d filters", ErrInvalid, MaxFilters)
+		return invalid(i18n.T("errors.filters.tooMany").With("count", MaxFilters), "more than %d filters", MaxFilters)
 	}
 	seen := make(map[string]bool, len(fs))
 	for i, f := range fs {
 		if err := f.Validate(); err != nil {
-			return fmt.Errorf("filter %d: %w", i+1, err)
+			return atFilter(i, err)
 		}
 		if seen[f.ID] {
-			return fmt.Errorf("filter %d: %w: duplicate id", i+1, ErrInvalid)
+			return atFilter(i, invalid(i18n.T("errors.filters.duplicateId"), "duplicate id"))
 		}
 		seen[f.ID] = true
 	}
@@ -241,26 +259,26 @@ func (f Filter) compile() (func(in *input) bool, error) {
 // Reason is what the user is shown for a match on this filter: that a filter
 // matched, that it is one of their own, and which one — by its label, or by
 // its kind when it has none. Never the value.
-func (f Filter) Reason() string {
+func (f Filter) Reason() i18n.Text {
 	if f.Label != "" {
-		return "Matches custom filter “" + f.Label + "”"
+		return i18n.T("sensitive.filter").With("label", f.Label)
 	}
-	return "Matches a custom “" + f.KindName() + "” filter"
+	return i18n.T("sensitive.filterKind").With("kind", f.KindName())
 }
 
 // KindName is the kind in the words the filter editor uses.
-func (f Filter) KindName() string {
+func (f Filter) KindName() i18n.Text {
 	switch f.Kind {
 	case KindContains:
-		return "contains"
+		return i18n.T("filters.kind.contains")
 	case KindPrefix:
-		return "starts with"
+		return i18n.T("filters.kind.prefix")
 	case KindSuffix:
-		return "ends with"
+		return i18n.T("filters.kind.suffix")
 	case KindRegex:
-		return "regex"
+		return i18n.T("filters.kind.regex")
 	case KindExact:
-		return "exact match"
+		return i18n.T("filters.kind.exact")
 	}
-	return string(f.Kind)
+	return i18n.T("errors.filters.kind")
 }

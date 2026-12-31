@@ -27,7 +27,8 @@ import {
   type StoreItemView,
   type StoreLimitsView,
 } from "../api";
-import { lowerFirst, when } from "../format";
+import { when } from "../format";
+import { renderText } from "../text";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
@@ -236,7 +237,7 @@ export function StoreDialog({
           <Icon name="lock" />
           <span>
             {guarded.reason
-              ? t("store.form.guardReason", { reason: lowerFirst(guarded.reason) })
+              ? t("store.form.guardReason", { reason: renderText(guarded.reason) })
               : t("store.form.guard")}
           </span>
         </div>

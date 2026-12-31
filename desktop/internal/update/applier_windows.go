@@ -10,6 +10,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // windowsApplier replaces tppdesktop.exe where it is installed, normally the
@@ -32,10 +34,11 @@ func (a *windowsApplier) previous() string { return a.exe + ".old" }
 
 func (a *windowsApplier) Ready() error {
 	if a.err != nil {
-		return fmt.Errorf("the running program could not be located: %w", a.err)
+		return i18n.Errorf(i18n.T("errors.update.notLocated"), "the running program could not be located: %w", a.err)
 	}
 	if err := writable(filepath.Dir(a.exe)); err != nil {
-		return fmt.Errorf("TwoPlacePaste is installed in %s, which this account cannot write to", filepath.Dir(a.exe))
+		return i18n.Errorf(i18n.T("errors.update.folderWindows").With("folder", filepath.Dir(a.exe)),
+			"the install folder cannot be written to: %w", err)
 	}
 	return nil
 }

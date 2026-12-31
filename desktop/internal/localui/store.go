@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // The store (SPEC §6b): items the group keeps on purpose, beside its 24-hour
@@ -120,9 +122,9 @@ type StoreItemView struct {
 	// Previewable, NoPreview and Render are as for a history entry
 	// (EntryView): whether the tab offers a preview, why not, and how it is
 	// drawn.
-	Previewable bool   `json:"previewable"`
-	NoPreview   string `json:"no_preview,omitempty"`
-	Render      string `json:"render,omitempty"`
+	Previewable bool      `json:"previewable"`
+	NoPreview   i18n.Text `json:"no_preview,omitzero"`
+	Render      string    `json:"render,omitempty"`
 }
 
 // StoreTagView is a tag and how many items carry it.
@@ -135,7 +137,7 @@ type StoreTagView struct {
 type StoreUnreadableView struct {
 	ID      string    `json:"id"`
 	SavedAt time.Time `json:"saved_at"`
-	Reason  string    `json:"reason"`
+	Reason  i18n.Text `json:"reason"`
 }
 
 // StoreSaveRequest saves what is already on this device: the clipboard, or a
@@ -290,7 +292,7 @@ func (s *Server) handleStoreUpload(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if len(body) > maxStoreUploadBytes {
-				writeError(w, http.StatusRequestEntityTooLarge, "that file is larger than the store accepts")
+				writeText(w, http.StatusRequestEntityTooLarge, i18n.T("errors.store.tooLarge"))
 				return
 			}
 			up.Body = body
@@ -463,7 +465,7 @@ func (s *Server) storeFail(w http.ResponseWriter, r *http.Request, op string, er
 	var dup *DuplicateError
 	if errors.As(err, &dup) {
 		writeJSON(w, http.StatusConflict, map[string]any{
-			"error":      dup.Error(),
+			"error":      i18n.T("errors.store.duplicate"),
 			"duplicates": dup.Duplicates,
 		})
 		return

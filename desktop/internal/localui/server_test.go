@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // stubAPI is a service that does nothing but record that it was reached. A
@@ -72,12 +74,12 @@ func (s *stubAPI) DismissSpace(_ context.Context, banner string) error {
 
 func (s *stubAPI) Sync(context.Context, SyncRequest) (SyncResult, error) {
 	s.record("sync")
-	return SyncResult{Direction: DirectionUpload, Changed: true, Message: "uploaded"}, s.nextErr
+	return SyncResult{Direction: DirectionUpload, Changed: true, Message: i18n.T("results.uploaded.text")}, s.nextErr
 }
 
 func (s *stubAPI) ExportFilters(_ context.Context, req FilterExportRequest) (FilterExportResult, error) {
 	s.record("filters-export " + req.To)
-	return FilterExportResult{Filters: 1, Message: "exported"}, nil
+	return FilterExportResult{Filters: 1, Message: i18n.T("filters.export.copied")}, nil
 }
 
 func (s *stubAPI) CheckFilterImport(context.Context) FilterImportCheck {
@@ -102,7 +104,7 @@ func (s *stubAPI) RevealClipboard(context.Context) (ClipboardReveal, error) {
 
 func (s *stubAPI) TestFilters(context.Context, FilterTest) (FilterTestResult, error) {
 	s.record("test-filters")
-	return FilterTestResult{Matches: []FilterMatch{{Source: "filter", Rule: "f1", Reason: "Mine"}}}, nil
+	return FilterTestResult{Matches: []FilterMatch{{Source: "filter", Rule: "f1", Reason: i18n.T("sensitive.filter").With("label", "Mine")}}}, nil
 }
 
 func (s *stubAPI) History(context.Context, HistoryQuery) (HistoryPage, error) {
@@ -150,7 +152,7 @@ func (s *stubAPI) ConfirmRevoke(_ context.Context, planID string) (RosterView, e
 	_, ok := s.plans[planID]
 	s.mu.Unlock()
 	if !ok {
-		return RosterView{}, Errorf(http.StatusConflict, nil, "this revocation is no longer pending")
+		return RosterView{}, Fail(http.StatusConflict, nil, i18n.T("errors.revocationGone"))
 	}
 	return RosterView{Epoch: 4}, nil
 }
@@ -178,7 +180,7 @@ func (s *stubAPI) RejectJoin(_ context.Context, planID string) error {
 func (s *stubAPI) StartOffer(_ context.Context, serverURL string) (OfferView, error) {
 	s.record("offer-start")
 	if serverURL == "" {
-		return OfferView{}, Errorf(http.StatusBadRequest, nil, "a relay URL is required")
+		return OfferView{}, Fail(http.StatusBadRequest, nil, i18n.T("errors.badRequest"))
 	}
 	return OfferView{Code: "tpp1:offer"}, s.nextErr
 }
@@ -203,7 +205,7 @@ func (s *stubAPI) ConfirmAcceptOffer(_ context.Context, planID string) (DeviceVi
 	_, ok := s.offerPlans[planID]
 	s.mu.Unlock()
 	if !ok {
-		return DeviceView{}, Errorf(http.StatusConflict, nil, "that pairing code is no longer pending")
+		return DeviceView{}, Fail(http.StatusConflict, nil, i18n.T("errors.offerGone"))
 	}
 	return DeviceView{ID: "d3", Name: "phone"}, nil
 }
@@ -886,10 +888,10 @@ func TestGroupRoutes(t *testing.T) {
 		}
 	}
 
-	api.nextErr = Errorf(http.StatusConflict, nil, "turn it on first")
+	api.nextErr = Fail(http.StatusConflict, nil, i18n.T("errors.groups.off"))
 	rec := do(t, srv, "POST", "/api/groups/add", `{}`, headers)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "turn it on first") {
-		t.Errorf("a refused add answered %d %s, want the 409 and its message", rec.Code, rec.Body)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `{"error":{"key":"errors.groups.off"}}`) {
+		t.Errorf("a refused add answered %d %s, want the 409 and its text", rec.Code, rec.Body)
 	}
 }
 
@@ -903,17 +905,23 @@ func TestSensitiveUploadAnswersWithAPlan(t *testing.T) {
 		"Origin":    fmt.Sprintf("http://127.0.0.1:%d", srv.Port()),
 		tokenHeader: "test-token",
 	}
-	api.nextErr = &SensitiveError{PlanID: "plan-9", Reason: "Marked private by the app that copied it"}
+	api.nextErr = &SensitiveError{PlanID: "plan-9", Reason: i18n.T("sensitive.concealed")}
 	rec := do(t, srv, "POST", "/api/sync", `{"direction":"upload"}`, headers)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
 	}
-	var body map[string]string
+	var body struct {
+		Error  i18n.Text `json:"error"`
+		Code   string    `json:"code"`
+		PlanID string    `json:"plan_id"`
+		Reason i18n.Text `json:"reason"`
+	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body["code"] != "sensitive" || body["plan_id"] != "plan-9" || body["reason"] == "" || body["error"] == "" {
-		t.Errorf("body = %v, want code, plan_id, reason and error", body)
+	if body.Code != "sensitive" || body.PlanID != "plan-9" || body.Reason.Key != "sensitive.concealed" ||
+		body.Error.Key != "errors.sensitive" {
+		t.Errorf("body = %+v, want code, plan_id, reason and error", body)
 	}
 
 	// The confirmation carries the plan id.

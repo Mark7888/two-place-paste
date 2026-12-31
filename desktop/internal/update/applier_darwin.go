@@ -3,13 +3,14 @@ package update
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // bundleIDs are the CFBundleIdentifiers an update may carry
@@ -47,14 +48,14 @@ func platformApplier() Applier {
 func runningBundle() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return "", fmt.Errorf("the running program could not be located: %w", err)
+		return "", i18n.Errorf(i18n.T("errors.update.notLocated"), "the running program could not be located: %w", err)
 	}
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
-		return "", fmt.Errorf("the running program could not be located: %w", err)
+		return "", i18n.Errorf(i18n.T("errors.update.notLocated"), "the running program could not be located: %w", err)
 	}
 	bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
 	if filepath.Ext(bundle) != ".app" || filepath.Base(filepath.Dir(exe)) != "MacOS" {
-		return "", errors.New("TwoPlacePaste is not running from its .app bundle, so it cannot replace itself")
+		return "", i18n.Errorf(i18n.T("errors.update.notInBundle"), "not running from an .app bundle")
 	}
 	return bundle, nil
 }
@@ -72,11 +73,11 @@ func (a *darwinApplier) Ready() error {
 	// Gatekeeper runs a quarantined app from a randomised read-only copy
 	// until it has been moved; nothing written there would last.
 	if strings.Contains(a.bundle, "/AppTranslocation/") {
-		return errors.New("move TwoPlacePaste to the Applications folder before updating it")
+		return i18n.Errorf(i18n.T("errors.update.moveToApplications"), "running from a translocated copy")
 	}
 	if err := writable(filepath.Dir(a.bundle)); err != nil {
-		return fmt.Errorf("TwoPlacePaste is in %s, which this account cannot write to; "+
-			"move it to ~/Applications to update it without an administrator password", filepath.Dir(a.bundle))
+		return i18n.Errorf(i18n.T("errors.update.folderMac").With("folder", filepath.Dir(a.bundle)),
+			"the install folder cannot be written to: %w", err)
 	}
 	return nil
 }

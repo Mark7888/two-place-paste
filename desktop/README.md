@@ -54,7 +54,7 @@ and one that is not starts in the system's language.
 | `internal/autostart` | launchd agent (macOS) and the HKCU Run key (Windows). |
 | `internal/applink` | `tpp://pair#<code>` links (SPEC §6a): registering the scheme, reading a link. |
 | `internal/config` | The settings file. Non-secret by design: the port must be editable by hand. |
-| `internal/i18n` | The text catalogs, one JSON file per language in `locales/`, and which language the app is in (`docs/internal/plans/localization.md`). |
+| `internal/i18n` | The text catalogs, one JSON file per language in `locales/`, which language the app is in, and the texts the service and the tray name by key (`docs/internal/plans/localization.md`). |
 | `internal/oslocale` | The languages the operating system says its user prefers. |
 | `internal/update` | The auto-updater: Stable, Beta and Nightly sources, manifest signatures, the in-place swap. |
 | `internal/buildinfo` | The version CI stamps into the binary. |

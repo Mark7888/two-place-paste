@@ -10,6 +10,8 @@ import (
 	"net/textproto"
 	"slices"
 	"testing"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // The stub's store: it records what it was asked and answers with fixed data.
@@ -100,7 +102,7 @@ func TestStoreRoutes(t *testing.T) {
 
 	rec := do(t, srv, "POST", "/api/store/save", `{"source":"clipboard","name":"dup","description":"","tags":[]}`, h)
 	var dup struct {
-		Error      string          `json:"error"`
+		Error      i18n.Text       `json:"error"`
 		Duplicates []StoreItemView `json:"duplicates"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &dup); err != nil || rec.Code != http.StatusConflict ||

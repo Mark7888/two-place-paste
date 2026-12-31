@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // ErrBadSignature reports a manifest whose signature does not verify against
 // the key compiled into this binary. Its build is never installed.
-var ErrBadSignature = errors.New("update: the manifest's signature does not verify")
+var ErrBadSignature = i18n.Errorf(i18n.T("errors.update.signature"), "update: the manifest's signature does not verify")
 
 // Manifest is what scripts/manifest.sh writes for one platform's build.
 type Manifest struct {

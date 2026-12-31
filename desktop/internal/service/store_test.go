@@ -259,7 +259,7 @@ func TestStoreItemPreview(t *testing.T) {
 		if tt.item.Previewable != tt.previewable || tt.item.Render != tt.render {
 			t.Errorf("%s: previewable = %v render = %q, want %v %q", tt.name, tt.item.Previewable, tt.item.Render, tt.previewable, tt.render)
 		}
-		if !tt.previewable && tt.item.NoPreview == "" {
+		if !tt.previewable && tt.item.NoPreview.IsZero() {
 			t.Errorf("%s: no reason given for no preview", tt.name)
 		}
 	}

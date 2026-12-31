@@ -2,9 +2,13 @@ package tray
 
 import (
 	"bytes"
+	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // paints records every status a Tray paints.
@@ -31,7 +35,7 @@ func (p *paints) last() (Status, int) {
 func TestStatusSetBeforeTheIconExistsIsPaintedWhenItDoes(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	tr.SetStatus(StatusUnpaired)
 	var p paints
 	tr.attach(p.paint)
@@ -43,7 +47,7 @@ func TestStatusSetBeforeTheIconExistsIsPaintedWhenItDoes(t *testing.T) {
 func TestSyncingIsHeldLongEnoughToSee(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	tr.minSync = 50 * time.Millisecond
 	var p paints
 	tr.attach(p.paint)
@@ -69,7 +73,7 @@ func TestSyncingIsHeldLongEnoughToSee(t *testing.T) {
 func TestSyncingAgainCancelsTheHold(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	tr.minSync = 30 * time.Millisecond
 	var p paints
 	tr.attach(p.paint)
@@ -87,7 +91,7 @@ func TestALongSyncIsReplacedAtOnce(t *testing.T) {
 	t.Parallel()
 
 	clock := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	tr.now = func() time.Time { return clock }
 	var p paints
 	tr.attach(p.paint)
@@ -103,7 +107,7 @@ func TestALongSyncIsReplacedAtOnce(t *testing.T) {
 func TestAnUnchangedStatusIsNotRepainted(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	var p paints
 	tr.attach(p.paint)
 	tr.SetStatus(StatusConnected)
@@ -141,7 +145,7 @@ func TestDirectionActions(t *testing.T) {
 func TestChoosingADirectionRunsItAndWithdrawsTheItems(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	chosen := make(chan Direction, 1)
 	tr.onDirection = func(d Direction) { chosen <- d }
 	var shown []bool
@@ -181,7 +185,7 @@ func TestEveryStatusHasItsOwnGlyph(t *testing.T) {
 		if !bytes.HasPrefix(set.png, []byte("\x89PNG")) {
 			t.Errorf("icons(%v).png is not a PNG", s)
 		}
-		if s.label() == "" {
+		if s.label().IsZero() {
 			t.Errorf("status %v has no label", s)
 		}
 		if twin, ok := same[s]; ok {
@@ -200,7 +204,7 @@ func TestEveryStatusHasItsOwnGlyph(t *testing.T) {
 func TestOneTransferGlyphReplacesAnotherAtOnce(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	tr.minSync = time.Hour
 	var p paints
 	tr.attach(p.paint)
@@ -215,7 +219,7 @@ func TestOneTransferGlyphReplacesAnotherAtOnce(t *testing.T) {
 func TestNothingIsPaintedOnceTheTrayHasGone(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	var p paints
 	tr.attach(p.paint)
 	var revealed []bool
@@ -244,7 +248,7 @@ func TestNothingIsPaintedOnceTheTrayHasGone(t *testing.T) {
 func TestPushAnywayConfirmsThePlanOnce(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	pushed := make(chan string, 2)
 	tr.onPush = func(plan string) { pushed <- plan }
 	var mu sync.Mutex
@@ -255,7 +259,7 @@ func TestPushAnywayConfirmsThePlanOnce(t *testing.T) {
 		shown = append(shown, show)
 	})
 
-	tr.AskSensitive("plan-7", "Marked private by the app that copied it")
+	tr.AskSensitive("plan-7", i18n.T("sensitive.concealed"))
 	tr.chooseAction(actionPushAnyway)
 	select {
 	case plan := <-pushed:
@@ -288,14 +292,17 @@ func TestPushAnywayIsNotADirection(t *testing.T) {
 
 func TestSensitiveBody(t *testing.T) {
 	t.Parallel()
-	tests := map[string]string{
-		"":         sensitivePrompt,
-		"My bank":  "My bank. " + sensitivePrompt,
-		"Has dot.": "Has dot. " + sensitivePrompt,
+	const question = "Push it to your other devices anyway?"
+	tests := []struct {
+		reason i18n.Text
+		want   string
+	}{
+		{i18n.Text{}, question},
+		{i18n.T("sensitive.filter").With("label", "My bank"), "Protected: matches custom filter “My bank”. " + question},
 	}
-	for reason, want := range tests {
-		if got := sensitiveBody(reason); got != want {
-			t.Errorf("sensitiveBody(%q) = %q, want %q", reason, got, want)
+	for _, tt := range tests {
+		if got := english(t, sensitiveBody(tt.reason)); got != tt.want {
+			t.Errorf("sensitiveBody(%+v) = %q, want %q", tt.reason, got, tt.want)
 		}
 	}
 }
@@ -303,7 +310,7 @@ func TestSensitiveBody(t *testing.T) {
 func TestPauseMenuItem(t *testing.T) {
 	t.Parallel()
 
-	tr := New(nil)
+	tr := New(nil, &i18n.Catalogs{})
 	var got []PauseState
 	tr.setPauseItem(func(p PauseState) { got = append(got, p) })
 	if len(got) != 1 || got[0].Paused {
@@ -324,7 +331,7 @@ func TestPauseMenuItem(t *testing.T) {
 		{PauseState{Paused: true, Until: until, Available: true}, "Resume auto-sync (paused until 14:32)"},
 	}
 	for _, tt := range tests {
-		if got := pauseMenuTitle(tt.p); got != tt.want {
+		if got := english(t, pauseMenuTitle(tt.p)); got != tt.want {
 			t.Errorf("pauseMenuTitle(%+v) = %q, want %q", tt.p, got, tt.want)
 		}
 	}
@@ -334,5 +341,44 @@ func TestPauseMenuItem(t *testing.T) {
 	tr.SetPause(PauseState{})
 	if len(got) != before {
 		t.Error("the pause item changed after the tray went")
+	}
+}
+
+// TestSetLanguageRewordsWhatIsShown: the tooltip, the pause item and the fixed
+// menu items follow the language at once, and only when it changed.
+func TestSetLanguageRewordsWhatIsShown(t *testing.T) {
+	t.Parallel()
+
+	texts, err := i18n.LoadFS(fstest.MapFS{
+		"l/en.json": {Data: []byte(`{"_meta":{"name":"English"},"tray":{"status":{"unpaired":"Not paired"},"pause":"Pause"}}`)},
+		"l/xx.json": {Data: []byte(`{"_meta":{"name":"Xx"},"tray":{"status":{"unpaired":"Xx paired"}}}`)},
+	}, "l")
+	if err != nil {
+		t.Fatalf("LoadFS() error = %v", err)
+	}
+	tr := New(nil, texts)
+	tr.SetStatus(StatusUnpaired)
+	var tooltip, pause string
+	tr.attach(func(s Status) { tooltip = tr.tooltipLocked(s) })
+	tr.setPauseItem(func(p PauseState) { pause = tr.say(pauseMenuTitle(p)) })
+	relabelled := 0
+	tr.setRelabel(func() { relabelled++ })
+
+	tr.SetLanguage("xx")
+	tr.SetLanguage("xx")
+	if !strings.HasSuffix(tooltip, "Xx paired") {
+		t.Errorf("tooltip = %q, want it in the new language", tooltip)
+	}
+	if pause != "Pause" {
+		t.Errorf("pause item = %q, want English for what the language lacks", pause)
+	}
+	if relabelled != 2 {
+		t.Errorf("menu worded %d times, want 2: once when shown and once for the change", relabelled)
+	}
+
+	tr.gone.Store(true)
+	tr.SetLanguage("en")
+	if relabelled != 2 {
+		t.Error("the menu was worded after the tray went")
 	}
 }

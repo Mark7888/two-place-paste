@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -794,7 +795,7 @@ func TestDeletedGroupIsSaidPlainly(t *testing.T) {
 
 	select {
 	case ev := <-events:
-		if ev.Kind != localui.EventGroupDeleted || !strings.Contains(ev.Message, "deleted") {
+		if ev.Kind != localui.EventGroupDeleted || ev.Message.Key != "errors.relay.groupDeleted" {
 			t.Errorf("event = %+v, want a group-deleted event", ev)
 		}
 	case <-time.After(time.Second):
@@ -807,7 +808,7 @@ func TestDeletedGroupIsSaidPlainly(t *testing.T) {
 	}
 	_, err := f.svc.Sync(context.Background(), localui.SyncRequest{Direction: localui.DirectionUpload})
 	var se *localui.StatusError
-	if !errors.As(err, &se) || se.Code != http.StatusForbidden || !strings.Contains(se.Message, "deleted") {
+	if !errors.As(err, &se) || se.Code != http.StatusForbidden || se.Text.Key != "errors.relay.groupDeleted" {
 		t.Errorf("Sync() after deletion = %v, want a 403 that says the group was deleted", err)
 	}
 	if !f.svc.Activity().GroupDeleted {
@@ -986,7 +987,7 @@ func TestARefusedKeyIsShownUntilAKeyIsInstalled(t *testing.T) {
 	h.OnKeyRefused(3, tppclient.ErrUnverifiedKey)
 
 	note := f.svc.Status(ctx).KeyRefused
-	if note == nil || note.Epoch != 3 || note.Message == "" {
+	if note == nil || note.Epoch != 3 || note.Message.IsZero() {
 		t.Fatalf("Status().KeyRefused = %+v, want a note for epoch 3", note)
 	}
 	h.OnEpoch(4)
@@ -1423,7 +1424,7 @@ func TestEvictionAndProgressReachTheUI(t *testing.T) {
 		select {
 		case got := <-events:
 			got.At = time.Time{}
-			if got != w {
+			if !reflect.DeepEqual(got, w) {
 				t.Errorf("event = %+v, want %+v", got, w)
 			}
 		case <-time.After(5 * time.Second):
@@ -1445,7 +1446,7 @@ func TestOutdatedAppIsToldToUpdate(t *testing.T) {
 
 	select {
 	case ev := <-events:
-		if ev.Kind != localui.EventClientOutdated || !strings.Contains(ev.Message, "newer version") {
+		if ev.Kind != localui.EventClientOutdated || ev.Message.Key != "errors.relay.clientOutdated" {
 			t.Errorf("event = %+v, want a client-outdated event", ev)
 		}
 	case <-time.After(time.Second):
@@ -1478,16 +1479,16 @@ func TestVersionMismatchesAreSaidPlainly(t *testing.T) {
 			name:     "refused at the upgrade",
 			err:      fmt.Errorf("connect: %w", &tppclient.OutdatedError{ProtocolMin: 2, ProtocolMax: 2}),
 			wantCode: http.StatusUpgradeRequired,
-			wantText: "newer version of TwoPlacePaste",
+			wantText: "errors.relay.clientOutdated",
 		},
 		{
 			name:     "one request refused",
 			err:      &tppclient.ProtocolError{Code: tppv1.ErrorCode_ERROR_CODE_CLIENT_OUTDATED},
 			wantCode: http.StatusUpgradeRequired,
-			wantText: "newer version of TwoPlacePaste",
+			wantText: "errors.relay.clientOutdated",
 		},
-		{name: "relay too old", err: tppclient.ErrRelayOutdated, wantCode: http.StatusNotImplemented, wantText: "operator"},
-		{name: "code from a newer app", err: tppclient.ErrCodeFromNewerApp, wantCode: http.StatusBadRequest, wantText: "newer version"},
+		{name: "relay too old", err: tppclient.ErrRelayOutdated, wantCode: http.StatusNotImplemented, wantText: "errors.relay.relayOutdated"},
+		{name: "code from a newer app", err: tppclient.ErrCodeFromNewerApp, wantCode: http.StatusBadRequest, wantText: "errors.relay.newerCode"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1500,7 +1501,7 @@ func TestVersionMismatchesAreSaidPlainly(t *testing.T) {
 			f.relay.mu.Unlock()
 			_, err := f.svc.Sync(context.Background(), localui.SyncRequest{Direction: localui.DirectionUpload})
 			var se *localui.StatusError
-			if !errors.As(err, &se) || se.Code != tt.wantCode || !strings.Contains(se.Message, tt.wantText) {
+			if !errors.As(err, &se) || se.Code != tt.wantCode || se.Text.Key != tt.wantText {
 				t.Errorf("Sync() = %v, want a %d saying %q", err, tt.wantCode, tt.wantText)
 			}
 		})

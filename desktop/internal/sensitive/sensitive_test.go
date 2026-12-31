@@ -114,20 +114,20 @@ func TestOrderOSThenDetectorThenFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	concealed := text(key)
-	concealed.Concealed = "Marked private by the app that copied it"
+	concealed.Concealed = clipboard.ReasonConcealed
 	tests := []struct {
 		name    string
 		content clipboard.Content
 		want    Source
 		reason  string
 	}{
-		{"os first", concealed, SourceOS, concealed.Concealed},
-		{"detector second", text(key), SourceDetector, "Matches built-in filter “Private keys”"},
-		{"filter last", text("abc"), SourceFilter, "Matches custom filter “Mine”"},
+		{"os first", concealed, SourceOS, "marked private by the app that copied it"},
+		{"detector second", text(key), SourceDetector, "matches built-in filter “Private keys”"},
+		{"filter last", text("abc"), SourceFilter, "matches custom filter “Mine”"},
 	}
 	for _, tt := range tests {
 		v := c.Classify(tt.content)
-		if v.Source != tt.want || v.Reason != tt.reason {
+		if v.Source != tt.want || english(t, v.Reason) != tt.reason {
 			t.Errorf("%s: verdict = %+v, want source %q reason %q", tt.name, v, tt.want, tt.reason)
 		}
 	}
@@ -154,20 +154,20 @@ func TestReasonNamesTheFilter(t *testing.T) {
 		f    Filter
 		want string
 	}{
-		{"labelled", Filter{Kind: KindContains, Value: "s3cret", Label: "asd"}, "Matches custom filter “asd”"},
-		{"unlabelled", Filter{Kind: KindPrefix, Value: "s3cret"}, "Matches a custom “starts with” filter"},
-		{"unlabelled exact", Filter{Kind: KindExact}, "Matches a custom “exact match” filter"},
+		{"labelled", Filter{Kind: KindContains, Value: "s3cret", Label: "asd"}, "matches custom filter “asd”"},
+		{"unlabelled", Filter{Kind: KindPrefix, Value: "s3cret"}, "matches a custom “Starts with” filter"},
+		{"unlabelled exact", Filter{Kind: KindExact}, "matches a custom “Exact match” filter"},
 	}
 	for _, tt := range tests {
-		if got := tt.f.Reason(); got != tt.want {
+		if got := english(t, tt.f.Reason()); got != tt.want {
 			t.Errorf("%s: Reason() = %q, want %q", tt.name, got, tt.want)
 		}
-		if strings.Contains(tt.f.Reason(), "s3cret") {
+		if strings.Contains(english(t, tt.f.Reason()), "s3cret") {
 			t.Errorf("%s: Reason() repeats the value", tt.name)
 		}
 	}
 	d, _ := LookupDetector("private_keys")
-	if got, want := d.Reason(), "Matches built-in filter “Private keys”"; got != want {
+	if got, want := english(t, d.Reason()), "matches built-in filter “Private keys”"; got != want {
 		t.Errorf("detector Reason() = %q, want %q", got, want)
 	}
 }

@@ -82,7 +82,7 @@ func TestAutoUploadLimit(t *testing.T) {
 		t.Fatalf("an over-limit change was uploaded automatically (%d entries)", n)
 	}
 	ev := nextEvent(t, events, localui.EventSkipped)
-	if ev.Direction != "upload" || ev.Total != (1<<20)+1 || !strings.Contains(ev.Message, "1 MB auto-upload limit") {
+	if ev.Direction != "upload" || ev.Total != (1<<20)+1 || !strings.Contains(english(t, ev.Message), "1.0 MB auto-upload limit") {
 		t.Errorf("skipped event = %+v", ev)
 	}
 
@@ -141,7 +141,7 @@ func TestAutoDownloadLimit(t *testing.T) {
 		t.Fatalf("an over-limit entry was written to the clipboard automatically")
 	}
 	ev := nextEvent(t, events, localui.EventSkipped)
-	if ev.Direction != "download" || ev.EntryID != meta.ID || ev.Total != 3<<20 || !strings.Contains(ev.Message, "3 MB entry") {
+	if ev.Direction != "download" || ev.EntryID != meta.ID || ev.Total != 3<<20 || !strings.Contains(english(t, ev.Message), "3.0 MB arrived") {
 		t.Errorf("skipped event = %+v", ev)
 	}
 
@@ -202,7 +202,7 @@ func TestSkippedNoticeLifetime(t *testing.T) {
 		if s == nil || s.Direction != "download" || s.EntryID != meta.ID || s.Bytes != 3<<20 {
 			t.Fatalf("Status().Skipped = %+v, want the newer download replacing the upload", s)
 		}
-		if !strings.Contains(s.Message, "Use Download or History") {
+		if !strings.Contains(english(t, s.Message), "Use Download or History") {
 			t.Errorf("message = %q", s.Message)
 		}
 		// Unrelated activity leaves it standing.

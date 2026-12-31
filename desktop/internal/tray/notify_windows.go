@@ -131,10 +131,10 @@ func pushToast(doc string) error {
 // It is short and silent on purpose: it answers a click the user has just
 // made, so it needs no sound to be noticed, and it moves to the notification
 // centre on its own rather than waiting to be dismissed.
-func postPrompt() error {
-	return pushToast(toastXML(promptTitle, promptBody,
-		[2]string{uploadLabel, actionUpload},
-		[2]string{downloadLabel, actionDownload},
+func postPrompt(title, body, upload, download string) error {
+	return pushToast(toastXML(title, body,
+		[2]string{upload, actionUpload},
+		[2]string{download, actionDownload},
 	))
 }
 
@@ -143,9 +143,13 @@ func postText(title, body string) error {
 }
 
 // postSensitive asks whether to upload a protected entry, with one button.
-func postSensitive(body string) error {
-	return pushToast(toastXML(sensitiveTitle, body, [2]string{pushAnywayLabel, actionPushAnyway}))
+func postSensitive(title, body, push string) error {
+	return pushToast(toastXML(title, body, [2]string{push, actionPushAnyway}))
 }
+
+// labelNotifications has nothing to do on Windows: a toast carries the words of
+// its own buttons.
+func labelNotifications(_, _, _ string) {}
 
 // withdrawSensitivePrompt has nothing to do on Windows, as withdrawPrompt.
 func withdrawSensitivePrompt() {}

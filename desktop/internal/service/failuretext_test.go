@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/pkg/tppclient"
 	tppv1 "github.com/Mark7888/two-place-paste/pkg/tppclient/protogen/tppv1"
@@ -29,9 +30,9 @@ func TestFailureTextNeverQuotesTheRelay(t *testing.T) {
 		perr := &tppclient.ProtocolError{Code: code, Message: relayWording}
 		for name, err := range map[string]error{
 			"wrapped":        fmt.Errorf("read history: %w", perr),
-			"already worded": svc.relayError("read history", perr),
+			"already worded": svc.relayError(i18n.T("errors.failed.listHistory"), perr),
 		} {
-			got := svc.failureText(err, unreachableMessage)
+			got := english(t, failureText(err, i18n.T("errors.relay.unreachable")))
 			if got == "" || strings.Contains(got, relayWording) || strings.Contains(got, "ERROR_CODE") {
 				t.Errorf("failureText(%s %v) = %q, want this app's own words", name, code, got)
 			}
@@ -42,18 +43,17 @@ func TestFailureTextNeverQuotesTheRelay(t *testing.T) {
 func TestFailureText(t *testing.T) {
 	t.Parallel()
 
-	svc := newFixture(t).svc
 	for _, tc := range []struct {
 		name string
 		err  error
 		want string
 	}{
-		{"known", tppclient.ErrRateLimited, "the relay is rate limiting; try again shortly"},
-		{"group deleted", fmt.Errorf("%w: %s", tppclient.ErrGroupDeleted, relayWording), groupDeletedMessage},
-		{"already worded", localui.Errorf(502, errors.New(relayWording), "the service could not sync"), "the service could not sync"},
-		{"unknown", errors.New(relayWording), connectionLostMessage},
+		{"known", tppclient.ErrRateLimited, "errors.relay.rateLimited"},
+		{"group deleted", fmt.Errorf("%w: %s", tppclient.ErrGroupDeleted, relayWording), "errors.relay.groupDeleted"},
+		{"already worded", localui.Fail(502, errors.New(relayWording), i18n.T("errors.failed.upload")), "errors.failed.upload"},
+		{"unknown", errors.New(relayWording), "errors.relay.connectionLost"},
 	} {
-		if got := svc.failureText(tc.err, connectionLostMessage); got != tc.want {
+		if got := failureText(tc.err, i18n.T("errors.relay.connectionLost")).Key; got != tc.want {
 			t.Errorf("%s: failureText() = %q, want %q", tc.name, got, tc.want)
 		}
 	}
@@ -72,12 +72,12 @@ func TestStatusNeverQuotesTheRelay(t *testing.T) {
 	f.relay.mu.Lock()
 	f.relay.getErr = &tppclient.ProtocolError{Code: tppv1.ErrorCode_ERROR_CODE_INTERNAL, Message: relayWording}
 	f.relay.mu.Unlock()
-	if got, want := f.svc.Status(ctx).LastError, "the service could not read the group's latest entry"; got != want {
+	if got, want := f.svc.Status(ctx).LastError.Key, "errors.failed.readLatest"; got != want {
 		t.Errorf("after a relay error, Status().LastError = %q, want %q", got, want)
 	}
 
 	h.OnDisconnected(errors.New(relayWording))
-	if got := f.svc.Status(ctx).LastError; got != connectionLostMessage {
-		t.Errorf("after a disconnect, Status().LastError = %q, want %q", got, connectionLostMessage)
+	if got, want := f.svc.Status(ctx).LastError.Key, "errors.relay.connectionLost"; got != want {
+		t.Errorf("after a disconnect, Status().LastError = %q, want %q", got, want)
 	}
 }

@@ -110,11 +110,11 @@ func TestPlanImport(t *testing.T) {
 			t.Errorf("row %d (%s) = %s selected=%v existing=%q, want %s selected=%v existing=%q",
 				i, r.Filter.ID, r.Status, r.Selected, r.ExistingID, w.status, w.selected, w.existing)
 		}
-		if strings.Contains(r.Reason, "open-secret") {
-			t.Errorf("row %d's reason repeats the value: %q", i, r.Reason)
+		if strings.Contains(english(t, r.Reason), "open-secret") {
+			t.Errorf("row %d's reason repeats the value: %q", i, english(t, r.Reason))
 		}
 	}
-	if r := plan.Filters[1].Reason; r != "changes the value, label" {
+	if r := english(t, plan.Filters[1].Reason); r != "Update — changes the value, the label" {
 		t.Errorf("update reason = %q", r)
 	}
 
@@ -167,7 +167,7 @@ func TestClassifyRecognisesAnExport(t *testing.T) {
 	// Recognised with every setting off, and before the OS marker the app
 	// itself puts on its export.
 	content := clipboard.Content{ContentType: clipboard.TypeText, Body: []byte(text), Concealed: clipboard.ReasonConcealed}
-	if v := c.Classify(content); v.Source != SourceExport || v.Reason != ReasonExport {
+	if v := c.Classify(content); v.Source != SourceExport || v.Reason.Key != "sensitive.export" {
 		t.Errorf("Classify(export) = %+v, want an export", v)
 	}
 	if v := c.Classify(clipboard.Content{ContentType: clipboard.TypeText, Body: []byte(`{"format":"other"}`)}); v.Sensitive {

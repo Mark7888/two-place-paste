@@ -1,8 +1,8 @@
 # Plan — Localization of the desktop and Android apps
 
 **Status:** agreed in review; phase 0 (#86, §4.0), phase 1 (desktop #88,
-mobile #89, §4.1), phase 2 (#90, §4.2) and the translation check (#87, §4.6)
-are done; phases 3–5 are not started. §7 records the review
+mobile #89, §4.1), phase 2 (#90, §4.2), phase 3 (#91, §4.3) and the
+translation check (#87, §4.6) are done; phases 4 and 5 are open. §7 records the review
 answers, and no questions remain open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
@@ -227,9 +227,8 @@ Phase 3 adds the service's keys to it, and phase 4 Android's native texts.
 
 As built:
 
-- Texts the Go service writes (results, refusals, reasons, detector names, the
-  keystore's name) are still English inside a translated page. They are what
-  phase 3 replaces. The page shown without a launch token stays English for
+- Texts the Go service writes (results, refusals, reasons, detector names) were
+  still English inside a translated page until phase 3 replaced them. The page shown without a launch token stays English for
   good: with no token there is no catalog to fetch.
 - Dates and numbers use the app's language in the regional form the browser
   asks for, if it has one (`en-GB` for English), so that English does not mean
@@ -262,6 +261,32 @@ As built:
   and checks each against `en.json`.
 - `api.ts`: one `renderText(t, text)` used everywhere `err.message` /
   `res.message` is shown today.
+
+As built:
+
+- The shape is `i18n.Text{Key, Params}`, in `internal/i18n` rather than
+  `localui`, so that the updater, the filters and the tray use it too. It is
+  built with `i18n.T("skipped.upload").With("size", n)`. A value can itself be
+  a text, or a list of them: "The update check failed: {{reason}}" quotes a
+  reason that is translated on its own.
+- `localui.Fail(status, err, text)` answers with a text. An error made deeper
+  down carries one through `i18n.Errorf(text, format, …)`, which is
+  `fmt.Errorf` plus the text; `i18n.TextOf(err)` reads it back, and puts D15's
+  frame around an error that has none. The log keeps the English message, and
+  a `StatusError` there is its key and cause, without the values.
+- Every service text is a whole sentence. The exceptions are the reasons a copy
+  is protected (`sensitive.*`), which are only ever quoted inside one, and
+  short labels: formats, tray statuses.
+- What a request gets for a mistake only a developer can make, such as a
+  missing field, is still English, inside `errors.badRequest`.
+- There is no `keys.go`. The test parses the module's source, for every
+  platform at once, and checks each key where it is used: that it is in
+  `en.json`, and that it is given exactly the values its text has places for.
+  It also reports service texts that nothing uses any more.
+- The renderer needs `golang.org/x/text` (BSD-3-Clause), already in the build
+  through `x/crypto`, for plural forms and numbers.
+- The tray's menu, tooltip and notification buttons change with the language
+  while they are shown.
 
 ### 4.4 Phase 4 — mobile strings, core errors and native text
 

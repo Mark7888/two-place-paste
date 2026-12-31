@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // DefaultAPIBase is the GitHub REST API. The Nightly token is only ever sent
@@ -22,9 +24,9 @@ const maxAPIBytes = 4 << 20
 // Errors from the API, worded for the person reading the Updates section.
 var (
 	// ErrTokenRejected is a 401: the token was revoked, expired, or mistyped.
-	ErrTokenRejected = errors.New("GitHub rejected the token; it may have expired or been revoked")
+	ErrTokenRejected = i18n.Errorf(i18n.T("errors.update.tokenRejected"), "GitHub rejected the token")
 	// ErrNoToken is a Nightly check with no token stored.
-	ErrNoToken  = errors.New("the Nightly channel needs a GitHub token; add one below")
+	ErrNoToken  = i18n.Errorf(i18n.T("errors.update.noToken"), "the Nightly channel needs a GitHub token")
 	errNotFound = errors.New("not found")
 )
 
@@ -93,7 +95,7 @@ func (g githubAPI) do(req *http.Request) (*http.Response, error) {
 	resp, err := g.client.Do(req)
 	if err != nil {
 		// The URL is the API's, never one with a secret in it.
-		return nil, transientError{fmt.Errorf("call GitHub: %w", err)}
+		return nil, transientError{i18n.Errorf(i18n.T("errors.update.unreachable").With("detail", err.Error()), "call GitHub: %w", err)}
 	}
 	// Only a 200 is read: a missing header on an error page says nothing
 	// about the token.
@@ -113,11 +115,13 @@ func (g githubAPI) status(resp *http.Response, path string) error {
 		return errNotFound
 	case http.StatusForbidden, http.StatusTooManyRequests:
 		if resp.Header.Get("X-Ratelimit-Remaining") == "0" {
-			return transientError{errors.New("GitHub's rate limit is used up; try again in a while")}
+			return transientError{i18n.Errorf(i18n.T("errors.update.rateLimit"), "GitHub's rate limit is used up")}
 		}
-		return fmt.Errorf("GitHub refused %s (%s); the token may lack the Actions: Read permission", path, resp.Status)
+		return i18n.Errorf(i18n.T("errors.update.refused").With("status", resp.Status),
+			"GitHub refused %s (%s)", path, resp.Status)
 	default:
-		err := fmt.Errorf("GitHub answered %s for %s", resp.Status, path)
+		err := i18n.Errorf(i18n.T("errors.update.answered").With("status", resp.Status),
+			"GitHub answered %s for %s", resp.Status, path)
 		if resp.StatusCode >= http.StatusInternalServerError {
 			return transientError{err}
 		}

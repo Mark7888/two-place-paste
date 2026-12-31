@@ -17,7 +17,11 @@
 // file overrides the port.
 package localui
 
-import "time"
+import (
+	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
+)
 
 // Status is what the sync screen renders.
 type Status struct {
@@ -30,7 +34,7 @@ type Status struct {
 	Keystore   string     `json:"keystore"`
 	Revoked    bool       `json:"revoked"`
 	LastSync   *time.Time `json:"last_sync,omitempty"`
-	LastError  string     `json:"last_error,omitempty"`
+	LastError  i18n.Text  `json:"last_error,omitzero"`
 
 	// GroupDeleted is set with Revoked when the server admin deleted the
 	// group, so the screen can say that rather than "revoked".
@@ -187,7 +191,7 @@ type PauseView struct {
 // the reason the user is shown — the OS marker, a detector's title or a
 // filter's label — never the content.
 type SensitiveNote struct {
-	Reason string    `json:"reason"`
+	Reason i18n.Text `json:"reason"`
 	At     time.Time `json:"at"`
 }
 
@@ -201,7 +205,7 @@ type SkippedView struct {
 	// which never reached the relay.
 	EntryID string    `json:"entry_id,omitempty"`
 	Bytes   int64     `json:"bytes"`
-	Message string    `json:"message"`
+	Message i18n.Text `json:"message"`
 	At      time.Time `json:"at"`
 }
 
@@ -215,15 +219,15 @@ type ClipboardView struct {
 	Bytes     int        `json:"bytes"`
 	Preview   string     `json:"preview,omitempty"`
 	ChangedAt *time.Time `json:"changed_at,omitempty"`
-	Error     string     `json:"error,omitempty"`
+	Error     i18n.Text  `json:"error,omitzero"`
 
 	// Sensitive is set when the content is a password manager's copy or
 	// matches a detector or filter. Preview is then empty: the text is
 	// masked, Chars says how long it is, and RevealClipboard shows it on
 	// request.
-	Sensitive       bool   `json:"sensitive,omitempty"`
-	SensitiveReason string `json:"sensitive_reason,omitempty"`
-	Chars           int    `json:"chars,omitempty"`
+	Sensitive       bool      `json:"sensitive,omitempty"`
+	SensitiveReason i18n.Text `json:"sensitive_reason,omitzero"`
+	Chars           int       `json:"chars,omitempty"`
 }
 
 // ClipboardReveal is the preview of a masked clipboard, fetched only when the
@@ -254,8 +258,8 @@ type EntryView struct {
 	// Previewable says the history offers a preview: a format the preview
 	// table knows, no larger than the auto-download limit. NoPreview says why
 	// not, when not.
-	Previewable bool   `json:"previewable"`
-	NoPreview   string `json:"no_preview,omitempty"`
+	Previewable bool      `json:"previewable"`
+	NoPreview   i18n.Text `json:"no_preview,omitzero"`
 
 	// Render is how a previewable entry is drawn — "text", "image", "audio"
 	// or "video" — so the row can say so before it is opened. Kind stays the
@@ -295,7 +299,7 @@ const (
 type SyncResult struct {
 	Direction Direction  `json:"direction"`
 	Changed   bool       `json:"changed"`
-	Message   string     `json:"message"`
+	Message   i18n.Text  `json:"message"`
 	Entry     *EntryView `json:"entry,omitempty"`
 }
 
@@ -335,8 +339,8 @@ type EntryPreview struct {
 	// It comes from the preview table, which is also where Format, the
 	// format's name for the screen, comes from. Audio and video carry no body
 	// here; the page fetches it from the content endpoint to play it.
-	Render string `json:"render"`
-	Format string `json:"format"`
+	Render string    `json:"render"`
+	Format i18n.Text `json:"format"`
 
 	// Text is a bounded rendering of a text entry, and Truncated says whether
 	// there was more of it.
@@ -472,7 +476,7 @@ type JoinPlan struct {
 // verify, so it stayed at its epoch (/spec/crypto.md §7.1).
 type KeyRefusedNote struct {
 	Epoch   uint64    `json:"epoch"`
-	Message string    `json:"message"`
+	Message i18n.Text `json:"message"`
 	At      time.Time `json:"at"`
 }
 
@@ -531,10 +535,10 @@ type SettingsView struct {
 // DetectorView is a built-in detector as the filter editor lists it: fixed,
 // and only switched on or off.
 type DetectorView struct {
-	Name        string `json:"name"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Enabled     bool   `json:"enabled"`
+	Name        string    `json:"name"`
+	Title       i18n.Text `json:"title"`
+	Description i18n.Text `json:"description"`
+	Enabled     bool      `json:"enabled"`
 }
 
 // FilterView is one of the user's filters, as the editor shows and sends it.
@@ -584,7 +588,7 @@ type FilterExportResult struct {
 	Filters      int            `json:"filters"`
 	Detectors    bool           `json:"detectors"`
 	SkippedExact int            `json:"skipped_exact"`
-	Message      string         `json:"message"`
+	Message      i18n.Text      `json:"message"`
 	Item         *StoreItemView `json:"item,omitempty"`
 }
 
@@ -620,7 +624,7 @@ type FilterImportRow struct {
 	Filter     FilterView `json:"filter"`
 	Status     string     `json:"status"`
 	Selected   bool       `json:"selected"`
-	Reason     string     `json:"reason,omitempty"`
+	Reason     i18n.Text  `json:"reason,omitzero"`
 	ExistingID string     `json:"existing_id,omitempty"`
 }
 
@@ -628,14 +632,14 @@ type FilterImportRow struct {
 // "turn_on", "turn_off", "unchanged" or "invalid" (one this build does not
 // have); a turn-off starts unticked.
 type DetectorImportRow struct {
-	Name   string `json:"name"`
-	Title  string `json:"title,omitempty"`
-	Status string `json:"status"`
+	Name   string    `json:"name"`
+	Title  i18n.Text `json:"title,omitzero"`
+	Status string    `json:"status"`
 	// Enabled is the detector's state in the export: for an unchanged one,
 	// also its state here.
-	Enabled  bool   `json:"enabled"`
-	Selected bool   `json:"selected"`
-	Reason   string `json:"reason,omitempty"`
+	Enabled  bool      `json:"enabled"`
+	Selected bool      `json:"selected"`
+	Reason   i18n.Text `json:"reason,omitzero"`
 }
 
 // FilterMatch is one rule that matched a test sample. Source is "detector"
@@ -643,11 +647,11 @@ type DetectorImportRow struct {
 // gives a new filter its ID before it is saved, so a draft's matches can be
 // pointed at too.
 type FilterMatch struct {
-	Source string `json:"source"`
-	Rule   string `json:"rule"`
-	Reason string `json:"reason"`
-	// Name is the detector's title or the filter's label; empty for a filter
-	// without a label.
+	Source string    `json:"source"`
+	Rule   string    `json:"rule"`
+	Reason i18n.Text `json:"reason"`
+	// Name is the filter's label; empty for a filter without one, and for a
+	// detector, whose title DetectorView has.
 	Name string `json:"name,omitempty"`
 }
 
@@ -671,11 +675,11 @@ type SyncRequest struct {
 // content.
 type SensitiveError struct {
 	PlanID string
-	Reason string
+	Reason i18n.Text
 }
 
 func (e *SensitiveError) Error() string {
-	return "the clipboard is a protected entry: " + e.Reason
+	return "the clipboard is a protected entry"
 }
 
 // SettingsPatch is a partial settings update. A nil field is left alone, which
@@ -726,7 +730,7 @@ type SettingsPatch struct {
 type Event struct {
 	Kind     string    `json:"kind"`
 	At       time.Time `json:"at"`
-	Message  string    `json:"message,omitempty"`
+	Message  i18n.Text `json:"message,omitzero"`
 	Epoch    uint64    `json:"epoch,omitempty"`
 	DeviceID string    `json:"device_id,omitempty"`
 	Name     string    `json:"name,omitempty"`
@@ -834,7 +838,7 @@ type UpdateView struct {
 
 	// Message says what the state means for a person: why a check failed,
 	// why nothing can be installed.
-	Message string `json:"message,omitempty"`
+	Message i18n.Text `json:"message,omitzero"`
 
 	// FailedRun is the GitHub Actions run whose failure State error reports,
 	// when the error is a Nightly commit's build that failed.
@@ -849,8 +853,8 @@ type UpdateView struct {
 	// CanInstall is false where this installation cannot replace itself: a
 	// build from a checkout, a binary outside an app bundle, a folder it may
 	// not write to. CannotInstall says which.
-	CanInstall    bool   `json:"can_install"`
-	CannotInstall string `json:"cannot_install,omitempty"`
+	CanInstall    bool      `json:"can_install"`
+	CannotInstall i18n.Text `json:"cannot_install,omitzero"`
 
 	// Previous is the build the last update replaced, which Roll back restores.
 	Previous *BuildView `json:"previous,omitempty"`

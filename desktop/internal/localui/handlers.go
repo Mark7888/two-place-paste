@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // maxRequestBytes bounds a request body. Nothing the UI sends is large: the
@@ -16,24 +18,29 @@ const maxRequestBytes = 64 << 10
 // StatusError lets the service choose an HTTP status for a failure the user
 // caused — a malformed creation URL, an expired pairing token — so the UI can
 // tell "you typed something wrong" from "the service broke".
+//
+// Text is what the user is shown, in their language. Err is the cause, for
+// the log.
 type StatusError struct {
-	Code    int
-	Message string
-	Err     error
+	Code int
+	Text i18n.Text
+	Err  error
 }
 
+// Error is for the log: the text's key and the cause, without the text's
+// values, which may be the user's own words.
 func (e *StatusError) Error() string {
 	if e.Err == nil {
-		return e.Message
+		return e.Text.Key
 	}
-	return fmt.Sprintf("%s: %v", e.Message, e.Err)
+	return fmt.Sprintf("%s: %v", e.Text.Key, e.Err)
 }
 
 func (e *StatusError) Unwrap() error { return e.Err }
 
-// Errorf builds a StatusError.
-func Errorf(code int, err error, format string, args ...any) *StatusError {
-	return &StatusError{Code: code, Message: fmt.Sprintf(format, args...), Err: err}
+// Fail builds a StatusError.
+func Fail(code int, err error, text i18n.Text) *StatusError {
+	return &StatusError{Code: code, Text: text, Err: err}
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -630,15 +637,15 @@ func (s *Server) handleDeleteUpdateToken(w http.ResponseWriter, r *http.Request)
 }
 
 // fail turns a service error into a response. A StatusError carries the status
-// and a message meant for a person; anything else is a bug and is reported as
+// and a text meant for a person; anything else is a bug and is reported as
 // one, with the detail going to the log rather than to the page.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, op string, err error) {
 	// A protected entry is a question for the user, not a failure: the UI
 	// asks "push anyway?" and confirms with the plan id.
 	var sens *SensitiveError
 	if errors.As(err, &sens) {
-		writeJSON(w, http.StatusConflict, map[string]string{
-			"error":   "this is a protected entry; confirm to push it anyway",
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error":   i18n.T("errors.sensitive"),
 			"code":    "sensitive",
 			"plan_id": sens.PlanID,
 			"reason":  sens.Reason,
@@ -648,11 +655,11 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, op string, err err
 	var se *StatusError
 	if errors.As(err, &se) {
 		s.logger.WarnContext(r.Context(), "a request could not be completed", "op", op, "error", err)
-		writeError(w, se.Code, se.Message)
+		writeText(w, se.Code, se.Text)
 		return
 	}
 	s.logger.ErrorContext(r.Context(), "a request failed", "op", op, "error", err)
-	writeError(w, http.StatusInternalServerError, "the service could not "+op)
+	writeText(w, http.StatusInternalServerError, i18n.T("errors.internal"))
 }
 
 func decode(w http.ResponseWriter, r *http.Request, out any) bool {
@@ -675,6 +682,14 @@ func writeJSON(w http.ResponseWriter, code int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
+// writeError refuses a request the app's own page never makes: a missing
+// field, a wrong Origin. msg is for whoever wrote the request, so it is
+// English in every language, inside a sentence that is not.
 func writeError(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, map[string]string{"error": msg})
+	writeText(w, code, i18n.T("errors.badRequest").With("detail", msg))
+}
+
+// writeText answers with a text for the user as the error.
+func writeText(w http.ResponseWriter, code int, text i18n.Text) {
+	writeJSON(w, code, map[string]i18n.Text{"error": text})
 }

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -85,7 +84,7 @@ func TestPauseHoldsAutoApply(t *testing.T) {
 		t.Fatal("an entry announced while paused was written to the clipboard")
 	}
 	ev := nextEvent(t, events, localui.EventSkipped)
-	if ev.Direction != "download" || ev.EntryID != meta.ID || !strings.Contains(ev.Message, "paused") {
+	if ev.Direction != "download" || ev.EntryID != meta.ID || ev.Message.Key != "skipped.paused" {
 		t.Errorf("skipped event = %+v, want a download held by the pause", ev)
 	}
 }

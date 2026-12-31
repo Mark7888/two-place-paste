@@ -65,18 +65,31 @@ func setupNotifications(_ context.Context, onAction func(string), onFailure func
 	notifyOnAction, notifyOnFailure = onAction, onFailure
 	notifyMu.Unlock()
 
-	up, down, push := C.CString(uploadLabel), C.CString(downloadLabel), C.CString(pushAnywayLabel)
+	return nil
+}
+
+// labelNotifications words the notifications' buttons. macOS takes them with
+// the categories, ahead of any notification, so they are registered at the
+// start and again when the language changes.
+func labelNotifications(upload, download, pushAnyway string) {
+	if C.tppNotifyAvailable() == 0 {
+		return
+	}
+	up, down, push := C.CString(upload), C.CString(download), C.CString(pushAnyway)
 	defer C.free(unsafe.Pointer(up))
 	defer C.free(unsafe.Pointer(down))
 	defer C.free(unsafe.Pointer(push))
 	C.tppNotifySetup(up, down, push)
-	return nil
 }
 
-func postPrompt() error { return post(promptIdent, promptTitle, promptBody, directionCategory) }
+// The buttons are the category's (labelNotifications), so their words are not
+// needed here.
+func postPrompt(title, body, _, _ string) error {
+	return post(promptIdent, title, body, directionCategory)
+}
 
-func postSensitive(body string) error {
-	return post(sensitiveIdent, sensitiveTitle, body, sensitiveCategory)
+func postSensitive(title, body, _ string) error {
+	return post(sensitiveIdent, title, body, sensitiveCategory)
 }
 
 func postText(title, body string) error { return post(textIdent, title, body, "") }

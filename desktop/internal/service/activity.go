@@ -50,6 +50,9 @@ type Activity struct {
 	Paused      bool
 	PausedUntil time.Time
 
+	// Language is the language the app is in, for the tray's words.
+	Language string
+
 	// AutoSync is whether either automatic direction is switched on, which
 	// is when pausing means anything.
 	AutoSync bool
@@ -87,8 +90,9 @@ func (s *Service) Activity() Activity {
 	}
 	a.Paused, a.PausedUntil = s.pausedLocked()
 	a.AutoSync = s.settings.AutoWatch || s.settings.AutoApply
-	relay := s.relay
+	relay, set := s.relay, s.settings
 	s.mu.Unlock()
+	a.Language = s.language(set)
 	// Outside the lock: the relay has a lock of its own, and nothing here
 	// needs the two to agree to the instant.
 	a.InGroup = relay != nil && relay.InGroup()

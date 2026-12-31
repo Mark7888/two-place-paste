@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"net/http"
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/pkg/tppclient"
@@ -173,7 +172,7 @@ func (s *Service) DismissSpace(_ context.Context, banner string) error {
 		s.space.failure = ""
 	default:
 		s.mu.Unlock()
-		return localui.Errorf(http.StatusBadRequest, nil, "there is no notice called %q", banner)
+		return badRequest("there is no such notice")
 	}
 	s.mu.Unlock()
 	s.hub.publish(localui.Event{Kind: localui.EventSpace})

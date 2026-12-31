@@ -54,7 +54,7 @@ func sensitiveError(t *testing.T, err error) *localui.SensitiveError {
 	if !errors.As(err, &se) {
 		t.Fatalf("error = %v, want a *localui.SensitiveError", err)
 	}
-	if se.PlanID == "" || se.Reason == "" {
+	if se.PlanID == "" || se.Reason.IsZero() {
 		t.Fatalf("SensitiveError = %+v, want a plan id and a reason", se)
 	}
 	return se
@@ -92,26 +92,26 @@ func TestSensitiveChangeIsNotAutoUploaded(t *testing.T) {
 		c      clipboard.Content
 		reason string
 	}{
-		{"password manager", concealed("pw-from-a-manager"), clipboard.ReasonConcealed},
-		{"filter match", textContent(secretText), "Matches custom filter “" + filterLabel + "”"},
+		{"password manager", concealed("pw-from-a-manager"), "marked private by the app that copied it"},
+		{"filter match", textContent(secretText), "matches custom filter “" + filterLabel + "”"},
 	} {
 		f.clip.set(tt.c)
 		f.svc.onClipboardChange(ctx, tt.c, f.now())
 		if n := f.relay.count(); n != 0 {
 			t.Fatalf("%s: a sensitive change was uploaded (%d entries)", tt.name, n)
 		}
-		if ev := nextEvent(t, events, localui.EventSensitive); ev.Message != tt.reason {
-			t.Errorf("%s: event message = %q, want %q", tt.name, ev.Message, tt.reason)
+		if ev := nextEvent(t, events, localui.EventSensitive); english(t, ev.Message) != tt.reason {
+			t.Errorf("%s: event message = %q, want %q", tt.name, english(t, ev.Message), tt.reason)
 		}
 		st := f.svc.Status(ctx)
-		if st.SensitiveNote == nil || st.SensitiveNote.Reason != tt.reason {
+		if st.SensitiveNote == nil || english(t, st.SensitiveNote.Reason) != tt.reason {
 			t.Errorf("%s: SensitiveNote = %+v, want reason %q", tt.name, st.SensitiveNote, tt.reason)
 		}
 		if st.Skipped != nil {
 			t.Errorf("%s: a sensitive change was reported as skipped: %+v", tt.name, st.Skipped)
 		}
 		cv := st.Clipboard
-		if !cv.Sensitive || cv.Preview != "" || cv.SensitiveReason != tt.reason || cv.Chars != len(tt.c.Body) {
+		if !cv.Sensitive || cv.Preview != "" || english(t, cv.SensitiveReason) != tt.reason || cv.Chars != len(tt.c.Body) {
 			t.Errorf("%s: clipboard view = %+v, want masked with reason %q and %d chars", tt.name, cv, tt.reason, len(tt.c.Body))
 		}
 		if a := f.svc.Activity(); a.Skipped != "" {
@@ -168,7 +168,7 @@ func TestManualUploadOfSensitiveNeedsConfirmation(t *testing.T) {
 	f.clip.set(concealed("pw1"))
 	_, err := f.svc.Sync(ctx, up)
 	se := sensitiveError(t, err)
-	if se.Reason != clipboard.ReasonConcealed {
+	if se.Reason.Key != clipboard.ReasonConcealed {
 		t.Errorf("reason = %q, want %q", se.Reason, clipboard.ReasonConcealed)
 	}
 	if n := f.relay.count(); n != 0 {
