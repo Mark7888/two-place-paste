@@ -30,6 +30,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Linking, PermissionsAndroid, Platform, Text, TextInput, View } from 'react-native';
 import { Camera, CameraType } from 'react-native-camera-kit';
 import QRCode from 'react-native-qrcode-svg';
@@ -37,13 +38,15 @@ import QRCode from 'react-native-qrcode-svg';
 import type { Invitation, OfferAcceptance } from '../../core';
 import { classifyCode, pairingLink } from '../../core';
 import { useSession } from '../SessionContext';
-import { failureMessage } from '../session';
+import { describeError, UserError } from '../i18n/errors';
+import { clock } from '../i18n/format';
 import { Button, Card, CopyButton, Notice, Screen, Sheet } from '../ui';
 import { useExpiry } from '../expiry';
 import { colors, styles } from '../theme';
 
 export function PairingScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -66,18 +69,16 @@ export function PairingScreen(): React.JSX.Element {
         const started = await client.startPairing();
         setInvitation(started);
         setOk(true);
-        setMessage(
-          'Scan this from the joining device, or send it the text below. When it uses the code, this device asks you to check its fingerprint before it gets anything.',
-        );
+        setMessage(t('pairing.invite.shown'));
         // Nothing is handed over when the relay reports the join: the shell's
         // JoinRequestSheet asks the user first (§3.2 step 4). This only
         // reports the outcome.
         started.joined
-          .then((device) => setMessage(`${device.name} joined the group.`))
+          .then((device) => setMessage(t('notice.deviceJoined', { name: device.name })))
           .catch(() => undefined);
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setBusy(false);
       }
@@ -112,16 +113,14 @@ export function PairingScreen(): React.JSX.Element {
           // Telling the user which code they are holding beats a failure
           // further in: an invitation here is one this device could have shown
           // itself, and a creation link belongs to a device with no group.
-          throw new Error(
-            'That is not a code from a device waiting to join. Open this app on that device and use “Show a code”.',
-          );
+          throw new UserError(t('pairing.accept.notWaiting'));
         }
         setPending(await client.prepareAcceptOffer(code));
         setOk(true);
         setMessage('');
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setBusy(false);
       }
@@ -139,11 +138,11 @@ export function PairingScreen(): React.JSX.Element {
         setPending(null);
         setTyped('');
         setOk(true);
-        setMessage(`${device.name} was added to the group.`);
+        setMessage(t('pairing.added', { name: device.name }));
         session.refresh();
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setBusy(false);
       }
@@ -156,7 +155,7 @@ export function PairingScreen(): React.JSX.Element {
         const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
         if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
           setOk(false);
-          setMessage('Scanning needs the camera. You can paste the code instead.');
+          setMessage(t('pairing.cameraDenied'));
           return;
         }
       }
@@ -177,10 +176,9 @@ export function PairingScreen(): React.JSX.Element {
         />
         <View style={styles.content}>
           <Text style={styles.muted}>
-            Point the camera at the code the joining device is showing. Nothing is added until you
-            have read its name and fingerprint and said yes.
+            {t('pairing.accept.camera')}
           </Text>
-          <Button label="Cancel" variant="secondary" onPress={() => setScanning(false)} />
+          <Button label={t('common.cancel')} variant="secondary" onPress={() => setScanning(false)} />
         </View>
       </View>
     );
@@ -188,20 +186,19 @@ export function PairingScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <Text style={styles.title}>Pairing</Text>
+      <Text style={styles.title}>{t('pairing.title')}</Text>
 
-      <Card title="Add a device to this group">
+      <Card title={t('pairing.invite.title')}>
         <Text style={styles.muted}>
-          The code is short-lived and pairs exactly one device. The joining device scans it, or
-          pastes the same string.
+          {t('pairing.invite.why')}
         </Text>
         {session.demo && (
           <Text style={styles.muted}>
-            In the demo, a simulated device joins with the code a few seconds after it is shown.
+            {t('pairing.invite.demo')}
           </Text>
         )}
         <Button
-          label={invitation === null ? 'Show a pairing code' : 'New pairing code'}
+          label={invitation === null ? t('pairing.invite.show') : t('pairing.invite.again')}
           onPress={show}
           disabled={busy}
         />
@@ -232,7 +229,7 @@ export function PairingScreen(): React.JSX.Element {
             </Text>
             <CopyButton
               value={link(invitation.payload)}
-              label="Copy the code"
+              label={t('pairing.copyCode')}
               onResult={(text, good) => {
                 setOk(good);
                 setMessage(text);
@@ -242,27 +239,26 @@ export function PairingScreen(): React.JSX.Element {
                 screen leaves the user unsure they ever showed one, and a code
                 left looking live fails on the device that reads it. */}
             {invitationExpired ? (
-              <Text style={styles.expiredTag}>Expired — show a new code</Text>
+              <Text style={styles.expiredTag}>{t('pairing.expired')}</Text>
             ) : (
               <Text style={styles.muted}>
-                Valid until {invitation.expiresAt.toLocaleTimeString()} · single use
+                {t('pairing.validUntil', { time: clock(invitation.expiresAt) })}
               </Text>
             )}
           </View>
         )}
       </Card>
 
-      <Card title="Or read a code the other device is showing">
+      <Card title={t('pairing.accept.title')}>
         <Text style={styles.muted}>
-          The other way round, for when that device is the one with the screen you are looking at —
-          a desktop, which cannot scan. It shows a code; read it here.
+          {t('pairing.accept.why')}
         </Text>
         {session.demo && (
           <Text style={styles.muted}>
-            The demo has no device to show a code: this needs a real device and a real relay.
+            {t('pairing.accept.demo')}
           </Text>
         )}
-        <Button label="Scan its code" variant="secondary" onPress={scan} disabled={busy} />
+        <Button label={t('pairing.accept.scan')} variant="secondary" onPress={scan} disabled={busy} />
         <TextInput
           style={styles.input}
           value={typed}
@@ -270,7 +266,7 @@ export function PairingScreen(): React.JSX.Element {
             setTyped(text);
             setPending(null);
           }}
-          placeholder="Or paste the code here"
+          placeholder={t('pairing.accept.placeholder')}
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -279,7 +275,7 @@ export function PairingScreen(): React.JSX.Element {
         {/* Primary once there is something to act on: the button is the
             screen's next step, not a secondary alternative to it. */}
         <Button
-          label="Connect"
+          label={t('pairing.accept.connect')}
           variant={typed.trim() === '' ? 'secondary' : 'primary'}
           onPress={() => read(typed)}
           disabled={busy || typed.trim() === ''}
@@ -294,23 +290,25 @@ export function PairingScreen(): React.JSX.Element {
       */}
       <Sheet
         visible={pending !== null}
-        title={pending === null ? 'Add a device' : `Add ${pending.deviceName} to this group?`}
+        title={
+          pending === null
+            ? t('pairing.invite.title')
+            : t('pairing.accept.confirmTitle', { name: pending.deviceName })
+        }
         onClose={() => setPending(null)}
       >
         {pending !== null && (
           <>
           <Text style={styles.muted}>
-            This gives that device the group key, and everything this group copies from now on. The
-            name above is whatever it calls itself; the fingerprint below is what actually
-            identifies it.
+            {t('pairing.accept.confirmWhy')}
           </Text>
-          <Text style={styles.muted}>Check that it matches the fingerprint that device is showing:</Text>
+          <Text style={styles.muted}>{t('pairing.accept.check')}</Text>
           <Text style={styles.mono} selectable>
             {pending.fingerprint}
           </Text>
-            <Button label={`Add ${pending.deviceName}`} onPress={admit} disabled={busy} />
+            <Button label={t('common.addNamed', { name: pending.deviceName })} onPress={admit} disabled={busy} />
             <Button
-              label="Cancel"
+              label={t('common.cancel')}
               variant="secondary"
               onPress={() => setPending(null)}
               disabled={busy}
@@ -321,19 +319,18 @@ export function PairingScreen(): React.JSX.Element {
 
       {message !== '' && <Notice message={message} tone={ok ? 'ok' : 'error'} />}
 
-      <Card title="Moving this device to another group">
+      <Card title={t('pairing.move.title')}>
         <Text style={styles.muted}>
-          This device can only be in one group, because it holds one group key. Delete its keys in
-          Settings and the app returns to its setup screen, where it can join or create another.
+          {t('pairing.move.why')}
         </Text>
       </Card>
 
-      <Card title="The relay’s admin page">
+      <Card title={t('pairing.admin.title')}>
         <Text style={styles.muted}>
-          Where creation links and the device roster live, for the operator of this relay.
+          {t('pairing.admin.why')}
         </Text>
         <Button
-          label="Open in a browser"
+          label={t('pairing.admin.open')}
           variant="secondary"
           disabled={session.client === null || session.client.serverUrl === ''}
           onPress={() => {

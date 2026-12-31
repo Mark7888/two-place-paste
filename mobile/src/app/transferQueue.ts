@@ -46,6 +46,9 @@ export interface TransferInfo {
   key?: string;
 }
 
+/** Phase is a step a running transfer is in; the panel and the notification word it (`transfers.phase` in the catalog). */
+export type Phase = 'preparing' | 'encrypting' | 'preparingUpload' | 'uploading' | 'downloading' | 'decrypting';
+
 /** TransferState is where a transfer is. */
 export type TransferState = 'waiting' | 'running' | 'done' | 'failed';
 
@@ -53,8 +56,8 @@ export type TransferState = 'waiting' | 'running' | 'done' | 'failed';
 export interface Transfer extends TransferInfo {
   id: number;
   state: TransferState;
-  /** phase is what it is doing while it runs ("Encrypting…"), "" otherwise. */
-  phase: string;
+  /** phase is what it is doing while it runs, "" otherwise. */
+  phase: Phase | '';
   /** done and total are its progress in the current phase; total 0 has nothing to count. */
   done: number;
   total: number;
@@ -65,7 +68,7 @@ export interface Transfer extends TransferInfo {
 /** TransferControl is what a running transfer reports through. */
 export interface TransferControl {
   /** progress says what the transfer is doing and how far along; total 0 has nothing to count. */
-  progress: (phase: string, done: number, total: number) => void;
+  progress: (phase: Phase, done: number, total: number) => void;
 }
 
 /** KEEP_FINISHED is how many finished transfers stay in the panel until cleared. */
@@ -236,7 +239,7 @@ export class TransferQueue {
     }
     this.running = null;
     this.doneInRun++;
-    const ended = { ...task.transfer, state, message, phase: '' };
+    const ended: Transfer = { ...task.transfer, state, message, phase: '' };
     task.transfer = ended;
     this.finished = [ended, ...this.finished].slice(0, KEEP_FINISHED);
     this.changed();

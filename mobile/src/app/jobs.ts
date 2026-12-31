@@ -8,10 +8,14 @@
  * directly.
  */
 
+import { t } from 'i18next';
+
 import { fromHex, type ExternalBody, type StoreDetails, type UploadBody } from '../core';
 import type { StagedFile } from '../platform/types';
-import { SENT, STORED, type Payload, type ShareClient } from './share';
+import { UserError } from './i18n/errors';
+import type { Payload, ShareClient } from './share';
 import { noteUploadFailure } from './spaceState';
+import type { Phase } from './transferQueue';
 
 /** Job is one upload: a payload, and where it goes. */
 export type Job = { id: number; payload: Payload } & (
@@ -46,8 +50,8 @@ export interface JobDeps {
   external?(file: StagedFile): Promise<ExternalBody | null>;
   /** saveToStore saves an item to the store with the details the user gave. */
   saveToStore(item: UploadItem, details: StoreDetails): Promise<void>;
-  /** progress moves the notification along: a status, never content. */
-  progress(title: string, done: number, total: number): void;
+  /** progress moves the transfer along: a step, never content. */
+  progress(phase: Phase, done: number, total: number): void;
 }
 
 /**
@@ -66,20 +70,20 @@ export async function runJob(job: Job, deps: JobDeps): Promise<string> {
     if (p.kind === 'file') {
       deps.discard(p.file.token);
     }
-    throw new Error('TwoPlacePaste is not paired.');
+    throw new UserError(t('errors.notPaired'));
   }
   const upload = async (item: UploadItem): Promise<string> => {
     // A bar of its own until the upload reports progress.
-    deps.progress('Encrypting…', 0, 0);
+    deps.progress('encrypting', 0, 0);
     if (job.target === 'send') {
       await client.putEntry(item).catch((err: unknown) => {
         noteUploadFailure(err);
         throw err;
       });
-      return SENT;
+      return t('transfers.sent');
     }
     await deps.saveToStore(item, job.details);
-    return STORED;
+    return t('transfers.stored');
   };
   return client.hold(async () => {
     if (p.kind !== 'file') {
@@ -92,8 +96,8 @@ export async function runJob(job: Job, deps: JobDeps): Promise<string> {
       if (external !== null) {
         return await upload({ ...named, external });
       }
-      deps.progress('Preparing…', 0, p.file.size);
-      const body = await deps.readStaged(p.file, (done, total) => deps.progress('Preparing…', done, total));
+      deps.progress('preparing', 0, p.file.size);
+      const body = await deps.readStaged(p.file, (done, total) => deps.progress('preparing', done, total));
       return await upload({ ...named, body, sha256: knownHash(p.file.sha256) });
     } finally {
       // After the upload: a native seal reads the copy while it uploads.

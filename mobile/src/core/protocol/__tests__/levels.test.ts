@@ -8,7 +8,7 @@ import { BinaryWriter } from '@bufbuild/protobuf/wire';
 
 import { toBase64URL } from '../../bytes';
 import { Client } from '../client';
-import { TppError, describe as describeError, isClientOutdated } from '../errors';
+import { TppError, isClientOutdated } from '../errors';
 import { refusalForAge } from '../levels';
 import { decodePairingCode } from '../pairing';
 import { FakeRelay, MemoryStore } from '../../demo';
@@ -85,10 +85,9 @@ describe('a refusal for age (SPEC §5.3)', () => {
     expect(await kindOf(phone.createGroup(relay.creationURL))).toBe('client-outdated');
   });
 
-  test('reads as "update the app"', () => {
-    const err = new TppError('client-outdated', 'the relay needs a newer version of this app');
-    expect(isClientOutdated(err)).toBe(true);
-    expect(describeError(err)).toMatch(/newer version of this app/);
+  test('is told apart from every other failure', () => {
+    expect(isClientOutdated(new TppError('client-outdated', 'x'))).toBe(true);
+    expect(isClientOutdated(new TppError('relay-outdated', 'x'))).toBe(false);
   });
 });
 
@@ -124,11 +123,10 @@ describe('a pairing code from a newer app', () => {
     return toBase64URL(writer.finish());
   }
 
-  test('says to update this app instead of calling the code invalid', () => {
+  test('is told apart from an invalid code', () => {
     // A PairingCode member this build does not know, carrying some message.
     const newer = code((w) => w.uint32((9 << 3) | 2).bytes(new Uint8Array([10, 1, 120])));
     expect(kindThrown(() => decodePairingCode(newer))).toBe('code-from-newer-app');
-    expect(describeError(new TppError('code-from-newer-app', 'x'))).toMatch(/newer version of TwoPlacePaste/);
   });
 
   test('is not guessed from stray bytes', () => {

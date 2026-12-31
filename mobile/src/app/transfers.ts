@@ -13,18 +13,16 @@
  * background jobs can all use it.
  */
 
+import { t } from 'i18next';
 import { AppState } from 'react-native';
 
-import { describe as describeError } from '../core';
 import { background } from '../platform';
+import { describeError } from './i18n/errors';
 import { onTransferProgress } from './transferEvents';
-import { TransferQueue, type TransferControl, type TransferInfo, type Transfer } from './transferQueue';
+import { TransferQueue, type Phase, type TransferControl, type TransferInfo, type Transfer } from './transferQueue';
 
 /** QUEUE_MIN_BYTES is the size from which a download waits its turn: more than one frame. */
 export const QUEUE_MIN_BYTES = 1 << 20;
-
-/** DOWNLOAD_DONE is how a download ends, said where the name cannot be: the notification. */
-export const DOWNLOAD_DONE = 'Download finished.';
 
 /**
  * PROGRESS_INTERVAL_MS is how often the notification's bar may move. Android
@@ -61,7 +59,14 @@ export function getTransfers(): readonly Transfer[] {
 /** positionText is "2 of 3" while the queue holds more than one transfer in this run, else "". */
 export function positionText(): string {
   const { index, total } = transferQueue.position;
-  return total > 1 ? `${Math.max(index, 1)} of ${total}` : '';
+  return total > 1 ? t('transfers.position', { index: Math.max(index, 1), total }) : '';
+}
+
+/** phaseText is the step a running transfer is in, in words. */
+export function phaseText(transfer: Pick<Transfer, 'direction' | 'phase'>): string {
+  const phase: Phase =
+    transfer.phase !== '' ? transfer.phase : transfer.direction === 'upload' ? 'preparing' : 'downloading';
+  return t(`transfers.phase.${phase}`);
 }
 
 /**
@@ -86,10 +91,10 @@ export function queueTransfer<T>(
         }
         if (p.direction === 'download' && p.done >= p.total) {
           // Downloaded: what is left is decrypting and saving.
-          control.progress('Decrypting…', 0, 0);
+          control.progress('decrypting', 0, 0);
           return;
         }
-        control.progress(p.direction === 'upload' ? 'Uploading…' : 'Downloading…', p.done, p.total);
+        control.progress(p.direction === 'upload' ? 'uploading' : 'downloading', p.done, p.total);
       });
       try {
         return await work(control);
@@ -105,7 +110,8 @@ export function queueTransfer<T>(
     }
   };
   run.then(
-    (result) => tell(true, info.direction === 'upload' ? outcome(result) : DOWNLOAD_DONE),
+    // A download's own outcome can name the file; a notification may not.
+    (result) => tell(true, info.direction === 'upload' ? outcome(result) : t('transfers.downloadFinished')),
     (err: unknown) => tell(false, describeError(err)),
   );
   return run;
@@ -122,7 +128,7 @@ export function queueDownload<T>(
   if (info.size > 0 && info.size <= QUEUE_MIN_BYTES) {
     return work({ progress: () => {} });
   }
-  return queueTransfer({ ...info, direction: 'download' }, work, () => 'Downloaded.');
+  return queueTransfer({ ...info, direction: 'download' }, work, () => t('transfers.downloaded'));
 }
 
 /**
@@ -153,7 +159,7 @@ function notify(): void {
   if (current === null) {
     return;
   }
-  const phase = current.phase !== '' ? current.phase : current.direction === 'upload' ? 'Preparing…' : 'Downloading…';
+  const phase = phaseText(current);
   const position = positionText();
   const now = Date.now();
   const same = shown.id === current.id && shown.phase === phase && shown.position === position;

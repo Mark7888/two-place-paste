@@ -8,10 +8,8 @@ import {
   payloadHash,
   prepareSend,
   prepareStore,
-  STORE_OFF,
   suggestedName,
   TEXT_CONTENT_TYPE,
-  UNSUPPORTED,
   type Payload,
   type ShareClient,
 } from '../share';
@@ -82,7 +80,7 @@ function fakeClient(opts: { maxEntryBytes?: number; store?: Partial<StoreLimits>
 describe('payloadFor', () => {
   it('carries shared text whole, as a text entry like copied text', async () => {
     const f = stager(0);
-    const got = await payloadFor(textShare('héllo'), 100, 'limit', f.stage, f.discard);
+    const got = await payloadFor(textShare('héllo'), 100, 'relay', f.stage, f.discard);
     expect(got).toEqual({ kind: 'text', item: { contentType: TEXT_CONTENT_TYPE, filename: '', body: utf8('héllo') } });
     // Text is in the share itself: nothing is staged.
     expect(f.calls).toHaveLength(0);
@@ -90,7 +88,7 @@ describe('payloadFor', () => {
 
   it('stages a file within the limit, keeping the name and type the panel showed', async () => {
     const f = stager(3);
-    const got = await payloadFor(fileShare(), 100, 'limit', f.stage, f.discard);
+    const got = await payloadFor(fileShare(), 100, 'relay', f.stage, f.discard);
     expect(got).toEqual({
       kind: 'file',
       file: { token: 'tok', name: 'x', contentType: 'application/pdf', size: 3, sha256: 'ab12' },
@@ -106,7 +104,7 @@ describe('payloadFor', () => {
       shared: fileShare({ size: 2 * MB }),
       size: 2 * MB,
       max: MB,
-      want: 'This file is 2.0 MB; limit 1.0 MB.',
+      want: 'This file is 2.0 MB; the relay takes at most 1.0 MB.',
       stages: 0,
     },
     {
@@ -114,28 +112,28 @@ describe('payloadFor', () => {
       shared: fileShare({ size: -1 }),
       size: 2 * MB,
       max: MB,
-      want: 'This file is 2.0 MB; limit 1.0 MB.',
+      want: 'This file is 2.0 MB; the relay takes at most 1.0 MB.',
       stages: 1,
     },
-    { name: 'text over the limit', shared: textShare('abcdef'), size: 0, max: 3, want: 'This text is 6 B; limit 3 B.', stages: 0 },
-    { name: 'something this app will not read', shared: { id: 9, kind: 'unsupported' }, size: 0, max: MB, want: UNSUPPORTED, stages: 0 },
+    { name: 'text over the limit', shared: textShare('abcdef'), size: 0, max: 3, want: 'This text is 6 B; the relay takes at most 3 B.', stages: 0 },
+    { name: 'something this app will not read', shared: { id: 9, kind: 'unsupported' }, size: 0, max: MB, want: 'TwoPlacePaste cannot take this.', stages: 0 },
   ];
   it.each(refusals)('refuses $name', async ({ shared, size, max, want, stages }) => {
     const f = stager(size);
-    await expect(payloadFor(shared, max, 'limit', f.stage, f.discard)).rejects.toThrow(want);
+    await expect(payloadFor(shared, max, 'relay', f.stage, f.discard)).rejects.toThrow(want);
     expect(f.calls).toHaveLength(stages);
   });
 
   it('refuses an empty file and deletes its copy', async () => {
     const f = stager(0);
-    await expect(payloadFor(fileShare({ size: -1 }), MB, 'limit', f.stage, f.discard)).rejects.toThrow('That file is empty.');
+    await expect(payloadFor(fileShare({ size: -1 }), MB, 'relay', f.stage, f.discard)).rejects.toThrow('That file is empty.');
     expect(f.discarded).toEqual(['tok']);
   });
 
   it('never names the file in a refusal', async () => {
     const f = stager(2 * MB);
     await expect(
-      payloadFor(fileShare({ name: 'secret-plans.pdf', size: 2 * MB }), MB, 'limit', f.stage, f.discard),
+      payloadFor(fileShare({ name: 'secret-plans.pdf', size: 2 * MB }), MB, 'relay', f.stage, f.discard),
     ).rejects.toThrow(/^(?!.*secret-plans).*$/);
   });
 });
@@ -181,7 +179,7 @@ describe('prepareStore', () => {
   it.each(off)('says the store is off when the relay $name', async ({ store }) => {
     const { client } = fakeClient({ store });
     const f = stager(3);
-    await expect(prepareStore(client, fileShare(), f.stage, f.discard)).rejects.toThrow(STORE_OFF);
+    await expect(prepareStore(client, fileShare(), f.stage, f.discard)).rejects.toThrow('The store is turned off for this group.');
     expect(f.calls).toHaveLength(0);
   });
 });

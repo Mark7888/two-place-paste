@@ -22,7 +22,7 @@ import { Client, type ExternalBody, type Handlers } from '../client';
 import type { SocketFactory } from '../connection';
 import { Envelope, MessageType } from '../../../protocol/gen/tpp/v1/envelope';
 import { ErrorCode } from '../../../protocol/gen/tpp/v1/error';
-import { ProtocolError, TppError, describe as describeError, isJoinTurnedDown } from '../errors';
+import { TppError, isJoinTurnedDown } from '../errors';
 import { classifyCode, decodePairingPayload, fingerprint } from '../pairing';
 import { FakeRelay, MemoryStore } from '../../demo';
 
@@ -844,22 +844,6 @@ describe('what the client refuses locally', () => {
     await expect(client.joinPairing('this is not a pairing code')).rejects.toBeInstanceOf(
       TppError,
     );
-    expect(describeError(new TppError('invalid', 'readable'))).toBe('readable');
-  });
-
-  test('a relay error reads as a sentence, never as its code', () => {
-    const codes = Object.values(ErrorCode).filter((c): c is ErrorCode => typeof c === 'number');
-    // 9999 stands for a code a newer relay knows and this build does not.
-    for (const code of [...codes, 9999 as ErrorCode]) {
-      const text = describeError(new ProtocolError(code, 'detail for a developer'));
-      expect(text).not.toMatch(/ERROR_CODE_|relay error|detail for a developer/);
-    }
-    expect(describeError(new ProtocolError(ErrorCode.ERROR_CODE_TOKEN_EXPIRED, 'x'))).toMatch(/expired/);
-  });
-
-  test('a lost connection never quotes the relay’s close reason', () => {
-    const text = describeError(new TppError('disconnected', 'connection lost: write queue overflow'));
-    expect(text).toBe('The connection to the relay failed. Try again shortly.');
   });
 });
 
@@ -1026,12 +1010,11 @@ describe('a relay that lies (SPEC §3.2 step 4, spec/crypto.md §7.1)', () => {
     stranger.cancelJoin();
     const err = await joining.catch((e: unknown) => e);
     expect(err).toMatchObject({ kind: 'join-cancelled' });
-    expect(describeError(err)).toBe('Joining was cancelled.');
     expect(stranger.inGroup).toBe(false);
     expect(relay.deviceIds).toHaveLength(2);
   });
 
-  test('a turned-down joiner stops at once and says why', async () => {
+  test('a turned-down joiner stops at once and is told so', async () => {
     const { relay, laptop } = await twoDevices();
     const stranger = await open(relay, new MemoryStore(), 'stranger');
     const invitation = await laptop.startPairing();
@@ -1040,7 +1023,6 @@ describe('a relay that lies (SPEC §3.2 step 4, spec/crypto.md §7.1)', () => {
 
     const err = await joining.catch((e: unknown) => e);
     expect(isJoinTurnedDown(err)).toBe(true);
-    expect(describeError(err)).toMatch(/turned this join down/);
     expect(stranger.inGroup).toBe(false);
     expect(relay.deviceIds).toHaveLength(2);
   });

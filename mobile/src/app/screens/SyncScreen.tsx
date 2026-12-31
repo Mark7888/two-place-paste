@@ -9,14 +9,15 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { useSession } from '../SessionContext';
 import { TransferPanel } from '../TransferPanel';
 import type { SavedFile } from '../../platform';
+import { describeError } from '../i18n/errors';
 import {
   download,
-  failureMessage,
   handleFile,
   sync,
   upload,
@@ -26,7 +27,6 @@ import {
 import {
   Button,
   Choice,
-  FILE_CHOICES_TITLE,
   FileChoices,
   Notice,
   OutcomeNotice,
@@ -34,11 +34,12 @@ import {
   Section,
   Sheet,
   Status,
-  } from '../ui';
+} from '../ui';
 import { colors, styles } from '../theme';
 
 export function SyncScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   // saved is the file the last outcome saved, which its notice offers to open.
@@ -80,7 +81,7 @@ export function SyncScreen(): React.JSX.Element {
         setMessage(result.message);
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
         setSaved(null);
       } finally {
         setBusy(false);
@@ -112,7 +113,7 @@ export function SyncScreen(): React.JSX.Element {
         // one tap away — "no app opens this" is exactly when Save is the
         // answer, and by now the entry is downloaded and cached.
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
         setSaved(null);
         setFile(pending);
       } finally {
@@ -124,34 +125,33 @@ export function SyncScreen(): React.JSX.Element {
   return (
     <>
       <Screen>
-        <Text style={styles.title}>Sync</Text>
+        <Text style={styles.title}>{t('sync.title')}</Text>
         {session.groupName !== '' && <Text style={styles.muted}>{session.groupName}</Text>}
         <Text style={styles.lede}>
           {session.groupDeleted
-            ? 'This group was deleted.'
+            ? t('sync.groupDeleted')
             : session.connected
-              ? `Connected · epoch ${session.epoch}`
-              : 'Not connected. The app holds a connection only while it is open.'}
+              ? t('sync.connected', { epoch: session.epoch.toString() })
+              : t('sync.offline')}
         </Text>
 
         <View style={{ gap: 10 }}>
-          <Button label="Sync now" icon="sync" onPress={() => run('sync')} disabled={busy} />
+          <Button label={t('sync.now')} icon="sync" onPress={() => run('sync')} disabled={busy} />
           <Text style={styles.small}>
-            Uses whichever is newer: this device’s clipboard, or the group’s latest entry. If it
-            cannot tell, it asks.
+            {t('sync.nowWhy')}
           </Text>
         </View>
 
-        <Section title="Or choose the direction">
+        <Section title={t('sync.choose')}>
           <Button
-            label="Send this clipboard to the group"
+            label={t('sync.send')}
             icon="upload"
             variant="secondary"
             onPress={() => run('up')}
             disabled={busy}
           />
           <Button
-            label="Copy the group’s latest entry here"
+            label={t('sync.receive')}
             icon="download"
             variant="secondary"
             onPress={() => run('down')}
@@ -181,38 +181,34 @@ export function SyncScreen(): React.JSX.Element {
         {session.error !== '' && (
           <View style={{ gap: 8 }}>
             <Notice message={session.error} tone="error" />
-            <Button label="Dismiss" variant="secondary" onPress={() => session.clearError()} />
+            <Button label={t('common.dismiss')} variant="secondary" onPress={() => session.clearError()} />
           </View>
         )}
         <Status message={session.notice} />
 
         {session.groupDeleted && (
-          <Section title="The group was deleted">
+          <Section title={t('sync.deleted.title')}>
             <Text style={styles.text}>
-              The server admin deleted this device’s group, so nothing more syncs here. Leave the
-              group in Settings, then create a new group with a fresh link or pair with a device in
-              another group.
+              {t('sync.deleted.body')}
             </Text>
           </Section>
         )}
         {!session.groupDeleted && session.outdated && (
-          <Section title="Update TwoPlacePaste">
+          <Section title={t('sync.outdated.title')}>
             <Text style={styles.text}>
-              The relay needs a newer version of this app, so nothing syncs until you update it.
-              Your group and its devices are unaffected: once updated, this phone connects as before.
+              {t('sync.outdated.body')}
             </Text>
           </Section>
         )}
         {session.keyRefused !== '' && !session.groupDeleted && (
-          <Section title="A new key was refused">
+          <Section title={t('sync.keyRefusedTitle')}>
             <Text style={styles.text}>{session.keyRefused}</Text>
           </Section>
         )}
         {!session.groupDeleted && !session.outdated && session.probablyRevoked && (
-          <Section title="This device may have been removed">
+          <Section title={t('sync.revoked.title')}>
             <Text style={styles.text}>
-              The relay is answering but is refusing this device’s connection. That is what a
-              revoked device sees. Pair again from another device to rejoin the group.
+              {t('sync.revoked.body')}
             </Text>
           </Section>
         )}
@@ -220,33 +216,32 @@ export function SyncScreen(): React.JSX.Element {
 
       <Sheet
         visible={asking}
-        title="Which way should this sync go?"
+        title={t('direction.title')}
         onClose={() => setAsking(false)}
       >
         <Text style={styles.muted}>
-          This device cannot say when its clipboard was last set, so there is nothing to compare
-          the group’s latest entry against. Whichever you pick overwrites the other side.
+          {t('direction.why')}
         </Text>
         <Choice
           icon="upload"
-          title="Sync up"
-          why="Send this device’s clipboard to the group. It becomes the latest entry."
+          title={t('direction.up')}
+          why={t('direction.upWhy')}
           disabled={busy}
           onPress={() => run('up')}
         />
         <Choice
           icon="download"
-          title="Sync down"
-          why="Copy the group’s latest entry here, replacing this device’s clipboard."
+          title={t('direction.down')}
+          why={t('direction.downWhy')}
           disabled={busy}
           onPress={() => run('down')}
         />
         <Text style={[styles.small, { color: colors.faint }]}>
-          Nothing has been read or written yet.
+          {t('direction.untouched')}
         </Text>
       </Sheet>
 
-      <Sheet visible={file !== null} title={FILE_CHOICES_TITLE} onClose={() => setFile(null)}>
+      <Sheet visible={file !== null} title={t('fileChoice.title')} onClose={() => setFile(null)}>
         <FileChoices
           name={file?.name ?? ''}
           detail={file?.detail ?? ''}

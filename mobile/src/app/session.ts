@@ -7,6 +7,8 @@
  * keeps a rekey from touching what the user has copied (SPEC §3.3).
  */
 
+import { t } from 'i18next';
+
 import {
   Client,
   Handlers,
@@ -16,14 +18,15 @@ import {
   type StagedItem,
   type StoreItem,
   classifyCode,
-  describe as describeError,
   type EntryHeaderView,
   type EntryMeta,
 } from '../core';
 import { choiceRule, type ChoiceRule } from './choices';
 import { downloadSink, entryBody, storeBody } from './downloads';
 import { queueDownload } from './transfers';
-import { formatSize, kindOf } from './preview';
+import { UserError } from './i18n/errors';
+import { formatSize, when } from './i18n/format';
+import { kindOf } from './preview';
 import { noteUploadFailure } from './spaceState';
 import {
   clipboard,
@@ -123,10 +126,10 @@ export function needsFileChoice(header: EntryHeaderView | null, askForImages = f
 /** pendingFromEntry is the question for an entry that has not been downloaded. */
 export function pendingFromEntry(meta: EntryMeta, askForImages = false): PendingFile {
   const h = meta.header;
-  const type = h === null ? 'type unknown' : h.contentType.split(';')[0].trim();
+  const type = h === null ? t('item.typeUnknown') : h.contentType.split(';')[0].trim();
   return {
     name: h !== null && h.filename !== '' ? h.filename : type,
-    detail: `${type} · ${formatSize(h?.size ?? meta.size)} · ${meta.createdAt.toLocaleString()}`,
+    detail: `${type} · ${formatSize(h?.size ?? meta.size)} · ${when(meta.createdAt)}`,
     canCopy: h !== null && choiceFor(h.contentType, h.filename, askForImages).canCopy,
     entry: meta,
   };
@@ -137,7 +140,7 @@ export function pendingFromStore(it: StoreItem, canCopy: boolean): PendingFile {
   const type = it.contentType.split(';')[0].trim();
   return {
     name: it.filename !== '' ? it.filename : type,
-    detail: `${type} · ${formatSize(it.bodySize)} · saved ${it.savedAt.toLocaleString()}`,
+    detail: `${type} · ${formatSize(it.bodySize)} · ${t('store.savedWhen', { when: when(it.savedAt) })}`,
     canCopy,
     storeItem: it,
   };
@@ -186,7 +189,7 @@ export async function download(client: Client, latest?: EntryMeta): Promise<Sync
   const newest = latest ?? (await client.getHistory({ limit: 1 })).entries[0];
   if (newest !== undefined && newest.epoch === client.epoch && needsFileChoice(newest.header)) {
     const file = pendingFromEntry(newest);
-    return { direction: 'file', message: `${file.name} is a file.`, file };
+    return { direction: 'file', message: t('results.isFile', { name: file.name }), file };
   }
   let item: Item;
   try {
@@ -200,18 +203,18 @@ export async function download(client: Client, latest?: EntryMeta): Promise<Sync
           );
   } catch (err) {
     if (err instanceof TppError && err.kind === 'no-entry') {
-      return { direction: 'nothing', message: 'The group has no entry yet.' };
+      return { direction: 'nothing', message: t('errors.noEntry') };
     }
     if (err instanceof TppError && err.kind === 'stale-entry') {
       return {
         direction: 'nothing',
-        message: 'The latest entry predates the last re-key, so it cannot be read.',
+        message: t('results.staleEntry'),
       };
     }
     if (err instanceof TppError && err.kind === 'epoch-ahead') {
       return {
         direction: 'nothing',
-        message: 'This device is behind a re-key. Try again in a moment.',
+        message: t('errors.epochAhead'),
       };
     }
     throw err;
@@ -231,8 +234,8 @@ export async function deliver(item: ClipboardItem, askForImages = false): Promis
     return {
       direction: 'file',
       message: rule.canCopy
-        ? `${describeItem(item)} is waiting for a choice.`
-        : `${describeItem(item)} cannot go on the clipboard.`,
+        ? t('results.waiting', { item: describeItem(item) })
+        : t('results.notForClipboard', { item: describeItem(item) }),
       file: pendingFromItem(item, rule.canCopy),
     };
   }
@@ -242,7 +245,7 @@ export async function deliver(item: ClipboardItem, askForImages = false): Promis
 /** copyToClipboard writes an item to this device's clipboard and says so. */
 async function copyToClipboard(item: ClipboardItem): Promise<SyncResult> {
   await clipboard.write(item);
-  return { direction: 'downloaded', message: `Copied ${describeItem(item)} to this device.` };
+  return { direction: 'downloaded', message: t('results.copied', { item: describeItem(item) }) };
 }
 
 /**
@@ -273,9 +276,9 @@ export async function handleFile(
 export function nameOf(meta: EntryMeta): string {
   const h = meta.header;
   if (h === null) {
-    return 'Entry';
+    return t('item.entry');
   }
-  return h.filename !== '' ? h.filename : h.contentType.startsWith('text/') ? 'Text' : h.contentType.split(';')[0].trim();
+  return h.filename !== '' ? h.filename : h.contentType.startsWith('text/') ? t('item.text') : h.contentType.split(';')[0].trim();
 }
 
 async function carryOut(client: Client, file: PendingFile, choice: FileChoice): Promise<SyncResult> {
@@ -313,18 +316,18 @@ async function carryOut(client: Client, file: PendingFile, choice: FileChoice): 
       const saved = await files.save(item);
       return {
         direction: 'downloaded',
-        message: `Saved ${saved.name} to Downloads/TwoPlacePaste.`,
+        message: t('results.saved', { name: saved.name }),
         saved,
       };
     }
     case 'open':
       await files.open(item);
-      return { direction: 'downloaded', message: `Opened ${describeItem(item)}.` };
+      return { direction: 'downloaded', message: t('results.opened', { item: describeItem(item) }) };
     case 'share':
       // The share sheet is up; whether the user then picks an app is theirs
       // to finish, and Android does not report it back.
       await files.share(item);
-      return { direction: 'downloaded', message: `Opened the share sheet for ${describeItem(item)}.` };
+      return { direction: 'downloaded', message: t('results.shared', { item: describeItem(item) }) };
   }
 }
 
@@ -338,14 +341,14 @@ export async function deliverStaged(item: StagedItem, choice: FileChoice): Promi
     switch (choice) {
       case 'save': {
         const saved = await files.saveStaged(item);
-        return { direction: 'downloaded', message: `Saved ${saved.name} to Downloads/TwoPlacePaste.`, saved };
+        return { direction: 'downloaded', message: t('results.saved', { name: saved.name }), saved };
       }
       case 'open':
         await files.openStaged(item);
-        return { direction: 'downloaded', message: `Opened ${describeStaged(item)}.` };
+        return { direction: 'downloaded', message: t('results.opened', { item: describeStaged(item) }) };
       case 'share':
         await files.shareStaged(item);
-        return { direction: 'downloaded', message: `Opened the share sheet for ${describeStaged(item)}.` };
+        return { direction: 'downloaded', message: t('results.shared', { item: describeStaged(item) }) };
       default:
         throw new Error('a staged item cannot be copied');
     }
@@ -356,15 +359,14 @@ export async function deliverStaged(item: StagedItem, choice: FileChoice): Promi
 
 /** describeStaged names a staged item the way `describeItem` names one in memory. */
 export function describeStaged(item: StagedItem): string {
-  const size = formatSize(item.staged.size);
-  return item.filename !== '' ? `${item.filename} (${item.contentType}, ${size})` : `${item.contentType}, ${size}`;
+  return describeParts(item.filename, item.contentType, item.staged.size);
 }
 
 /** upload writes this device's clipboard to the group as the latest entry. */
 export async function upload(client: Client): Promise<SyncResult> {
   const item = await clipboard.read();
   if (item === null) {
-    return { direction: 'nothing', message: 'This device’s clipboard is empty.' };
+    return { direction: 'nothing', message: t('results.clipboardEmpty') };
   }
   const meta = await client
     .putEntry({
@@ -378,7 +380,7 @@ export async function upload(client: Client): Promise<SyncResult> {
     });
   return {
     direction: 'uploaded',
-    message: `Sent ${formatSize(item.body.length)} to the group (${meta.epoch} epoch).`,
+    message: t('results.sent', { size: item.body.length, epoch: meta.epoch.toString() }),
   };
 }
 
@@ -410,8 +412,7 @@ export async function sync(client: Client): Promise<SyncResult> {
   if (localMs === null) {
     return {
       direction: 'ambiguous',
-      message:
-        'This device cannot say when its clipboard was last set, so the direction is yours to choose.',
+      message: t('results.ambiguous'),
     };
   }
   return localMs > latest.createdAt.getTime() ? upload(client) : download(client, latest);
@@ -419,16 +420,13 @@ export async function sync(client: Client): Promise<SyncResult> {
 
 /** describeItem renders an entry for a status line. It never renders the entry's body. */
 export function describeItem(item: ClipboardItem): string {
-  const size = formatSize(item.body.length);
-  if (item.filename !== '') {
-    // A filename from another device is display text, never a path.
-    return `${item.filename} (${item.contentType}, ${size})`;
-  }
-  return `${item.contentType}, ${size}`;
+  return describeParts(item.filename, item.contentType, item.body.length);
 }
 
-/** failureMessage renders an error for a status line or a toast, with no cause chain and no secrets. */
-export const failureMessage = describeError;
+function describeParts(name: string, type: string, size: number): string {
+  // A filename from another device is display text, never a path.
+  return name !== '' ? t('item.describedNamed', { name, type, size }) : t('item.described', { type, size });
+}
 
 /**
  * enterGroup acts on a code the user scanned or pasted, whichever of the two
@@ -444,14 +442,11 @@ export async function enterGroup(client: Client, code: string): Promise<string> 
   switch (classifyCode(code)) {
     case 'creation-url':
       await client.createGroup(code.trim());
-      return 'The group was created and this device holds its first key.';
+      return t('results.groupCreated');
     case 'pairing-code':
       await client.joinPairing(code);
-      return 'This device is now in the group. It starts empty by design.';
+      return t('results.groupJoined');
     default:
-      throw new TppError(
-        'invalid',
-        'That is neither a pairing code nor a creation link from a relay’s admin page.',
-      );
+      throw new UserError(t('results.notACode'));
   }
 }

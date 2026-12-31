@@ -49,19 +49,18 @@ interface RelayURL {
 
 /**
  * parse validates a relay URL and splits it. `what` names the kind of URL for
- * the error message, which is shown to the user and never carries a secret —
- * a creation URL's token is in its path, so the message quotes only what the
- * user typed, which they already have in front of them.
+ * the error message, which is for a developer and must stay out of a log: a
+ * creation URL's token is in its path, and the message quotes the URL.
  */
 function parse(raw: string, what: string): RelayURL {
   const trimmed = raw.trim();
   const match = ABSOLUTE_URL.exec(trimmed);
   if (match === null) {
-    throw new TppError('invalid', `${what} "${raw}" is not a URL`);
+    throw new TppError('invalid', `${what} "${raw}" is not a URL`, { reason: 'relay-address' });
   }
   const scheme = match[1].toLowerCase();
   if (scheme !== 'http' && scheme !== 'https') {
-    throw new TppError('invalid', `${what} "${raw}" must be http or https`);
+    throw new TppError('invalid', `${what} "${raw}" must be http or https`, { reason: 'address-scheme' });
   }
 
   // Userinfo is refused rather than stripped: a relay address that carries
@@ -69,11 +68,11 @@ function parse(raw: string, what: string): RelayURL {
   // would dial somewhere the user did not mean.
   const authority = match[2];
   if (authority.includes('@')) {
-    throw new TppError('invalid', `${what} "${raw}" must not carry credentials`);
+    throw new TppError('invalid', `${what} "${raw}" must not carry credentials`, { reason: 'address-credentials' });
   }
   const host = normalizeHost(authority);
   if (host === null) {
-    throw new TppError('invalid', `${what} "${raw}" has no usable host`);
+    throw new TppError('invalid', `${what} "${raw}" has no usable host`, { reason: 'relay-address' });
   }
   return { scheme, host, path: match[3] };
 }
@@ -144,7 +143,9 @@ export function splitCreationURL(raw: string): { base: string; token: string } {
   const { scheme, host, path } = parse(raw, 'creation URL');
   const token = path.replace(/^\/+|\/+$/g, '');
   if (token === '' || token.includes('/')) {
-    throw new TppError('invalid', `creation URL "${raw}" does not end in a single-segment token`);
+    throw new TppError('invalid', `creation URL "${raw}" does not end in a single-segment token`, {
+      reason: 'creation-link',
+    });
   }
   return { base: `${scheme}://${host}`, token };
 }

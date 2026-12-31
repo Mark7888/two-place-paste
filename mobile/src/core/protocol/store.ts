@@ -81,7 +81,8 @@ export interface StoreItem extends StoreDetails {
 export interface Unreadable {
   id: string;
   savedAt: Date;
-  reason: string;
+  /** reason is `newer-key` while the group key it was saved with has not reached this device. */
+  reason: 'newer-key' | 'not-decrypted';
 }
 
 /** StoreListing is the whole store, as far as this client can read it. */

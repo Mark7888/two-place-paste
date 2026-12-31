@@ -4,19 +4,22 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image, ScrollView, Text } from 'react-native';
 
-import { formatSize, type Preview } from './preview';
+import { formatSize } from './i18n/format';
+import type { Preview } from './preview';
 import { styles } from './theme';
 
 /** PreviewBody renders what a preview of a history entry or a store item
  *  turned out to be. */
 export function PreviewBody({ preview }: { preview: Preview }): React.JSX.Element {
+  const { t } = useTranslation();
   if (preview.kind === 'image') {
     if (preview.imageTooLarge || preview.imageUri === '') {
       return (
         <Text style={styles.small}>
-          {preview.format} · {formatSize(preview.bytes)} — too large to show here.
+          {t('preview.tooLarge', { format: preview.format, size: preview.bytes })}
         </Text>
       );
     }
@@ -34,14 +37,14 @@ export function PreviewBody({ preview }: { preview: Preview }): React.JSX.Elemen
     if (preview.mismatch) {
       return (
         <Text style={styles.small}>
-          This file’s content does not match its type, so it is not shown here. Save or open it instead.
+          {t('preview.mismatch')}
         </Text>
       );
     }
     // A file has no body worth drawing; its name and size are the preview.
     return (
       <Text style={styles.small}>
-        {preview.filename === '' ? 'file' : preview.filename} · {preview.contentType} ·{' '}
+        {preview.filename === '' ? t('preview.file') : preview.filename} · {preview.contentType} ·{' '}
         {formatSize(preview.bytes)}
       </Text>
     );
@@ -53,11 +56,11 @@ export function PreviewBody({ preview }: { preview: Preview }): React.JSX.Elemen
           in place; nestedScrollEnabled lets it scroll on Android. */}
       <ScrollView style={styles.previewBox} contentContainerStyle={styles.previewBoxContent} nestedScrollEnabled>
         <Text style={styles.previewText} selectable>
-          {preview.text === '' ? '(nothing to show)' : preview.text}
+          {preview.text === '' ? t('preview.empty') : preview.text}
         </Text>
       </ScrollView>
       <Text style={styles.small}>
-        {preview.truncated ? 'Shown in part · ' : ''}
+        {preview.truncated ? `${t('preview.truncated')} · ` : ''}
         {preview.format} · {formatSize(preview.bytes)}
       </Text>
     </>

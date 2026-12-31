@@ -66,14 +66,58 @@ export type TppErrorKind =
   /** This device gave up waiting to join (Client.cancelJoin). */
   | 'join-cancelled';
 
-/** TppError is a local failure with a kind a caller can switch on. */
+/**
+ * TppErrorReason tells apart the situations of one kind that a user would act
+ * on differently. Most errors have none: the kind says enough, or the failure
+ * is nothing the user can do anything about.
+ */
+export type TppErrorReason =
+  /** Something typed or scanned as a relay's address is not one. */
+  | 'relay-address'
+  | 'address-scheme'
+  | 'address-credentials'
+  /** A link that is not a creation link from a relay's admin page. */
+  | 'creation-link'
+  | 'not-a-code'
+  /** The two pairing codes, each read where the other belongs. */
+  | 'code-is-invitation'
+  | 'code-is-offer'
+  /** A code held by a relay this device's group is not on. */
+  | 'other-relay'
+  | 'already-in-group'
+  /** A join, an offer or a revocation that was already answered. */
+  | 'already-done'
+  /** The device to revoke has left the group meanwhile. */
+  | 'device-gone'
+  /** A store item's name, description or tags do not fit the record. */
+  | 'item-details'
+  /** What this device saved about itself could not be read. */
+  | 'saved-state'
+  /** Why a device asking to join did not. */
+  | 'pairing-closed'
+  | 'handover-failed'
+  | 'rejection-unsent';
+
+/** TppErrorOptions is what an error can carry besides its kind and message. */
+export interface TppErrorOptions {
+  cause?: unknown;
+  reason?: TppErrorReason;
+}
+
+/**
+ * TppError is a local failure with a kind a caller can switch on. Its message
+ * is for a developer and in English: the app words the error for the user from
+ * the kind and the reason (src/app/i18n/errors.ts).
+ */
 export class TppError extends Error {
   readonly kind: TppErrorKind;
+  readonly reason: TppErrorReason | undefined;
 
-  constructor(kind: TppErrorKind, message: string, options?: { cause?: unknown }) {
+  constructor(kind: TppErrorKind, message: string, options?: TppErrorOptions) {
     super(message, options);
     this.name = 'TppError';
     this.kind = kind;
+    this.reason = options?.reason;
   }
 }
 
@@ -147,66 +191,4 @@ export function isClientOutdated(err: unknown): boolean {
  */
 export function isJoinTurnedDown(err: unknown): boolean {
   return isCode(err, ErrorCode.ERROR_CODE_JOIN_REJECTED);
-}
-
-/** relaySentences word the relay's remaining error codes for a person. */
-const relaySentences: Partial<Record<ErrorCode, string>> = {
-  [ErrorCode.ERROR_CODE_TOKEN_EXPIRED]: 'That code has expired. Show a new one on the other device.',
-  [ErrorCode.ERROR_CODE_TOKEN_CONSUMED]: 'That code has already been used. Show a new one on the other device.',
-  [ErrorCode.ERROR_CODE_EPOCH_CONFLICT]: 'Another device changed the group key first. Try again.',
-  [ErrorCode.ERROR_CODE_RATE_LIMITED]: 'The relay is busy. Try again shortly.',
-  [ErrorCode.ERROR_CODE_NOT_FOUND]: 'The relay has no such record.',
-  [ErrorCode.ERROR_CODE_UNAUTHENTICATED]: 'The relay no longer knows this device.',
-  [ErrorCode.ERROR_CODE_PERMISSION_DENIED]: 'The relay does not allow this device to do that.',
-  [ErrorCode.ERROR_CODE_INVALID_ARGUMENT]: 'The relay could not use that request.',
-  [ErrorCode.ERROR_CODE_UNSUPPORTED_MESSAGE]: 'The relay is too old for this. Ask its operator to update it.',
-  [ErrorCode.ERROR_CODE_INTERNAL]: 'The relay had a problem. Try again shortly.',
-};
-
-/** describe renders an error for the one-line status a screen shows. It never renders a cause chain into the UI. */
-export function describe(err: unknown): string {
-  // The two storage refusals get a sentence a person can act on; the relay's
-  // own message is written for a developer.
-  if (isTooLarge(err)) {
-    return 'That is larger than the relay accepts.';
-  }
-  if (isQuotaExceeded(err)) {
-    return 'The relay’s storage is full right now; try again shortly.';
-  }
-  if (isStoreDisabled(err)) {
-    return 'The store is turned off for this group.';
-  }
-  if (isRevisionConflict(err)) {
-    return 'Another device edited this item first.';
-  }
-  if (isClientOutdated(err)) {
-    return 'The relay needs a newer version of this app. Update TwoPlacePaste to keep syncing.';
-  }
-  if (isKind(err, 'relay-outdated')) {
-    return 'The relay is too old for this. Ask its operator to update it.';
-  }
-  if (isKind(err, 'join-cancelled')) {
-    return 'Joining was cancelled.';
-  }
-  if (isJoinTurnedDown(err)) {
-    return 'The other device turned this join down. Show a new code there to try again.';
-  }
-  if (isKind(err, 'code-from-newer-app')) {
-    return 'This code was made by a newer version of TwoPlacePaste. Update this app to use it.';
-  }
-  if (err instanceof ProtocolError) {
-    // The relay's own message is written for a developer; these are the
-    // sentences a person reads, as the desktop app words them.
-    // A code newer than this build has none of its own.
-    return relaySentences[err.code] ?? 'The relay could not complete that request. Try again shortly.';
-  }
-  if (isKind(err, 'disconnected')) {
-    // The message can quote the relay's close reason, or name a protocol
-    // message: both are for a log.
-    return 'The connection to the relay failed. Try again shortly.';
-  }
-  if (err instanceof Error) {
-    return err.message;
-  }
-  return String(err);
 }

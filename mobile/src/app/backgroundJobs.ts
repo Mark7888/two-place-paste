@@ -10,13 +10,14 @@
  * `index.js`) lasts until the queue is empty.
  */
 
+import { t } from 'i18next';
 import { AppState } from 'react-native';
 
 import type { StoreDetails } from '../core';
 import { share } from '../platform';
+import { describeError, UserError } from './i18n/errors';
 import { runJob, type Job, type UploadItem } from './jobs';
 import { externalBody, verifyNativeSeal } from './nativeSeal';
-import { failureMessage } from './session';
 import { getSnapshot, refresh, setNotice } from './sessionStore';
 import type { Payload } from './share';
 import { saveItem } from './storeState';
@@ -27,7 +28,7 @@ let nextJobId = 1;
 
 /** infoOf says what an upload is, for the Transfers panel: its name, where it goes, its size. */
 function infoOf(payload: Payload, target: Job['target'], details?: StoreDetails): TransferInfo {
-  const fileName = payload.kind === 'file' ? payload.filename || 'File' : 'Text';
+  const fileName = payload.kind === 'file' ? payload.filename || t('item.file') : t('item.text');
   return {
     direction: 'upload',
     target: target === 'send' ? 'group' : 'store',
@@ -59,7 +60,7 @@ function run(job: Job, control: TransferControl): Promise<string> {
     saveToStore: async (item: UploadItem, details: StoreDetails) => {
       const client = getSnapshot().client;
       if (client === null) {
-        throw new Error('TwoPlacePaste is not paired.');
+        throw new UserError(t('errors.notPaired'));
       }
       // The duplicate check was made in the panel, before it closed.
       await saveItem(client, item, details, true);
@@ -88,7 +89,7 @@ export function enqueue(payload: Payload, target: Job['target'], details?: Store
   queueTransfer(infoOf(payload, target, details), (control) => run(job, control), (message) => message).then(
     // The app shows the last outcome too, for whoever opens it next.
     (message) => setNotice(message),
-    (err: unknown) => setNotice(failureMessage(err)),
+    (err: unknown) => setNotice(describeError(err)),
   );
   return Promise.resolve();
 }

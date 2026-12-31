@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.facebook.react.HeadlessJsTaskService
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
@@ -47,7 +48,7 @@ class TransferService : HeadlessJsTaskService() {
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            TransferNotifications.progress(this, "Preparing…", "", 0, 0),
+            TransferNotifications.progress(this, ContextCompat.getString(this, R.string.preparing), "", 0, 0),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             } else {
@@ -83,7 +84,7 @@ class TransferService : HeadlessJsTaskService() {
 
         /** start starts the service. Called while a window of the app is in the foreground. */
         fun start(context: Context) {
-            androidx.core.content.ContextCompat.startForegroundService(
+            ContextCompat.startForegroundService(
                 context,
                 Intent(context, TransferService::class.java),
             )
@@ -91,7 +92,13 @@ class TransferService : HeadlessJsTaskService() {
     }
 }
 
-/** The notifications background uploads show: one ongoing, and one per outcome. */
+/**
+ * The notifications background uploads show: one ongoing, and one per outcome.
+ *
+ * Their own texts are read with [ContextCompat.getString], which knows the
+ * app's language where a plain context may not: before Android 13 AppCompat
+ * applies it to activities only.
+ */
 internal object TransferNotifications {
 
     private const val CHANNEL_ID = "transfers"
@@ -104,10 +111,14 @@ internal object TransferNotifications {
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+        // Creating a channel that exists renames it, which is how its name in
+        // the system's settings follows the app's language. What the user set
+        // there is kept.
+        val name = ContextCompat.getString(context, R.string.channel_name)
+        if (manager.getNotificationChannel(CHANNEL_ID)?.name?.toString() != name) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Uploads", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Files and text you shared to TwoPlacePaste, while they upload."
+                NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_LOW).apply {
+                    description = ContextCompat.getString(context, R.string.channel_description)
                     setShowBadge(false)
                 },
             )
@@ -175,7 +186,9 @@ internal object TransferNotifications {
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile)
-            .setContentTitle(if (ok) "Upload finished" else "Upload failed")
+            .setContentTitle(
+                ContextCompat.getString(context, if (ok) R.string.upload_finished else R.string.upload_failed),
+            )
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setAutoCancel(true)

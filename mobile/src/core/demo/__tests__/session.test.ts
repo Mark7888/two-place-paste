@@ -5,7 +5,25 @@
  */
 
 import { fromUTF8 } from '../../bytes';
-import { DemoSession, DEMO_GROUP_NAME, DEMO_JOIN_DELAY_MS, DEMO_WRITE_INTERVAL_MS, type Scheduler } from '../session';
+import {
+  DemoSession,
+  DEMO_JOIN_DELAY_MS,
+  DEMO_WRITE_INTERVAL_MS,
+  type DemoTexts,
+  type Scheduler,
+} from '../session';
+
+const texts: DemoTexts = {
+  group: 'Demo group',
+  laptop: 'Demo laptop',
+  tablet: 'Demo tablet',
+  phone: (n) => (n === 1 ? 'Demo phone' : `Demo phone ${n}`),
+  welcome: 'Welcome',
+  lines: ['Meeting moved to 3 pm, room 2.', 'Second line'],
+  shopping: 'Milk\n',
+  wifi: { body: 'Demo-Guest', name: 'Guest Wi-Fi', description: 'For visitors.', tag: 'home' },
+  picture: { name: 'Gradient', description: 'A sample image.', tag: 'pictures' },
+};
 
 /** ManualScheduler records timers and runs them when the test says so. */
 class ManualScheduler implements Scheduler {
@@ -67,6 +85,7 @@ async function start(options: { onActivity?: (m: string) => void; onGroupName?: 
   const demo = await DemoSession.start({
     deviceName: 'Pixel',
     scheduler,
+    texts,
     onActivity: options.onActivity,
     handlers: { onGroupName: options.onGroupName },
   });
@@ -91,7 +110,7 @@ test('the demo puts this phone in a group with two simulated devices, history an
   const items = await Promise.all(history.entries.map((m) => phone.getEntry(m.id)));
   expect(items.map((it) => it.filename)).toEqual(['shopping-list.txt', 'gradient.png', '']);
   expect([...items[1].body.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
-  expect(fromUTF8(items[2].body)).toContain('Welcome to the TwoPlacePaste demo');
+  expect(fromUTF8(items[2].body)).toBe('Welcome');
 
   const store = await phone.listStore();
   expect(store.unreadable).toEqual([]);
@@ -100,7 +119,7 @@ test('the demo puts this phone in a group with two simulated devices, history an
 
   await phone.connect();
   await settle();
-  expect(named).toBe(DEMO_GROUP_NAME);
+  expect(named).toBe(texts.group);
 });
 
 test('a simulated device copies something new on the timer, and only while the app is in front', async () => {
@@ -114,7 +133,7 @@ test('a simulated device copies something new on the timer, and only while the a
   expect(scheduler.intervals.size).toBe(1);
 
   await demo.write();
-  expect(activity).toEqual(['Demo laptop copied something new. Sync or open History to see it.']);
+  expect(activity).toEqual(['Demo laptop']);
   expect((await demo.client.getHistory()).entries).toHaveLength(4);
   expect(fromUTF8((await demo.client.getLatest()).body)).toBe('Meeting moved to 3 pm, room 2.');
 

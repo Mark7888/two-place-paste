@@ -11,6 +11,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { t as translate } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Alert, Linking, Switch, Text, View } from 'react-native';
 
@@ -21,10 +22,11 @@ import { LanguageChoice } from '../LanguageChoice';
 import { builtAt } from '../buildStamp';
 import { LicensesScreen } from '../LicensesScreen';
 import { useSession } from '../SessionContext';
-import { failureMessage } from '../session';
+import { describeError } from '../i18n/errors';
+import { when } from '../i18n/format';
 import { Button, Notice, Screen, Section } from '../ui';
 import { colors, styles } from '../theme';
-import { OPEN_OPERATOR_WEBSITE, openOperatorWebsite, operatorHost } from '../SpaceNotices';
+import { openOperatorWebsite, operatorHost } from '../SpaceNotices';
 
 export function SettingsScreen(): React.JSX.Element {
   const session = useSession();
@@ -50,12 +52,12 @@ export function SettingsScreen(): React.JSX.Element {
 
   const forget = () => {
     Alert.alert(
-      'Leave the group?',
-      'This device’s keys are deleted from this phone and the app returns to its setup screen, where it can join or create another group.\n\nNothing is removed from the relay: to stop this device from reading what the group writes next, revoke it from another device, which re-keys the group.',
+      t('settings.leave.title'),
+      t('settings.leave.body'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Leave',
+          text: t('settings.leave.confirm'),
           style: 'destructive',
           onPress: () => {
             void (async () => {
@@ -64,7 +66,7 @@ export function SettingsScreen(): React.JSX.Element {
                 // shows the setup screen, so there is nothing to restart.
                 await session.forget();
               } catch (err) {
-                setMessage(failureMessage(err));
+                setMessage(describeError(err));
               }
             })();
           },
@@ -79,50 +81,49 @@ export function SettingsScreen(): React.JSX.Element {
     void session.setMultiGroup(on).then(
       () =>
         setMessage(
-          on ? '' : 'The group in use stays. The others are kept for when you turn this back on.',
+          on ? '' : t('settings.group.multiOff'),
         ),
-      (err: unknown) => setMessage(failureMessage(err)),
+      (err: unknown) => setMessage(describeError(err)),
     );
   };
 
   const closeDemo = () => {
     Alert.alert(
-      'Close the demo?',
-      'Its group, history and store are discarded and the app returns to its setup screen.',
+      t('settings.closeDemo.title'),
+      t('settings.closeDemo.body'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Close demo', style: 'destructive', onPress: () => session.closeDemo() },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('settings.group.closeDemo'), style: 'destructive', onPress: () => session.closeDemo() },
       ],
     );
   };
 
   const relay = session.demo
-    ? 'Demo (simulated)'
+    ? t('settings.device.relayDemo')
     : state?.serverUrl === ''
-      ? 'not paired'
-      : (state?.serverUrl ?? '—');
+      ? t('settings.device.relayNone')
+      : (state?.serverUrl ?? t('common.none'));
 
   return (
     <Screen banner={message !== '' ? <Notice message={message} tone="error" /> : null}>
-      <Text style={styles.title}>Settings</Text>
+      <Text style={styles.title}>{t('settings.title')}</Text>
 
-      <Section title="This device">
-        <Fact label="Name" value={state?.deviceName ?? '—'} />
-        <Fact label="Relay" value={relay} />
+      <Section title={t('settings.device.title')}>
+        <Fact label={t('settings.device.name')} value={state?.deviceName ?? t('common.none')} />
+        <Fact label={t('settings.device.relay')} value={relay} />
         {session.operatorLink !== null && !session.demo && (
           <View style={{ gap: 8 }}>
             <Text style={styles.muted}>
-              The relay is run by {operatorHost(session.operatorLink)}. Its website is where to ask for more
-              room.
+              {t('settings.device.operator', { host: operatorHost(session.operatorLink) })}
             </Text>
             <Button
-              label={OPEN_OPERATOR_WEBSITE}
+              label={t('space.operatorWebsite')}
               variant="secondary"
               onPress={() => openOperatorWebsite(session.operatorLink ?? '')}
             />
           </View>
         )}
-        <Fact label="Key generation" value={`epoch ${session.epoch.toString()}`} />
+        <Fact label={t('settings.device.keyGeneration')} value={t('common.epoch', { epoch: session.epoch.toString() })} />
         {/*
           The public key is shown; the private key and the group key are in the
           Android Keystore and are never rendered, logged or exported
@@ -133,13 +134,13 @@ export function SettingsScreen(): React.JSX.Element {
           the user can compare the two.
         */}
         <Fact
-          label="Fingerprint"
-          value={state === undefined ? '—' : fingerprint(publicKeyOf(state))}
+          label={t('settings.device.fingerprint')}
+          value={state === undefined ? t('common.none') : fingerprint(publicKeyOf(state))}
           mono
         />
         <Fact
-          label="Public key"
-          value={state === undefined ? '—' : toHex(publicKeyOf(state))}
+          label={t('settings.device.publicKey')}
+          value={state === undefined ? t('common.none') : toHex(publicKeyOf(state))}
           mono
         />
       </Section>
@@ -151,7 +152,7 @@ export function SettingsScreen(): React.JSX.Element {
             onChange={(tag) =>
               void chooseLanguage(tag).then(
                 () => setMessage(''),
-                (err: unknown) => setMessage(failureMessage(err)),
+                (err: unknown) => setMessage(describeError(err)),
               )
             }
           />
@@ -159,50 +160,47 @@ export function SettingsScreen(): React.JSX.Element {
         </Section>
       )}
 
-      <Section title="Syncing">
-        <Text style={styles.text}>Quick-settings tile</Text>
+      <Section title={t('settings.syncing.title')}>
+        <Text style={styles.text}>{t('settings.syncing.tile')}</Text>
         <Text style={styles.muted}>
           {tile.available
-            ? 'Add the TwoPlacePaste tile from the quick-settings edit screen. A tap opens a small panel over whatever you are doing, syncs once, and says what happened.'
-            : 'This platform has no quick-settings tile.'}
+            ? t('settings.syncing.tileWhy')
+            : t('settings.syncing.tileUnavailable')}
         </Text>
-        <Text style={styles.text}>No background sync</Text>
+        <Text style={styles.text}>{t('settings.syncing.background')}</Text>
         <Text style={styles.muted}>
-          Android blocks clipboard reads from apps that are not focused, and the ways around that
-          are an accessibility service or posing as a keyboard. Both are worse than a tile tap.
+          {t('settings.syncing.backgroundWhy')}
         </Text>
       </Section>
 
-      <Section title="Group">
+      <Section title={t('settings.group.title')}>
         {session.demo ? (
           <View style={{ gap: 10 }}>
             <Text style={styles.muted}>
-              This is the demo: its relay and other devices are simulated on this phone. Closing it
-              discards them and returns the app to its setup screen.
+              {t('settings.group.demoWhy')}
             </Text>
-            <Button label="Close demo" variant="danger" onPress={closeDemo} />
+            <Button label={t('settings.group.closeDemo')} variant="danger" onPress={closeDemo} />
           </View>
         ) : (
           <View style={{ gap: 10 }}>
             <Text style={styles.muted}>
               {session.multiGroup
-                ? 'Deletes this device’s keys for the group in use and returns the app to its setup screen. The groups set aside keep their keys.'
-                : 'Deletes this device’s keys and returns the app to its setup screen. This is also how the device is moved to another group, unless Keep several groups is on.'}
+                ? t('settings.group.leaveWhyMulti')
+                : t('settings.group.leaveWhy')}
             </Text>
-            <Button label="Leave the group" variant="danger" onPress={forget} />
+            <Button label={t('settings.group.leave')} variant="danger" onPress={forget} />
           </View>
         )}
         {!session.demo && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={styles.rowBody}>
-              <Text style={styles.text}>Keep several groups</Text>
+              <Text style={styles.text}>{t('settings.group.multi')}</Text>
               <Text style={styles.muted}>
-                Adds a Groups tab to keep other groups next to this one and switch between them. Off
-                by default.
+                {t('settings.group.multiWhy')}
               </Text>
             </View>
             <Switch
-              accessibilityLabel="Keep several groups"
+              accessibilityLabel={t('settings.group.multi')}
               value={session.multiGroup}
               onValueChange={toggleMultiGroup}
               trackColor={{ false: colors.border, true: colors.accent }}
@@ -211,42 +209,43 @@ export function SettingsScreen(): React.JSX.Element {
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={styles.rowBody}>
-            <Text style={styles.text}>Hide out-of-space banners</Text>
+            <Text style={styles.text}>{t('settings.group.hideSpace')}</Text>
             <Text style={styles.muted}>
-              Stops the banners that say the store is almost full or that history removed older entries
-              to make room. A save or upload the relay refuses for lack of room is still shown. Off by
-              default.
+              {t('settings.group.hideSpaceWhy')}
             </Text>
           </View>
           <Switch
-            accessibilityLabel="Hide out-of-space banners"
+            accessibilityLabel={t('settings.group.hideSpace')}
             value={session.hideSpaceBanners}
             onValueChange={(on) =>
-              void session.setHideSpaceBanners(on).catch((err: unknown) => setMessage(failureMessage(err)))
+              void session.setHideSpaceBanners(on).catch((err: unknown) => setMessage(describeError(err)))
             }
             trackColor={{ false: colors.border, true: colors.accent }}
           />
         </View>
       </Section>
 
-      <Section title="Version">
-        <Fact label="Version" value={build === null || build.version === '' ? '—' : build.version} mono />
-        <Fact label="Built" value={builtLabel(build)} />
+      <Section title={t('settings.version.title')}>
+        <Fact
+          label={t('settings.version.version')}
+          value={build === null || build.version === '' ? t('common.none') : build.version}
+          mono
+        />
+        <Fact label={t('settings.version.built')} value={builtLabel(build)} />
       </Section>
 
-      <Section title="About">
+      <Section title={t('settings.about.title')}>
         <View style={{ gap: 10 }}>
           <Text style={styles.muted}>
-            TwoPlacePaste is open source under the Mozilla Public License 2.0, and is built on other
-            open-source software.
+            {t('settings.about.license')}
           </Text>
           <Button
-            label="Source code"
+            label={t('settings.about.source')}
             variant="secondary"
             onPress={() => void Linking.openURL(SOURCE_URL)}
           />
           <Button
-            label="Open-source licenses"
+            label={t('settings.about.notices')}
             variant="secondary"
             onPress={() => setShowLicenses(true)}
           />
@@ -264,9 +263,10 @@ const SOURCE_URL = 'https://github.com/Mark7888/two-place-paste';
 /** builtLabel says when the running build was made, as the desktop's Updates section does. */
 function builtLabel(build: AppVersion | null): string {
   if (build === null || build.version === '') {
-    return '—';
+    return translate('common.none');
   }
-  return builtAt(build.stamp)?.toLocaleString() ?? 'locally';
+  const at = builtAt(build.stamp);
+  return at === null ? translate('settings.version.builtLocally') : when(at);
 }
 
 /** Fact is one label-and-value row. */

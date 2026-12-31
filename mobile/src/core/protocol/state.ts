@@ -77,6 +77,7 @@ export function devicePublicKey(state: ClientState): Uint8Array {
     throw new TppError(
       'invalid',
       `device private key is ${state.devicePrivateKey.length} bytes, want ${KEY_SIZE}`,
+      { reason: 'saved-state' },
     );
   }
   return publicKey(state.devicePrivateKey);
@@ -123,7 +124,7 @@ export function decodeState(raw: string): ClientState {
   try {
     stored = JSON.parse(raw) as StoredState;
   } catch (cause) {
-    throw new TppError('invalid', 'stored state could not be decoded', { cause });
+    throw new TppError('invalid', 'stored state could not be decoded', { cause, reason: 'saved-state' });
   }
   return fromStored(stored);
 }
@@ -160,7 +161,7 @@ export async function loadState(
   }
   const state = decodeState(raw);
   if (state.devicePrivateKey.length !== KEY_SIZE) {
-    throw new TppError('invalid', 'stored state carries no usable device key');
+    throw new TppError('invalid', 'stored state carries no usable device key', { reason: 'saved-state' });
   }
   return state;
 }

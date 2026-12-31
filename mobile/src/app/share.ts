@@ -21,9 +21,12 @@
  * directly; the platform reaches it through the functions it is given.
  */
 
+import { t } from 'i18next';
+
 import { hashHex, isStoreDisabled, sha256Sliced, SINGLE_FRAME_MAX_BYTES, STORE_LIMITS, utf8, type Client } from '../core';
 import type { ClipboardItem, Shared, StageResult, StagedFile } from '../platform/types';
-import { formatSize } from './preview';
+import { UserError } from './i18n/errors';
+import { formatSize } from './i18n/format';
 
 /** TEXT_CONTENT_TYPE is what shared text is written as: the same as copied text. */
 export const TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
@@ -42,18 +45,6 @@ export type Payload =
   | { kind: 'text'; item: ClipboardItem }
   | { kind: 'file'; file: StagedFile; contentType: string; filename: string };
 
-/** SENT and STORED are how an upload ended, as its notification says it. */
-export const SENT = 'Sent to the group.';
-export const STORED = 'Saved to the store.';
-
-/** SENDING and STORING are the toast over the sharing app as the panel closes. */
-export const SENDING = 'Sending to the group in the background.';
-export const STORING = 'Saving to the store in the background.';
-
-/** UNSUPPORTED is what the panel says about a share this app will not read. */
-export const UNSUPPORTED =
-  'TwoPlacePaste cannot take this. Share a single file, image or piece of text from another app.';
-
 /**
  * describeShared is how the panel names what was shared: a title and the line
  * under it. Text is shown as its own first line — it is the user's own text,
@@ -68,10 +59,10 @@ export function describeShared(shared: Shared): { title: string; detail: string 
     }
     case 'text': {
       const bytes = utf8(shared.text).length;
-      return { title: firstLine(shared.text, 80) || 'Text', detail: `Text · ${formatSize(bytes)}` };
+      return { title: firstLine(shared.text, 80) || t('item.text'), detail: `${t('item.text')} · ${formatSize(bytes)}` };
     }
     default:
-      return { title: 'Something this app cannot take', detail: '' };
+      return { title: t('share.unsupportedTitle'), detail: '' };
   }
 }
 
@@ -91,16 +82,19 @@ export function suggestedName(shared: Shared): string {
   }
 }
 
+/** LimitedBy is whose limit a share is held to: the relay's for one entry, or the room the store has left. */
+export type LimitedBy = 'relay' | 'store';
+
 /**
  * payloadFor makes a share ready to upload, refusing it when it is over
- * `maxBytes`. `limitWhat` says what the limit is, for the message. A file is
+ * `maxBytes`, which is the limit of `target`. A file is
  * staged — copied, within the limit — and refused before the copy when the
  * sending app said how large it is.
  */
 export async function payloadFor(
   shared: Shared,
   maxBytes: number,
-  limitWhat: string,
+  target: LimitedBy,
   stage: StageShared,
   discard: (token: string) => void,
 ): Promise<Payload> {
@@ -108,21 +102,26 @@ export async function payloadFor(
     case 'text': {
       const body = utf8(shared.text);
       if (body.length > maxBytes) {
-        throw new Error(tooLarge('This text', body.length, maxBytes, limitWhat));
+        throw new UserError(
+          t(target === 'relay' ? 'share.tooLarge.textRelay' : 'share.tooLarge.textStore', {
+            size: body.length,
+            max: maxBytes,
+          }),
+        );
       }
       return { kind: 'text', item: { contentType: TEXT_CONTENT_TYPE, filename: '', body } };
     }
     case 'file': {
       if (shared.size > maxBytes) {
-        throw new Error(tooLarge('This file', shared.size, maxBytes, limitWhat));
+        throw fileTooLarge(shared.size, maxBytes, target);
       }
       const staged = await stage(shared.id, maxBytes);
       if (staged.tooLarge) {
-        throw new Error(tooLarge('This file', staged.size, maxBytes, limitWhat));
+        throw fileTooLarge(staged.size, maxBytes, target);
       }
       if (staged.size === 0) {
         discard(staged.token);
-        throw new Error('That file is empty.');
+        throw new UserError(t('errors.fileEmpty'));
       }
       // The name and type are the ones the panel showed, which the native
       // side settled when the share was claimed.
@@ -136,7 +135,7 @@ export async function payloadFor(
       return { kind: 'file', file, contentType: shared.contentType, filename: shared.name };
     }
     default:
-      throw new Error(UNSUPPORTED);
+      throw new UserError(t('share.unsupported'));
   }
 }
 
@@ -153,7 +152,7 @@ export async function prepareSend(
   // file; a file within a few bytes of it is refused by putEntry instead,
   // before the upload starts.
   const max = limits.maxEntryBytes > 0 ? limits.maxEntryBytes : SINGLE_FRAME_MAX_BYTES;
-  return payloadFor(shared, max, 'the relay takes at most', stage, discard);
+  return payloadFor(shared, max, 'relay', stage, discard);
 }
 
 /**
@@ -171,16 +170,16 @@ export async function prepareStore(
   try {
     const limits = await client.storeLimits();
     if (!limits.enabled) {
-      throw new Error(STORE_OFF);
+      throw new UserError(t('errors.relay.storeOff'));
     }
     room = limits.availableBytes;
   } catch (err) {
     if (isStoreDisabled(err)) {
-      throw new Error(STORE_OFF, { cause: err });
+      throw new UserError(t('errors.relay.storeOff'), { cause: err });
     }
     throw err;
   }
-  return payloadFor(shared, room, 'the store has room for', stage, discard);
+  return payloadFor(shared, room, 'store', stage, discard);
 }
 
 /** payloadHash is the payload's SHA-256 in hex, for the store's duplicate check. */
@@ -191,16 +190,17 @@ export async function payloadHash(p: Payload): Promise<string> {
 /** describePayload names a payload the way the store sheet says what it is saving. */
 export function describePayload(p: Payload): string {
   if (p.kind === 'text') {
-    return `text, ${formatSize(p.item.body.length)}`;
+    return t('item.describedText', { size: p.item.body.length });
   }
-  return `${p.filename} (${p.contentType.split(';')[0].trim()}, ${formatSize(p.file.size)})`;
+  return t('item.describedNamed', {
+    name: p.filename,
+    type: p.contentType.split(';')[0].trim(),
+    size: p.file.size,
+  });
 }
 
-/** STORE_OFF is why a save to the store cannot happen at all. */
-export const STORE_OFF = 'The store is turned off for this group.';
-
-function tooLarge(what: string, size: number, max: number, limitWhat: string): string {
-  return `${what} is ${formatSize(size)}; ${limitWhat} ${formatSize(max)}.`;
+function fileTooLarge(size: number, max: number, target: LimitedBy): UserError {
+  return new UserError(t(target === 'relay' ? 'share.tooLarge.fileRelay' : 'share.tooLarge.fileStore', { size, max }));
 }
 
 /** firstLine is the text's first non-empty line, cut to `max` characters. */

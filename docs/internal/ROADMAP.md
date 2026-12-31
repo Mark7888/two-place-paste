@@ -23,7 +23,7 @@ request. Phases run in numeric order; only one pair of phases may overlap.
 | **P10** | Admin group management — rename, tags, limits, purge, delete, health, audit | ✅ **Done** (#35, #36) | P9 |
 | **P11** | Persistent store — items kept beyond the 24-hour history, per group | ✅ **Done** (#40, #42–#49) | P10 |
 | — | Relay trust hardening — keep a hostile relay out of pairing and rekeys | 🟡 **Phase 1 done** (#54, #55); Phase 2 ▶ **next**, not started | P11, protocol levels |
-| — | Localization — the desktop and Android apps in more languages than English | 🟡 **Phases 0 to 2 done** (#86, #88, #89, #90), and the translation check (#87); phases 3–5 not started | P6, P7 |
+| — | Localization — the desktop and Android apps in more languages than English | 🟡 **Phases 0 to 2 and 4 done** (#86, #88, #89, #90), and the translation check (#87); phase 3 is #91, phase 5 open | P6, P7 |
 
 **Only P6 and P7 were allowed to run at the same time** (different languages, disjoint
 directories, no shared file). Every numbered phase has now landed except what is left of
@@ -1020,7 +1020,7 @@ build differs.
 | Prometheus metrics listener, with an example Grafana stack | #84 | ✅ Done (after `v1.5.0`) | [`prometheus-metrics.md`](plans/prometheus-metrics.md) |
 | App identifier becomes `com.mark7888.twoplacepaste` | #78, #77 | 🔍 #78 done (`v1.4.1`), #77 in review | [`versioning-releases-and-updates.md`](plans/versioning-releases-and-updates.md) |
 | Relay trust hardening, Phase 2 — authenticated pairing and membership | — | ▶ Next, not started | [`relay-trust-hardening.md`](plans/relay-trust-hardening.md) §4 |
-| Localization of the desktop and Android apps | #86, #87, #88, #89, #90 | 🟡 Phase 0 (the relay's wording no longer reaches the screen), phase 1 (catalogs and language choice, hidden until there is a second language), phase 2 (the desktop UI's texts, and a lint rule against text in its code) and the translation check done; phases 3–5 open: desktop service and tray, mobile strings, Hungarian | [`localization.md`](plans/localization.md) |
+| Localization of the desktop and Android apps | #86, #87, #88, #89, #90 | 🟡 Phase 0 (the relay's wording no longer reaches the screen), phase 1 (catalogs and language choice, hidden until there is a second language), phase 2 (the desktop UI's texts, and a lint rule against text in its code) phase 4 (the Android app's texts, its errors, tile and notifications) and the translation check done; open: phase 3, the desktop service and tray (#91), and phase 5, Hungarian | [`localization.md`](plans/localization.md) |
 
 Smaller app work that needed no plan also landed in this period: file previews in the
 desktop history (#32), save-or-open and share for received files on Android (#28, #56),

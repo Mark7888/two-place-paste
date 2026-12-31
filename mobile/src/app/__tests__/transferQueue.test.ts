@@ -1,4 +1,4 @@
-import { KEEP_FINISHED, TransferQueue, type TransferInfo } from '../transferQueue';
+import { KEEP_FINISHED, TransferQueue, type TransferInfo, type Phase } from '../transferQueue';
 
 const up = (name: string): TransferInfo => ({ direction: 'upload', target: 'group', name, size: 10 });
 const down = (name: string): TransferInfo => ({ direction: 'download', target: 'store', name, size: 20 });
@@ -80,18 +80,18 @@ describe('TransferQueue', () => {
   it('shows the running transfer’s step and progress, and only the running one’s', async () => {
     const { q } = queue();
     const a = deferred<string>();
-    let late: ((phase: string, done: number, total: number) => void) | null = null;
+    let late: ((phase: Phase, done: number, total: number) => void) | null = null;
     void q.run(up('a'), async (control) => {
-      control.progress('Encrypting…', 0, 0);
-      control.progress('Uploading…', 3, 10);
+      control.progress('encrypting', 0, 0);
+      control.progress('uploading', 3, 10);
       late = control.progress;
       return a.promise;
     }, (r) => r);
     await settle();
-    expect(q.current).toMatchObject({ phase: 'Uploading…', done: 3, total: 10 });
+    expect(q.current).toMatchObject({ phase: 'uploading', done: 3, total: 10 });
     a.resolve('done');
     await settle();
-    late!('Uploading…', 9, 10);
+    late!('uploading', 9, 10);
     expect(q.transfers[0]).toMatchObject({ state: 'done', phase: '' });
   });
 

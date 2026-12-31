@@ -8,17 +8,20 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import type { Device, Revocation } from '../../core';
 import { fingerprint } from '../../core';
 import { useSession } from '../SessionContext';
-import { failureMessage } from '../session';
+import { describeError } from '../i18n/errors';
+import { when } from '../i18n/format';
 import { Button, Card, Notice, Screen, Sheet } from '../ui';
 import { colors, styles } from '../theme';
 
 export function DevicesScreen(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [plan, setPlan] = useState<Revocation | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +47,7 @@ export function DevicesScreen(): React.JSX.Element {
         setMessage('');
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setBusy(false);
       }
@@ -66,7 +69,7 @@ export function DevicesScreen(): React.JSX.Element {
         setMessage('');
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setBusy(false);
       }
@@ -85,11 +88,11 @@ export function DevicesScreen(): React.JSX.Element {
         setPlan(null);
         setOk(true);
         setMessage(
-          `${plan.target.name} was removed and the group is at epoch ${remaining.epoch}. What is on this device’s clipboard is untouched.`,
+          t('devices.removed', { name: plan.target.name, epoch: remaining.epoch.toString() }),
         );
       } catch (err) {
         setOk(false);
-        setMessage(failureMessage(err));
+        setMessage(describeError(err));
       } finally {
         setBusy(false);
         session.refresh();
@@ -99,14 +102,13 @@ export function DevicesScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <Text style={styles.title}>Devices</Text>
+      <Text style={styles.title}>{t('devices.title')}</Text>
       <Text style={styles.lede}>
-        Everything that holds this group’s key. Removing one re-keys the group, so the removed
-        device cannot read anything written afterwards.
+        {t('devices.why')}
       </Text>
       {message !== '' && <Notice message={message} tone={ok ? 'ok' : 'error'} />}
       <Button
-        label={busy ? 'Loading…' : 'Refresh'}
+        label={busy ? t('devices.loading') : t('devices.refresh')}
         variant="secondary"
         onPress={load}
         disabled={busy}
@@ -119,34 +121,31 @@ export function DevicesScreen(): React.JSX.Element {
       */}
       <Sheet
         visible={plan !== null}
-        title={plan === null ? 'Remove' : `Remove ${plan.target.name}?`}
+        title={plan === null ? t('common.remove') : t('devices.removeTitle', { name: plan.target.name })}
         onClose={() => setPlan(null)}
       >
         {plan !== null && (
           <>
             <Text style={styles.text}>
-              A new group key will be generated and handed to every device below. Anything written
-              before now becomes unreadable to all of them and expires within 24 hours.
+              {t('devices.removeWhy')}
             </Text>
             <Text style={styles.muted}>
-              Check each fingerprint against the one that device shows in Settings. A device you do
-              not recognise here would get the new key too.
+              {t('devices.removeCheck')}
             </Text>
             {plan.remaining.map((device) => (
               <View key={device.id}>
                 <Text style={styles.text}>
-                  • {device.name}
-                  {device.self ? ' (this device)' : ''}
+                  {t(device.self ? 'devices.listedSelf' : 'devices.listed', { name: device.name })}
                 </Text>
                 <Text style={styles.mono}>{fingerprint(device.publicKey)}</Text>
               </View>
             ))}
             <View style={styles.inline}>
               <View style={{ flex: 1 }}>
-                <Button label="Cancel" variant="secondary" onPress={() => setPlan(null)} />
+                <Button label={t('common.cancel')} variant="secondary" onPress={() => setPlan(null)} />
               </View>
               <View style={{ flex: 1 }}>
-                <Button label="Remove" variant="danger" onPress={confirm} disabled={busy} />
+                <Button label={t('common.remove')} variant="danger" onPress={confirm} disabled={busy} />
               </View>
             </View>
           </>
@@ -156,17 +155,18 @@ export function DevicesScreen(): React.JSX.Element {
       {(devices ?? []).map((device) => (
         <Card key={device.id} title={device.name}>
           <Text style={styles.muted}>
-            Joined {device.createdAt.toLocaleString()}
-            {device.lastSeen === null ? ' · never connected' : ` · last seen ${device.lastSeen.toLocaleString()}`}
+            {device.lastSeen === null
+              ? t('devices.neverSeen', { joined: when(device.createdAt) })
+              : t('devices.seen', { joined: when(device.createdAt), seen: when(device.lastSeen) })}
           </Text>
           <Text style={styles.mono} selectable>
             {fingerprint(device.publicKey)}
           </Text>
           {device.self ? (
-            <Text style={{ color: colors.ok, fontSize: 13 }}>This device</Text>
+            <Text style={{ color: colors.ok, fontSize: 13 }}>{t('devices.thisDevice')}</Text>
           ) : (
             <Button
-              label="Remove from the group"
+              label={t('devices.remove')}
               variant="secondary"
               onPress={() => prepare(device)}
               disabled={busy}
@@ -178,8 +178,7 @@ export function DevicesScreen(): React.JSX.Element {
       {devices === null && (
         <Card>
           <Text style={styles.muted}>
-            The roster is loaded on demand. Removing a device is only possible from a list you
-            have seen.
+            {t('devices.notLoaded')}
           </Text>
         </Card>
       )}

@@ -17,7 +17,7 @@ import { decodeBase64StdAsync } from '../core/bytes';
 import { toStandardBase64 } from './clipboard.android';
 import { TppFiles } from './native';
 import type { StagedItem } from '../core';
-import type { ClipboardItem, FilesPort, PickedFile, SavedFile, StageResult } from './types';
+import { PlatformError, type ClipboardItem, type FilesPort, type PickedFile, type SavedFile, type StageResult } from './types';
 
 /**
  * ensureLegacyWrite asks for storage access on Android 9 and older, the only
@@ -32,7 +32,7 @@ async function ensureLegacyWrite(): Promise<void> {
     PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
   );
   if (result !== PermissionsAndroid.RESULTS.GRANTED) {
-    throw new Error('Saving to Downloads needs storage access, which was not granted.');
+    throw new PlatformError('tpp_storage_denied', 'storage access was not granted');
   }
 }
 

@@ -16,8 +16,11 @@
  * that copying the entry would.
  */
 
+import { t } from 'i18next';
+
 import type { EntryHeaderView, Item, StoreLimits } from '../core';
 import { fromUTF8 } from '../core';
+import type en from '../locales/en.json';
 
 /**
  * PREVIEW_CHARS bounds a text preview, copied text and text files alike:
@@ -60,9 +63,12 @@ export interface Preview {
   mismatch: boolean;
 }
 
+/** FormatName is a format's key in the catalog, under `formats`. */
+type FormatName = keyof typeof en.formats;
+
 /** FileFormat is a file type the history previews, known by its extension. */
 interface FileFormat {
-  name: string;
+  name: FormatName;
   render: 'text' | 'image';
   /** mime is the type it is drawn as: the table's, never the sender's. */
   mime: string;
@@ -73,30 +79,30 @@ interface FileFormat {
 const startsWith = (b: Uint8Array, ...sig: number[]) => sig.every((v, i) => b[i] === v);
 const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
 
-function image(name: string, mime: string, check: (b: Uint8Array) => boolean): FileFormat {
+function image(name: FormatName, mime: string, check: (b: Uint8Array) => boolean): FileFormat {
   return { name, render: 'image', mime, check };
 }
 
 // The images Android's <Image> draws. SVG and AVIF, which the desktop shows,
 // are not among them.
 const IMAGES: [string[], FileFormat][] = [
-  [['.png'], image('PNG image', 'image/png', (b) => startsWith(b, 0x89, ...ascii('PNG\r\n'), 0x1a, 0x0a))],
-  [['.jpg', '.jpeg', '.jpe', '.jfif'], image('JPEG image', 'image/jpeg', (b) => startsWith(b, 0xff, 0xd8, 0xff))],
-  [['.gif'], image('GIF image', 'image/gif', (b) => startsWith(b, ...ascii('GIF87a')) || startsWith(b, ...ascii('GIF89a')))],
-  [['.webp'], image('WebP image', 'image/webp', (b) => startsWith(b, ...ascii('RIFF')) && ascii('WEBP').every((v, i) => b[8 + i] === v))],
-  [['.bmp'], image('BMP image', 'image/bmp', (b) => startsWith(b, ...ascii('BM')))],
+  [['.png'], image('png', 'image/png', (b) => startsWith(b, 0x89, ...ascii('PNG\r\n'), 0x1a, 0x0a))],
+  [['.jpg', '.jpeg', '.jpe', '.jfif'], image('jpeg', 'image/jpeg', (b) => startsWith(b, 0xff, 0xd8, 0xff))],
+  [['.gif'], image('gif', 'image/gif', (b) => startsWith(b, ...ascii('GIF87a')) || startsWith(b, ...ascii('GIF89a')))],
+  [['.webp'], image('webp', 'image/webp', (b) => startsWith(b, ...ascii('RIFF')) && ascii('WEBP').every((v, i) => b[8 + i] === v))],
+  [['.bmp'], image('bmp', 'image/bmp', (b) => startsWith(b, ...ascii('BM')))],
 ];
 
 // The text files the desktop previews (desktop/internal/preview), shown as
 // text here too: an .html file is its source, never a page.
-const TEXTS: [string, string[]][] = [
-  ['Text', ['.txt', '.text', '.log', '.csv', '.tsv', '.srt', '.vtt', '.diff', '.patch']],
-  ['Markdown', ['.md', '.markdown']],
-  ['Data', ['.json', '.jsonl', '.ndjson', '.xml', '.yaml', '.yml', '.toml']],
-  ['Config', ['.ini', '.cfg', '.conf', '.env', '.properties']],
-  ['Web source', ['.html', '.htm', '.css', '.scss', '.less']],
+const TEXTS: [FormatName, string[]][] = [
+  ['text', ['.txt', '.text', '.log', '.csv', '.tsv', '.srt', '.vtt', '.diff', '.patch']],
+  ['markdown', ['.md', '.markdown']],
+  ['data', ['.json', '.jsonl', '.ndjson', '.xml', '.yaml', '.yml', '.toml']],
+  ['config', ['.ini', '.cfg', '.conf', '.env', '.properties']],
+  ['web', ['.html', '.htm', '.css', '.scss', '.less']],
   [
-    'Source code',
+    'source',
     [
       '.go', '.py', '.rb', '.rs', '.java', '.kt', '.kts', '.scala', '.groovy', '.gradle',
       '.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.c', '.h', '.cc', '.cpp', '.hpp',
@@ -172,38 +178,10 @@ export function headerPreviewable(header: EntryHeaderView | null): boolean {
   return header.contentType.startsWith('text/') || header.contentType.startsWith('image/');
 }
 
-const SIZE_UNITS = ['KB', 'MB', 'GB'];
-
-/**
- * formatSize renders a byte count for people: "512 B", "3.4 KB", "12 MB".
- *
- * Units are binary (1 KB = 1024 bytes), like the desktop's. One decimal below
- * 10 of a unit and whole numbers above, so a list of sizes stays short and
- * still tells 1.2 MB from 1.8 MB.
- */
-export function formatSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) {
-    return `${Math.max(0, Math.round(bytes) || 0)} B`;
-  }
-  let value = bytes;
-  let unit = -1;
-  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  // 1023.96 KB rounds to "1024 KB"; say "1.0 MB" instead.
-  if (value >= 1023.5 && unit < SIZE_UNITS.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  const text = value < 10 ? value.toFixed(1) : Math.round(value).toString();
-  return `${text} ${SIZE_UNITS[unit]}`;
-}
-
 /** describeHeader names an entry from its header: its filename, else its type. */
 export function describeHeader(header: EntryHeaderView | null): string {
   if (header === null) {
-    return 'type unknown';
+    return t('item.typeUnknown');
   }
   return header.filename !== '' ? header.filename : header.contentType;
 }
@@ -229,7 +207,7 @@ export function previewOf(item: Item): Preview {
     if (format === undefined) {
       return out;
     }
-    out.format = format.name;
+    out.format = t(`formats.${format.name}`);
     if (!format.check(item.body)) {
       out.mismatch = true;
       return out;

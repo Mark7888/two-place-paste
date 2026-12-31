@@ -121,7 +121,7 @@ export function stripCodeEnvelope(text: string): string {
 export function decodePairingOffer(text: string): PairingOffer {
   const code = decodePairingCode(text);
   if (code.offer === undefined) {
-    throw new TppError('invalid', 'that is a pairing invitation, not an offer');
+    throw new TppError('invalid', 'that is a pairing invitation, not an offer', { reason: 'code-is-invitation' });
   }
   return code.offer;
 }
@@ -153,7 +153,7 @@ export function decodePairingCode(text: string): PairingCode {
   try {
     raw = fromBase64URL(stripCodeEnvelope(text));
   } catch (cause) {
-    throw new TppError('invalid', 'the pairing code is not valid base64url', { cause });
+    throw new TppError('invalid', 'the pairing code is not valid base64url', { cause, reason: 'not-a-code' });
   }
 
   let wrapped: PairingCode | null = null;
@@ -181,7 +181,7 @@ export function decodePairingCode(text: string): PairingCode {
   if (wrapped !== null && wrapped.invite === undefined && wrapped.offer === undefined && hasNewerMember(raw)) {
     throw new TppError('code-from-newer-app', 'this pairing code was made by a newer version of the app');
   }
-  throw new TppError('invalid', 'the pairing code is neither an invitation nor an offer');
+  throw new TppError('invalid', 'the pairing code is neither an invitation nor an offer', { reason: 'not-a-code' });
 }
 
 /**
@@ -254,7 +254,7 @@ export function fingerprint(publicKey: Uint8Array): string {
 export function decodePairingPayload(text: string): PairingPayload {
   const code = decodePairingCode(text);
   if (code.invite === undefined) {
-    throw new TppError('invalid', 'that is a pairing offer, not an invitation');
+    throw new TppError('invalid', 'that is a pairing offer, not an invitation', { reason: 'code-is-offer' });
   }
   return code.invite;
 }

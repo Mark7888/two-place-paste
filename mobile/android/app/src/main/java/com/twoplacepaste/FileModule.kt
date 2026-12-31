@@ -335,7 +335,7 @@ class FileModule(reactContext: ReactApplicationContext) :
                 reactApplicationContext.startActivity(intent)
             } catch (e: ActivityNotFoundException) {
                 file.delete()
-                promise.reject(ERROR_CODE, "no app on this device can open $mime files", e)
+                promise.reject(NO_APP_OPEN, "no app can open this type", e)
                 return
             }
             promise.resolve(null)
@@ -381,7 +381,7 @@ class FileModule(reactContext: ReactApplicationContext) :
                 reactApplicationContext.startActivity(chooser)
             } catch (e: ActivityNotFoundException) {
                 file.delete()
-                promise.reject(ERROR_CODE, "no app on this device can receive this file", e)
+                promise.reject(NO_APP_SHARE, "no app can receive this type", e)
                 return
             }
             promise.resolve(null)
@@ -431,7 +431,7 @@ class FileModule(reactContext: ReactApplicationContext) :
             try {
                 reactApplicationContext.startActivity(intent)
             } catch (e: ActivityNotFoundException) {
-                promise.reject(ERROR_CODE, "no app on this device can open $mime files", e)
+                promise.reject(NO_APP_OPEN, "no app can open this type", e)
                 return
             }
             promise.resolve(null)
@@ -466,6 +466,11 @@ class FileModule(reactContext: ReactApplicationContext) :
         private const val OPEN_DIRECTORY = "open"
         private const val PICK_REQUEST = 7301
         private const val ERROR_CODE = "tpp_files"
+
+        // The failures a user can do something about, which JavaScript words
+        // from their codes (PlatformErrorCode in src/platform/types.ts).
+        private const val NO_APP_OPEN = "tpp_no_app_open"
+        private const val NO_APP_SHARE = "tpp_no_app_share"
         private const val OCTET_STREAM = "application/octet-stream"
 
         /**

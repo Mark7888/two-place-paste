@@ -55,6 +55,14 @@ binary blobs, and the same rule keeps the launcher icon and the tile icon as
 vector drawables and the debug keystore as the one Gradle generates on the
 machine that builds.
 
+## Texts
+
+Everything a user reads is in `src/locales/<language>.json`, `en.json` being the source, and is shown
+by its key. The `android` group holds the texts of the tile and the notifications, which
+`android/app/locales.gradle` turns into string resources at build time. `npm run lint` refuses a text
+written in a screen, and `npm run typecheck` a key that does not exist. See
+[`localization.md`](../docs/internal/plans/localization.md).
+
 ## Keeping the app responsive with large entries
 
 The phone's JavaScript engine has no JIT, so byte work on a 50 MB entry takes

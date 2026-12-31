@@ -1,8 +1,8 @@
 # Plan — Localization of the desktop and Android apps
 
 **Status:** agreed in review; phase 0 (#86, §4.0), phase 1 (desktop #88,
-mobile #89, §4.1), phase 2 (#90, §4.2) and the translation check (#87, §4.6)
-are done; phases 3–5 are not started. §7 records the review
+mobile #89, §4.1), phase 2 (#90, §4.2), phase 4 (§4.4) and the translation
+check (#87, §4.6) are done; phase 3 has its own PR (#91) and phase 5 is open. §7 records the review
 answers, and no questions remain open.
 **Touches:** `/desktop/**` (config, service, localui, tray, a new `internal/i18n`, UI),
 `/mobile/**` (app, core error handling, platform, Android resources), `/scripts/**`
@@ -185,7 +185,7 @@ As built, mobile:
 - The first-run screen and the Settings section are hidden while there is only
   one catalog, and no language is set until there is a second.
 - `locales_config.xml` is generated already (`locales.gradle`); `strings.xml`
-  waits for phase 4, and the formatter (D14) for the first text that needs it.
+  came with phase 4, and so did the formatter (D14).
 
 **Checks**
 - `scripts/i18n/check.mjs` and `scripts/i18n_test.sh` (§4.6).
@@ -274,6 +274,35 @@ As built:
 - Native strings (D13): `strings.xml`, the Gradle generator, and
   `TransferService.kt` reading resources. JS-supplied notification text
   (`TransferModule`) is translated before it crosses the bridge.
+
+As built:
+
+- `describeError()` in `src/app/i18n/errors.ts` words an error from its
+  `reason`, its kind or the relay's code. The tables are typed against the
+  core's own lists, so a new kind or reason without a text does not compile.
+  A `TppError` of kind `invalid` with no reason is an answer that broke the
+  protocol, and gets D15's frame around its English message.
+- A refusal the app itself makes is a `UserError`, whose message already comes
+  from the catalog. The few platform failures a user can act on (no app opens
+  this type, storage access denied) have codes of their own, `PlatformError` in
+  TypeScript and the same code in a native module's rejection.
+- The core holds no text a person reads. An item of the store that does not
+  open carries `newer-key` or `not-decrypted`, a transfer's phase is a name, and
+  the demo is given its texts (`src/app/i18n/demoTexts.ts`) when it starts.
+- Sizes, dates and times are formatted by `src/app/i18n/format.ts`, in the
+  phone's regional form of the app's language if it has one. `{{size, bytes}}`
+  works as on the desktop.
+- The tile's panel and the share panel can be all there is of the app, so each
+  reads the language itself, and a tile sync reads it before it starts.
+- `locales.gradle` writes the catalogs' `android` group to
+  `values-<lang>/tpp_texts.xml` for every language. A text a language lacks is
+  written there in English: Android Lint fails a release build over a resource
+  that is missing in one language, and a translation must never block a release
+  (§4.6).
+- Native code reads them with `ContextCompat.getString`. Before Android 13,
+  AppCompat applies the app's language to activities only, not to the tile's
+  service or the one that shows the notifications.
+- The lint rule also covers `Alert.alert` and `UserError`.
 
 ### 4.5 Phase 5 — Hungarian
 

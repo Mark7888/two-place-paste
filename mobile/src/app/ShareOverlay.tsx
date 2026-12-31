@@ -18,23 +18,22 @@
  */
 
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { background, share, type Shared } from '../platform';
 import { enqueue } from './backgroundJobs';
 import { ImagePreview } from './PreviewBody';
 import { SessionProvider, useSession } from './SessionContext';
-import { failureMessage } from './session';
+import { useLanguage, useLanguageSync } from './i18n';
+import { describeError } from './i18n/errors';
 import {
   describePayload,
   describeShared,
   payloadHash,
   prepareSend,
   prepareStore,
-  SENDING,
-  STORING,
   suggestedName,
-  UNSUPPORTED,
   type Payload,
 } from './share';
 import { finishShare, getShared, openAppFromShare, subscribeShare } from './shareState';
@@ -60,6 +59,9 @@ type Busy = 'send' | 'store' | null;
 
 function Panel(): React.JSX.Element {
   const session = useSession();
+  const { t } = useTranslation();
+  const language = useLanguage();
+  useLanguageSync(session.ready);
   const shared = useSyncExternalStore(subscribeShare, getShared);
   const store = useSyncExternalStore(subscribeStore, getStoreSnapshot);
   const [busy, setBusy] = useState<Busy>(null);
@@ -110,9 +112,9 @@ function Panel(): React.JSX.Element {
         await background.askToNotify();
         const payload = await prepareSend(client, s, stage, discard);
         await enqueue(payload, 'send');
-        finishShare(s.id, SENDING);
+        finishShare(s.id, t('share.sending'));
       } catch (err) {
-        setError(failureMessage(err));
+        setError(describeError(err));
       } finally {
         setBusy(null);
       }
@@ -132,7 +134,7 @@ function Panel(): React.JSX.Element {
         await background.askToNotify();
         setStoring(await prepareStore(client, s, stage, discard));
       } catch (err) {
-        setError(failureMessage(err));
+        setError(describeError(err));
       } finally {
         setBusy(null);
       }
@@ -140,32 +142,32 @@ function Panel(): React.JSX.Element {
   };
 
   let body: React.JSX.Element;
-  if (shared === null || !session.ready) {
+  if (shared === null || !session.ready || language.stage === 'loading') {
     body = (
       <>
         <View style={[styles.rowInline, { paddingVertical: 4 }]}>
           <ActivityIndicator color={colors.accent} />
-          <Text style={[styles.text, { flex: 1 }]}>Opening…</Text>
+          <Text style={[styles.text, { flex: 1 }]}>{t('share.opening')}</Text>
         </View>
-        <Button label="Close" variant="secondary" onPress={cancel} />
+        <Button label={t('common.close')} variant="secondary" onPress={cancel} />
       </>
     );
   } else if (shared.kind === 'unsupported') {
     body = (
       <>
-        <Notice message={UNSUPPORTED} tone="error" />
-        <Button label="Close" variant="secondary" onPress={cancel} />
+        <Notice message={t('share.unsupported')} tone="error" />
+        <Button label={t('common.close')} variant="secondary" onPress={cancel} />
       </>
     );
   } else if (!session.inGroup) {
     body = (
       <>
         <Notice
-          message="TwoPlacePaste is not paired yet. Create or join a group in the app, then share again."
+          message={t('share.notPaired')}
           tone="info"
         />
-        <Button label="Open TwoPlacePaste" onPress={openAppFromShare} />
-        <Button label="Close" variant="secondary" onPress={cancel} />
+        <Button label={t('share.openApp')} onPress={openAppFromShare} />
+        <Button label={t('common.close')} variant="secondary" onPress={cancel} />
       </>
     );
   } else {
@@ -184,29 +186,29 @@ function Panel(): React.JSX.Element {
             <Text style={styles.previewText}>{shared.text}</Text>
           </ScrollView>
         )}
-        {session.groupName !== '' && <Text style={styles.small}>Group: {session.groupName}</Text>}
+        {session.groupName !== '' && <Text style={styles.small}>{t('share.group', { name: session.groupName })}</Text>}
         {error !== '' && <Notice message={error} tone="error" />}
         {busy !== null ? (
           // Only the copy happens here; the upload runs after the panel closes.
           <View style={[styles.rowInline, { paddingVertical: 4 }]}>
             <ActivityIndicator color={colors.accent} />
-            <Text style={[styles.text, { flex: 1 }]}>Preparing…</Text>
+            <Text style={[styles.text, { flex: 1 }]}>{t('transfers.phase.preparing')}</Text>
           </View>
         ) : (
           <>
             <Choice
               icon="upload"
-              title="Send to group"
-              why="It becomes the group’s latest entry; your other devices get it on their next sync."
+              title={t('share.send')}
+              why={t('share.sendWhy')}
               onPress={() => send(shared)}
             />
             <Choice
               icon="store"
-              title="Save to store"
-              why="Keep it in the group’s store, with a name and tags. It does not expire."
+              title={t('common.saveToStore')}
+              why={t('share.storeWhy')}
               onPress={() => toStore(shared)}
             />
-            <Button label="Cancel" variant="secondary" onPress={cancel} />
+            <Button label={t('common.cancel')} variant="secondary" onPress={cancel} />
           </>
         )}
       </>
@@ -217,7 +219,7 @@ function Panel(): React.JSX.Element {
     <Pressable
       style={styles.overlayRoot}
       accessibilityRole="button"
-      accessibilityLabel="Dismiss"
+      accessibilityLabel={t('common.dismiss')}
       onPress={() => {
         if (busy === null) {
           cancel();
@@ -225,17 +227,17 @@ function Panel(): React.JSX.Element {
       }}
     >
       <Pressable style={styles.sheet} onPress={() => undefined}>
-        <Text style={styles.sheetTitle}>Share to TwoPlacePaste</Text>
+        <Text style={styles.sheetTitle}>{t('share.title')}</Text>
         {body}
       </Pressable>
       {shared !== null && (
         <StoreSheet
           visible={storing !== null}
-          title="Save to store"
+          title={t('common.saveToStore')}
           what={storing === null ? undefined : describePayload(storing)}
           available={storeRoom(store.limits)}
           initial={{ name: suggestedName(shared), description: '', tags: [] }}
-          knownTags={storeIndex.tags().map((t) => t.tag)}
+          knownTags={storeIndex.tags().map((x) => x.tag)}
           onClose={() => {
             dropPayload(storing);
             setStoring(null);
@@ -254,7 +256,7 @@ function Panel(): React.JSX.Element {
               }
             }
             await enqueue(storing, 'store', details);
-            return STORING;
+            return t('share.storing');
           }}
           onDone={(message) => finishShare(shared.id, message)}
         />

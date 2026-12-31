@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.core.content.ContextCompat
 
 /**
  * The quick-settings tile (SPEC §7.1).
@@ -34,7 +35,7 @@ class SyncTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        setState(Tile.STATE_ACTIVE, getString(R.string.tile_label))
+        setState(Tile.STATE_ACTIVE, label())
 
         // The request is recorded before the activity starts, so a cold start
         // finds it waiting: the app claims it during startup rather than
@@ -71,7 +72,7 @@ class SyncTileService : TileService() {
     /** render shows the last sync's outcome on the tile itself. */
     private fun render(outcome: TileModule.Outcome?) {
         when (outcome) {
-            null -> setState(Tile.STATE_INACTIVE, getString(R.string.tile_label))
+            null -> setState(Tile.STATE_INACTIVE, label())
             else -> setState(
                 if (outcome.ok) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
                 outcome.label,
@@ -79,10 +80,13 @@ class SyncTileService : TileService() {
         }
     }
 
+    /** label is the tile's name in the app's language, which this service's own context may not know. */
+    private fun label(): String = ContextCompat.getString(this, R.string.tile_label)
+
     private fun setState(state: Int, label: String) {
         val tile = qsTile ?: return
         tile.state = state
-        tile.label = getString(R.string.tile_label)
+        tile.label = label()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // The subtitle is the only place the outcome fits. It says what
             // happened — never what was copied.

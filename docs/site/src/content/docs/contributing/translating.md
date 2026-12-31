@@ -7,9 +7,9 @@ The apps' texts are JSON files, one per language. Adding a language means adding
 changes, and the language pickers list whatever files there are.
 
 :::note
-Localization is being built in steps. The desktop app's window reads all of its text from these
-files, except for messages from its background service. The tray menu and the Android app, apart from
-its language screens, are still English in the code and move over next.
+Localization is being built in steps. The Android app reads all of its text from these files,
+including the quick-settings tile and the notifications, and so does the desktop app's window, except
+for messages from its background service. Those and the tray menu are still English in the code.
 :::
 
 ## Where the files are

@@ -1,7 +1,7 @@
 import { utf8, type ExternalBody, type StoreDetails } from '../../core';
 import type { StagedFile } from '../../platform/types';
 import { knownHash, runJob, type JobDeps, type UploadItem } from '../jobs';
-import { SENT, STORED, TEXT_CONTENT_TYPE, type ShareClient } from '../share';
+import { TEXT_CONTENT_TYPE, type ShareClient } from '../share';
 import { getSpaceSnapshot, resetSpace } from '../spaceState';
 import { ProtocolError } from '../../core';
 import { ErrorCode } from '../../protocol/gen/tpp/v1/error';
@@ -68,15 +68,15 @@ describe('runJob', () => {
   it('reads a staged file, sends it, then deletes the copy', async () => {
     const { d, log, put } = deps();
     const got = await runJob({ id: 1, target: 'send', payload: { kind: 'file', file, contentType: 'application/pdf', filename: 'r.pdf' } }, d);
-    expect(got).toBe(SENT);
+    expect(got).toBe('Sent to the group.');
     expect(put).toEqual([{ contentType: 'application/pdf', filename: 'r.pdf', body: utf8('pdf') }]);
     // The whole job holds the socket, so leaving the app cannot cut it off.
     expect(log).toEqual([
       'hold',
-      'Preparing… 0/3',
+      'preparing 0/3',
       'read tok',
-      'Preparing… 3/3',
-      'Encrypting… 0/0',
+      'preparing 3/3',
+      'encrypting 0/0',
       'put',
       'discard tok',
       'release',
@@ -89,7 +89,7 @@ describe('runJob', () => {
     await runJob({ id: 1, target: 'send', payload: { kind: 'file', file, contentType: 'application/pdf', filename: 'r.pdf' } }, d);
     expect(put).toEqual([{ contentType: 'application/pdf', filename: 'r.pdf', external: ext }]);
     // The copy is read by the native seal during the upload, so it goes after.
-    expect(log).toEqual(['hold', 'external tok', 'Encrypting… 0/0', 'put', 'discard tok', 'release']);
+    expect(log).toEqual(['hold', 'external tok', 'encrypting 0/0', 'put', 'discard tok', 'release']);
   });
 
   it('reads and seals in JavaScript when the native seal cannot be used', async () => {
@@ -110,7 +110,7 @@ describe('runJob', () => {
     const { d, stored } = deps();
     const item = { contentType: TEXT_CONTENT_TYPE, filename: '', body: utf8('hi') };
     const got = await runJob({ id: 2, target: 'store', details, payload: { kind: 'text', item } }, d);
-    expect(got).toBe(STORED);
+    expect(got).toBe('Saved to the store.');
     expect(stored).toEqual([{ item, details }]);
   });
 

@@ -1,4 +1,5 @@
 import { Client, FakeRelay, MemoryStore } from '../../core';
+import { demoTexts } from '../i18n/demoTexts';
 import { DemoGate, DemoMode, EVER_JOINED_NAME } from '../demo';
 
 const opened: Client[] = [];
@@ -94,7 +95,7 @@ describe('DemoMode', () => {
 
     const mode = new DemoMode();
     modes.push(mode);
-    const demo = await mode.start(real, {});
+    const demo = await mode.start(real, { texts: demoTexts() });
     expect(mode.active).toBe(true);
     expect(demo).not.toBe(real);
     expect(demo.inGroup).toBe(true);
@@ -115,7 +116,7 @@ describe('DemoMode', () => {
     const real = await openReal(new MemoryStore(), relay);
     await real.createGroup(relay.creationURL);
     const mode = new DemoMode();
-    await expect(mode.start(real, {})).rejects.toThrow(/not in a group/);
+    await expect(mode.start(real, { texts: demoTexts() })).rejects.toThrow(/not in a group/);
     expect(mode.active).toBe(false);
   });
 
