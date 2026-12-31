@@ -1021,6 +1021,7 @@ build differs.
 | App identifier becomes `com.mark7888.twoplacepaste` | #78, #77 | 🔍 #78 done (`v1.4.1`), #77 in review | [`versioning-releases-and-updates.md`](plans/versioning-releases-and-updates.md) |
 | Relay trust hardening, Phase 2 — authenticated pairing and membership | — | ▶ Next, not started | [`relay-trust-hardening.md`](plans/relay-trust-hardening.md) §4 |
 | Localization of the desktop and Android apps | #86, #87, #88, #89, #90, #91, #92 | 🟡 Phase 0 (the relay's wording no longer reaches the screen), phase 1 (catalogs and language choice, hidden until there is a second language), phase 2 (the desktop UI's texts, and a lint rule against text in its code), phase 3 (the desktop service sends keys and values, and the tray follows the language), phase 4 (the Android app's texts, its errors, tile and notifications) and the translation check done; phase 5, Hungarian, open | [`localization.md`](plans/localization.md) |
+| Bug reports from the desktop and Android apps, and logs that are safe to publish | — | 📝 Planned | [`bug-report.md`](plans/bug-report.md) |
 
 Smaller app work that needed no plan also landed in this period: file previews in the
 desktop history (#32), save-or-open and share for received files on Android (#28, #56),
