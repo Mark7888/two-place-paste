@@ -150,6 +150,8 @@ export interface Snapshot {
   activeRef: string;
   /** parkedGroups are the groups set aside on this device. Empty in the demo. */
   parkedGroups: readonly ParkedGroup[];
+  /** replacedDeviceId is this phone's earlier device in the group in use, still on its roster, or "". */
+  replacedDeviceId: string;
 }
 
 /**
@@ -220,6 +222,7 @@ let snapshot: Snapshot = {
   multiGroup: false,
   activeRef: '',
   parkedGroups: [],
+  replacedDeviceId: '',
 };
 
 function emit(): void {
@@ -252,6 +255,7 @@ function emit(): void {
     multiGroup,
     activeRef: demoMode.active ? '' : (client?.activeRef ?? ''),
     parkedGroups: demoMode.active ? [] : (client?.parkedGroups() ?? []),
+    replacedDeviceId: client?.replacedDeviceId ?? '',
   };
   for (const listener of listeners) {
     listener();
@@ -361,9 +365,12 @@ export async function setMultiGroup(on: boolean): Promise<void> {
   emit();
 }
 
-/** groupClient is the client the group operations act on, when they may run at all. */
-function groupClient(): Client {
-  if (!multiGroup) {
+/**
+ * groupClient is the client the group operations act on, when they may run at
+ * all. `evenOff` lets one run with the setting off.
+ */
+function groupClient(evenOff = false): Client {
+  if (!multiGroup && !evenOff) {
     throw new UserError(t('errors.groups.off'));
   }
   if (demoMode.active) {
@@ -382,9 +389,13 @@ function groupClient(): Client {
  * switchGroup makes a group set aside the one in use. The client stops the
  * group in use as the app closing would, and is connected again as a launch
  * with the other group would be — if the app is on screen.
+ *
+ * With no group in use it works with the setting off as well. The groups set
+ * aside are kept then, and a pairing code for one of them has to be able to
+ * lead back to it.
  */
 export async function switchGroup(ref: string): Promise<void> {
-  const c = groupClient();
+  const c = groupClient(client?.inGroup === false);
   await c.switchGroup(ref);
   resetScreens();
   notice = c.groupName !== '' ? t('notice.switched', { name: c.groupName }) : t('notice.switchedUnnamed');
@@ -573,6 +584,7 @@ const handlers: Handlers = {
   },
   onClientOutdated: () => emit(),
   onGroupName: () => emit(),
+  onReplacedDeviceGone: () => emit(),
   onOperatorUrl: () => emit(),
   onStoreItemAdded: (item) => {
     storeEvents.put(item);

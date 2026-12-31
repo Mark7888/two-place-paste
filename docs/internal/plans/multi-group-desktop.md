@@ -88,7 +88,16 @@ Non-goals:
 10. **The setting gates the actions, not the data.** With it off the service
     refuses the group endpoints (409) and the status says the tab is hidden;
     the parked list is not touched. Turning it off is never a reason to delete
-    keys.
+    keys. Switching from no group is the exception, for decision 11.
+11. **One group, one record.** Pairing into a group that is already parked used
+    to add a second device to the roster and then drop the first record
+    without a word. An invitation now carries the group's ref, so `JoinPairing`
+    refuses it with a `KnownGroupError` before it contacts the relay, and the
+    user picks: switch to the group, replace it (`RejoinPairing`), or cancel.
+    There is no "keep both": it would be one key, history and roster, twice. A
+    repeat found only when pairing completes replaces the record. The old
+    device is kept in `State.ReplacedDeviceID` until it is off the roster, and
+    the app offers to revoke it, with the usual confirmation.
 
 ## 4. Storage
 

@@ -332,11 +332,33 @@ func (c *Client) endInvitation(inv *Invitation, d *Device) {
 // The joining device generates its own keypair, presents the public half, and
 // waits for the inviter to hand back the group key. It starts empty: it cannot
 // decrypt anything created before it joined and must not ask for that history.
+//
+// An invitation into a group this installation holds parked is not acted on:
+// the error is a *KnownGroupError, for the user to decide.
 func (c *Client) JoinPairing(ctx context.Context, payload string) error {
 	p, err := DecodePairingPayload(payload)
 	if err != nil {
 		return err
 	}
+	if err := c.knownGroup(p.GetGroupRef()); err != nil {
+		return err
+	}
+	return c.joinPairing(ctx, p)
+}
+
+// RejoinPairing is JoinPairing for a user who chose to pair again into a group
+// this installation already holds, because the old membership no longer works.
+// The new one replaces it here; the old device stays on the roster until it is
+// revoked (State.ReplacedDeviceID).
+func (c *Client) RejoinPairing(ctx context.Context, payload string) error {
+	p, err := DecodePairingPayload(payload)
+	if err != nil {
+		return err
+	}
+	return c.joinPairing(ctx, p)
+}
+
+func (c *Client) joinPairing(ctx context.Context, p *tppv1.PairingPayload) error {
 	base, err := normalizeServerURL(p.GetServerUrl())
 	if err != nil {
 		return err
@@ -400,14 +422,7 @@ func (c *Client) JoinPairing(ctx context.Context, payload string) error {
 		return fmt.Errorf("tppclient: unwrap the group key handed over by the inviter: %w", err)
 	}
 
-	c.mu.Lock()
-	c.state.ServerURL = base
-	c.state.GroupID = complete.GetGroupId()
-	c.state.DeviceID = complete.GetDeviceId()
-	c.state.Epoch = complete.GetEpoch()
-	c.state.GroupKey = groupKey
-	c.mu.Unlock()
-	if err := c.persist(); err != nil {
+	if err := c.installPairing(base, &complete, groupKey); err != nil {
 		return err
 	}
 	return c.Connect(ctx)

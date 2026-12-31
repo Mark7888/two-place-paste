@@ -437,14 +437,17 @@ function describeParts(name: string, type: string, size: number): string {
  * One entry point rather than two buttons the user has to choose between: the
  * code says what it is, and being wrong about it is a decodable fact rather
  * than a guess.
+ *
+ * `again` pairs even into a group this device already holds, which is
+ * otherwise refused with a KnownGroupError for the screen to ask about.
  */
-export async function enterGroup(client: Client, code: string): Promise<string> {
+export async function enterGroup(client: Client, code: string, again = false): Promise<string> {
   switch (classifyCode(code)) {
     case 'creation-url':
       await client.createGroup(code.trim());
       return t('results.groupCreated');
     case 'pairing-code':
-      await client.joinPairing(code);
+      await client.joinPairing(code, { again });
       return t('results.groupJoined');
     default:
       throw new UserError(t('results.notACode'));

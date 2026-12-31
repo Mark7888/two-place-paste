@@ -31,6 +31,19 @@ export interface ParkedGroup {
   serverUrl: string;
 }
 
+/**
+ * KnownGroupError is joinPairing's answer to an invitation into a group this
+ * device already holds, set aside. Nothing has been sent to the relay. The app
+ * asks the user: `switchGroup(group.ref)` goes back to the group as it is, and
+ * `joinPairing` with `again` pairs regardless.
+ */
+export class KnownGroupError extends TppError {
+  constructor(readonly group: ParkedGroup) {
+    super('known-group', 'this device already holds the group that invitation is for');
+    this.name = 'KnownGroupError';
+  }
+}
+
 /** GROUP_REF_INFO separates a ref's hash from every other use of SHA-256 here. */
 const GROUP_REF_INFO = 'tpp/v1/group-ref';
 

@@ -150,6 +150,7 @@ import { DEFAULT_TTL_MS, decodeEntryMeta, encodeEntryMeta, type EntryCache } fro
 import { ProtocolError, TppError, isCode } from './errors';
 import { LEGACY_RELAY, OUTDATED_RETRY_MS, refusalForAge, type Refusal, type RelayInfo } from './levels';
 import {
+  KnownGroupError,
   PARKED_STATE_NAME,
   decodeParked,
   encodeParked,
@@ -674,6 +675,8 @@ export interface Handlers {
   onClientOutdated?: () => void;
   /** onGroupName fires when the group's display name is first learned or changes. It may be empty. */
   onGroupName?: (name: string) => void;
+  /** onReplacedDeviceGone fires when `replacedDeviceId` clears: this phone's earlier device in the group was revoked. */
+  onReplacedDeviceGone?: () => void;
   /**
    * onOperatorUrl fires when a connection learns the relay operator's
    * website, or learns that it changed (SPEC §4.4). `url` is the plain base
@@ -1254,6 +1257,11 @@ export class Client {
     // A rename made while this device was away is not replayed as an event,
     // so the name is asked for on every connect.
     void this.refreshGroupInfo(conn);
+    if (this.state.replacedDeviceId !== '') {
+      // It may have been revoked before this phone paired again, or while it
+      // was away; devices() does the clearing.
+      void this.devices().catch(() => undefined);
+    }
     // Asked now so the answer is at hand before a feature needs it; relay()
     // asks again on demand if this fails.
     void this.relayOn(conn).catch(() => undefined);
@@ -1486,6 +1494,7 @@ export class Client {
       }
       case MessageType.MESSAGE_TYPE_DEVICE_REVOKED: {
         const event = DeviceRevoked.decode(env.payload);
+        await this.clearReplaced(event.deviceId);
         this.handlers.onDeviceRevoked?.(event.deviceId, asBigInt(event.epoch));
         break;
       }
@@ -1863,9 +1872,17 @@ export class Client {
    * public half and waits for the inviter to hand back the group key. It
    * starts empty: it cannot decrypt anything created before it joined and does
    * not ask for that history.
+   *
+   * An invitation into a group this device holds set aside is refused with a
+   * KnownGroupError, for the user to decide. `again` is their answer that they
+   * want to pair regardless, because the old membership no longer works.
    */
-  async joinPairing(payloadText: string): Promise<void> {
+  async joinPairing(payloadText: string, options: { again?: boolean } = {}): Promise<void> {
     const payload = decodePairingPayload(payloadText);
+    const known = this.parkedGroups().find((g) => g.ref === payload.groupRef);
+    if (known !== undefined && options.again !== true) {
+      throw new KnownGroupError(known);
+    }
     const base = normalizeServerURL(payload.serverUrl);
     const publicKey = devicePublicKey(this.state);
 
@@ -2091,22 +2108,54 @@ export class Client {
    * installPairingComplete is the last step of both pairing directions: unwrap
    * the group key, install `(epoch, group key)` and come online. It is one
    * function because the two directions differ only in who showed the code.
+   *
+   * When the group was set aside here, this phone is now in it twice. The new
+   * membership takes over, because the relay has just admitted it, and the
+   * record set aside goes: one group has one record. Its device is remembered
+   * in `replacedDeviceId`, since only a revocation, which the user has to
+   * confirm, takes it off the relay's roster.
    */
   private async installPairingComplete(base: string, complete: PairingComplete): Promise<void> {
     const epoch = asBigInt(complete.epoch);
     const groupKey = unwrap(complete.wrappedGroupKey, this.state.devicePrivateKey, epoch);
-    this.state = {
-      ...this.state,
-      serverUrl: base,
-      groupId: complete.groupId,
-      deviceId: complete.deviceId,
-      epoch,
-      groupKey,
-      groupName: '',
-    };
-    this.deleted = false;
-    await this.persist();
+    await this.exclusive(async () => {
+      const old = this.parked.find((g) => g.groupId === complete.groupId);
+      this.state = {
+        ...this.state,
+        serverUrl: base,
+        groupId: complete.groupId,
+        deviceId: complete.deviceId,
+        epoch,
+        groupKey,
+        groupName: '',
+        replacedDeviceId: old?.deviceId ?? '',
+      };
+      this.deleted = false;
+      await this.persist();
+      if (old !== undefined) {
+        const rest = withoutGroup(this.parked, complete.groupId);
+        // A failure only leaves a duplicate, which the next open removes.
+        await this.writeParked(rest).catch(() => undefined);
+        this.parked = rest;
+      }
+    });
     await this.connect();
+  }
+
+  /** replacedDeviceId is this phone's earlier device in the group in use (ClientState), or "". */
+  get replacedDeviceId(): string {
+    return this.inGroup ? this.state.replacedDeviceId : '';
+  }
+
+  /** clearReplaced forgets the replaced device once it is off the roster. */
+  private async clearReplaced(deviceId: string): Promise<void> {
+    if (deviceId === '' || this.state.replacedDeviceId !== deviceId) {
+      return;
+    }
+    this.state = { ...this.state, replacedDeviceId: '' };
+    // It is only a reminder: unsaved, the next roster clears it again.
+    await this.persist().catch(() => undefined);
+    this.handlers.onReplacedDeviceGone?.();
   }
 
   /**
@@ -2336,10 +2385,14 @@ export class Client {
       { codec: DeviceListRequest, message: {} },
       DeviceListResponse,
     );
-    return {
-      epoch: asBigInt(response.epoch),
-      devices: response.devices.map((d) => toDevice(d, this.state.deviceId)),
-    };
+    const devices = response.devices.map((d) => toDevice(d, this.state.deviceId));
+    // Only a roster that lists this device is about the group in use: a switch
+    // may have happened while the answer travelled.
+    const replaced = this.state.replacedDeviceId;
+    if (devices.some((d) => d.self) && !devices.some((d) => d.id === replaced)) {
+      await this.clearReplaced(replaced);
+    }
+    return { epoch: asBigInt(response.epoch), devices };
   }
 
   /**
@@ -2412,6 +2465,7 @@ export class Client {
       // The revoking device installs its own new key directly rather than
       // waiting for the copy the relay pushes back to it.
       await this.setGroupKey(epoch, newKey);
+      await this.clearReplaced(target.id);
       return { epoch, devices: remaining };
     };
 

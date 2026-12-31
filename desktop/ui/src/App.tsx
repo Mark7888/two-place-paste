@@ -15,6 +15,7 @@ import { Icon, type IconName } from "./components/Icon";
 import { OutdatedNotice } from "./components/OutdatedNotice";
 import { JoinRequestDialog } from "./components/JoinRequestDialog";
 import { PauseNotice } from "./components/PauseNotice";
+import { ReplacedDeviceNotice } from "./components/ReplacedDeviceNotice";
 import { SessionLostDialog } from "./components/SessionLostDialog";
 import { SetupWizard } from "./components/SetupWizard";
 import { SpaceNotices, operatorHost } from "./components/SpaceNotices";
@@ -320,6 +321,9 @@ export function App() {
               }}
             />
           ) : null}
+          {status?.replaced_device_id && !status.revoked ? (
+            <ReplacedDeviceNotice deviceId={status.replaced_device_id} onChanged={() => void refresh()} />
+          ) : null}
           {transfer ? (
             <div className="transfer" role="status">
               <span>
@@ -394,7 +398,11 @@ export function App() {
             <StorePanel inGroup={status?.in_group ?? false} lastEvent={lastEvent} />
           ) : null}
           {tab === "devices" ? (
-            <DevicesPanel inGroup={status?.in_group ?? false} onChanged={refresh} />
+            <DevicesPanel
+              inGroup={status?.in_group ?? false}
+              replacedId={status?.replaced_device_id}
+              onChanged={refresh}
+            />
           ) : null}
           {tab === "groups" && multiGroup ? (
             <GroupsPanel

@@ -132,6 +132,8 @@ export interface Status {
    * been handed to any of them until the user confirms one.
    */
   join_requests?: JoinPlan[];
+  /** replaced_device_id is this device's old entry in the group, left behind when it paired again. */
+  replaced_device_id?: string;
   /** Set when the relay offered a group key this device could not verify. */
   key_refused?: KeyRefusedNote;
   last_sync?: string;
@@ -688,6 +690,16 @@ export function protectedEntry(err: unknown): ProtectedEntry | null {
   return typeof planId === "string" && planId ? { planId, reason: textFrom(err.details.reason) } : null;
 }
 
+/**
+ * knownGroup recognises the service's answer to a pairing code for a group
+ * this device already keeps: a 409 with code "known_group" and the group.
+ */
+export function knownGroup(err: unknown): GroupView | null {
+  if (!(err instanceof ApiError) || err.status !== 409 || err.details.code !== "known_group") return null;
+  const group = err.details.group as GroupView | undefined;
+  return group?.ref ? group : null;
+}
+
 function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   return call(path, {
     method,
@@ -770,9 +782,10 @@ export const api = {
   startPairing: () => request<Invite>("POST", "/api/pairing/start", {}),
   // joinPairing waits until the other device's user has confirmed this one,
   // which can take minutes; aborting `signal` gives up the join, and the relay
-  // forgets it.
-  joinPairing: (payload: string, signal?: AbortSignal) =>
-    request<{ ok: boolean }>("POST", "/api/pairing/join", { payload }, signal),
+  // forgets it. `again` joins even a group this device already keeps, which
+  // is otherwise refused (knownGroup).
+  joinPairing: (payload: string, signal?: AbortSignal, again = false) =>
+    request<{ ok: boolean }>("POST", "/api/pairing/join", { payload, again }, signal),
   confirmJoin: (planId: string) =>
     request<DeviceView>("POST", "/api/pairing/join-requests/confirm", { plan_id: planId }),
   rejectJoin: (planId: string) =>

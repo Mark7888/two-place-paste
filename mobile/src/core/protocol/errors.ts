@@ -50,6 +50,8 @@ export type TppErrorKind =
   | 'store-unreadable'
   /** A ref names no group set aside: it was removed, or switched to, a moment ago. */
   | 'unknown-group'
+  /** An invitation is for a group this device already holds, set aside: always a KnownGroupError (groups.ts). */
+  | 'known-group'
   /**
    * The groups set aside could not be read — a newer build's record, or a
    * damaged one. They are left as they are, so nothing that changes them runs.

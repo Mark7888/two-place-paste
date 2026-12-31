@@ -49,6 +49,7 @@ const kinds = {
   'too-large': 'errors.tooLarge',
   'store-unreadable': 'errors.storeUnreadable',
   'unknown-group': 'errors.unknownGroup',
+  'known-group': 'errors.knownGroup',
   'parked-unreadable': 'errors.parkedUnreadable',
   'unverified-key': 'errors.unverifiedKey',
   'join-rejected': 'errors.joinRejected',

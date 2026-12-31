@@ -94,6 +94,10 @@ type Handlers struct {
 	// set it, is first learned or changes. It may be empty.
 	OnGroupName func(name string)
 
+	// OnReplacedDeviceGone fires when State.ReplacedDeviceID clears: this
+	// installation's earlier device in the group was revoked.
+	OnReplacedDeviceGone func()
+
 	// OnOperatorURL fires when a connection learns the relay operator's
 	// website, or learns that it changed. url is the plain base URL;
 	// OperatorLink builds the link to open. Replacing the identity (Forget,
@@ -689,6 +693,7 @@ func (c *Client) serveOnce(runCtx context.Context) (connected bool, err error) {
 	go func() {
 		defer c.wg.Done()
 		c.refreshGroupInfo(runCtx, conn)
+		c.checkReplaced(runCtx)
 	}()
 	readErr := conn.readLoop(runCtx, c.onEvent)
 	if websocket.CloseStatus(readErr) == groupDeletedCloseCode {
@@ -753,6 +758,20 @@ func (c *Client) refreshGroupInfo(runCtx context.Context, conn *conn) {
 	}
 	c.setGroupName(resp.GetName())
 	c.setOperatorURL(resp.GetOperatorUrl())
+}
+
+// checkReplaced reads the roster while a replaced device is remembered: it may
+// have been revoked before this device paired again, or while it was away.
+// Devices does the clearing.
+func (c *Client) checkReplaced(runCtx context.Context) {
+	if c.State().ReplacedDeviceID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(runCtx, 15*time.Second)
+	defer cancel()
+	if _, err := c.Devices(ctx); err != nil {
+		c.logger.Debug("looking for the replaced device failed", slog.Any("error", err))
+	}
 }
 
 // OperatorURL is the relay operator's website as the relay last stated it:
@@ -899,6 +918,7 @@ func (c *Client) onEvent(env *tppv1.Envelope) {
 		if err := proto.Unmarshal(env.GetPayload(), &ev); err != nil {
 			return
 		}
+		c.clearReplaced(ev.GetDeviceId())
 		if c.handlers.OnDeviceRevoked != nil {
 			c.handlers.OnDeviceRevoked(ev.GetDeviceId(), ev.GetEpoch())
 		}

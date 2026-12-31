@@ -128,7 +128,8 @@ func (c *Client) Devices(ctx context.Context) (Roster, error) {
 		return Roster{}, err
 	}
 
-	self := c.State().DeviceID
+	state := c.State()
+	self := state.DeviceID
 	roster := Roster{Epoch: resp.GetEpoch(), Devices: make([]Device, 0, len(resp.GetDevices()))}
 	for _, d := range resp.GetDevices() {
 		roster.Devices = append(roster.Devices, Device{
@@ -139,6 +140,13 @@ func (c *Client) Devices(ctx context.Context) (Roster, error) {
 			LastSeen:  msToTime(d.GetLastSeenUnixMs()),
 			This:      d.GetDeviceId() == self,
 		})
+	}
+	// Only a roster that lists this device is about the group in use: a
+	// switch may have happened while the answer travelled.
+	if _, listed := roster.Find(self); listed {
+		if _, there := roster.Find(state.ReplacedDeviceID); !there {
+			c.clearReplaced(state.ReplacedDeviceID)
+		}
 	}
 	return roster, nil
 }
@@ -270,6 +278,7 @@ func (r *Revocation) Confirm(ctx context.Context) (Roster, error) {
 	if err := c.persist(); err != nil {
 		return Roster{}, err
 	}
+	c.clearReplaced(r.Target.ID)
 
 	remaining := Roster{Epoch: epoch, Devices: r.Remaining}
 	return remaining, nil

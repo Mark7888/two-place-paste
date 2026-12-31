@@ -36,10 +36,19 @@ func (s *Service) Groups(context.Context) (localui.GroupsView, error) {
 }
 
 // SwitchGroup implements localui.API.
+//
+// With no group in use it works with the setting off as well. The groups set
+// aside are kept then, and a pairing code for one of them has to be able to
+// lead back to it (localui.KnownGroupError).
 func (s *Service) SwitchGroup(ctx context.Context, ref string) (localui.GroupsView, error) {
-	relay, err := s.groupRelay()
-	if err != nil {
-		return localui.GroupsView{}, err
+	s.mu.Lock()
+	relay := s.relay
+	s.mu.Unlock()
+	if relay == nil || relay.InGroup() {
+		var err error
+		if relay, err = s.groupRelay(); err != nil {
+			return localui.GroupsView{}, err
+		}
 	}
 
 	// A pairing code on screen belongs to the identity being put away.

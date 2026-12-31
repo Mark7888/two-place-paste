@@ -162,7 +162,7 @@ func (s *stubAPI) StartPairing(context.Context) (Invite, error) {
 	return Invite{Payload: "tpp1:abc"}, nil
 }
 
-func (s *stubAPI) JoinPairing(context.Context, string) error {
+func (s *stubAPI) JoinPairing(context.Context, string, bool) error {
 	s.record("pair-join")
 	return s.nextErr
 }
@@ -929,6 +929,34 @@ func TestSensitiveUploadAnswersWithAPlan(t *testing.T) {
 	rec = do(t, srv, "POST", "/api/sync", `{"direction":"upload","plan_id":"plan-9"}`, headers)
 	if rec.Code != http.StatusOK {
 		t.Errorf("a confirmed sync answered %d, want 200", rec.Code)
+	}
+}
+
+// TestKnownGroupAnswersWithTheGroup: a pairing code for a group this device
+// already holds reaches the page as a 409 that names the group.
+func TestKnownGroupAnswersWithTheGroup(t *testing.T) {
+	t.Parallel()
+
+	srv, api := newTestServer(t)
+	headers := map[string]string{
+		"Origin":    fmt.Sprintf("http://127.0.0.1:%d", srv.Port()),
+		tokenHeader: "test-token",
+	}
+	api.nextErr = &KnownGroupError{Group: GroupView{Ref: "ref-work", Name: "Work"}}
+	rec := do(t, srv, "POST", "/api/pairing/join", `{"payload":"code"}`, headers)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
+	}
+	var body struct {
+		Error i18n.Text `json:"error"`
+		Code  string    `json:"code"`
+		Group GroupView `json:"group"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "known_group" || body.Group.Ref != "ref-work" || body.Error.Key != "errors.groups.known" {
+		t.Errorf("body = %+v, want code, group and error", body)
 	}
 }
 

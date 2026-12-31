@@ -64,6 +64,10 @@ Non-goals, beyond the desktop's:
    columns that share the width, so a seventh fits a 360 dp screen at about
    51 dp each, still above the 48 dp target.
 
+9. **One group, one record,** as the desktop's decision 11: `joinPairing`
+   refuses with a `KnownGroupError`, `{ again: true }` replaces, and
+   `replacedDeviceId` names the old device until it is revoked.
+
 ## 3. Core (`src/core/protocol`)
 
 - `state.ts`: `toStored` / `fromStored` split out of `encodeState` /

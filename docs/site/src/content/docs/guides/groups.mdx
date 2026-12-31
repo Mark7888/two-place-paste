@@ -40,6 +40,28 @@ the sidebar.
 This computer joins the new group as a new device, with its own keys. The groups it is in can't
 tell that they share a computer.
 
+### If this device already has that group
+
+A pairing code can turn out to be for a group you have set aside. The app then says which one, and
+asks what to do:
+
+- **Switch to it** goes back to the group with the keys you already have. This is nearly always
+  what you want, and nothing changes for the other devices.
+- **Replace** pairs this device again. Use it when the group no longer works here, for example
+  because this device was revoked from it.
+- **Cancel** changes nothing.
+
+To have two separate groups on the same relay, [create a second one](/two-place-paste/guides/create-a-group/)
+with a new link from your server admin.
+
+After **Replace**, the group lists this device twice, and the app offers **Remove the old entry**.
+This [revokes](/two-place-paste/guides/devices/) the entry you no longer use. Like any revocation it
+gives the group a new key, so clipboard history from before becomes unreadable on every device;
+items in the Store are kept. You can also do it later from **Devices**, where the entry is marked.
+
+The app can only ask first when it reads the code. If this device shows the code, or the code comes
+from an older version of the app, it replaces the group and offers to remove the old entry.
+
 ## Switch groups
 
 In **Groups**, press **Switch** next to a group that is set aside. The app disconnects from the

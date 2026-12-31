@@ -281,6 +281,13 @@ storage rules are in `/spec/crypto.md` §10.1.
   changes nothing on the relay.
 - A group the device was revoked from, or that was deleted (§3.4), is discarded rather
   than set aside when the user moves on from it.
+- **One group is one record.** An invitation names its group (§3.2), so a client that
+  already holds that group set aside asks before it contacts the relay: switch to it, pair
+  again and replace it, or cancel. Two records of one group are never kept, as they would
+  share the key, history and roster. A repeat that only shows once pairing is done (a code
+  from an older app, or an offer) replaces the old record without asking, because the relay
+  has admitted the device by then. Either way the device's old entry is still on the
+  roster, so the client offers to revoke it, with the confirmation of §3.3 step 2.
 - **Turning the setting off** hides the feature and keeps every group; the group in use
   stays in use. A build without the feature opens the group last in use.
 
