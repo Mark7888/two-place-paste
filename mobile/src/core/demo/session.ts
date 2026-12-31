@@ -325,6 +325,7 @@ export class DemoSession {
       serverUrl: DEMO_RELAY_URL,
       pairingToken: token,
       inviterEphemeralPublicKey: randomBytes(32),
+      groupRef: '',
     });
     try {
       await client.joinPairing(payload);

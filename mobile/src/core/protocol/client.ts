@@ -1716,6 +1716,7 @@ export class Client {
       serverUrl: this.state.serverUrl,
       pairingToken: response.pairingToken,
       inviterEphemeralPublicKey: ephemeralPublic,
+      groupRef: this.activeRef,
     });
 
     let resolveRequest: (request: JoinRequest) => void = () => {};

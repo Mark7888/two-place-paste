@@ -38,6 +38,16 @@ export interface PairingPayload {
    * used is pinned by /spec/crypto.md (ROADMAP P2), not here.
    */
   inviterEphemeralPublicKey: Uint8Array;
+  /**
+   * The group's ref (/spec/crypto.md §10.1): a short hash of the group id, not
+   * the id, which is a bearer credential. A joiner that keeps several groups
+   * compares it with the ones it holds, and so knows before it contacts the
+   * relay that it is already in this group.
+   *
+   * Empty in a code from a build that predates it, and only ever a hint: the
+   * group a device joined is the one PairingComplete names.
+   */
+  groupRef: string;
 }
 
 /**
@@ -252,7 +262,7 @@ export interface PairingOfferAcceptRequest {
 }
 
 function createBasePairingPayload(): PairingPayload {
-  return { serverUrl: "", pairingToken: "", inviterEphemeralPublicKey: new Uint8Array(0) };
+  return { serverUrl: "", pairingToken: "", inviterEphemeralPublicKey: new Uint8Array(0), groupRef: "" };
 }
 
 export const PairingPayload: MessageFns<PairingPayload> = {
@@ -265,6 +275,9 @@ export const PairingPayload: MessageFns<PairingPayload> = {
     }
     if (message.inviterEphemeralPublicKey.length !== 0) {
       writer.uint32(26).bytes(message.inviterEphemeralPublicKey);
+    }
+    if (message.groupRef !== "") {
+      writer.uint32(34).string(message.groupRef);
     }
     return writer;
   },
@@ -306,6 +319,14 @@ export const PairingPayload: MessageFns<PairingPayload> = {
             message.inviterEphemeralPublicKey = reader.bytes();
             continue;
           }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.groupRef = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -335,6 +356,11 @@ export const PairingPayload: MessageFns<PairingPayload> = {
         : isSet(object.inviter_ephemeral_public_key)
         ? bytesFromBase64(object.inviter_ephemeral_public_key)
         : new Uint8Array(0),
+      groupRef: isSet(object.groupRef)
+        ? globalThis.String(object.groupRef)
+        : isSet(object.group_ref)
+        ? globalThis.String(object.group_ref)
+        : "",
     };
   },
 
@@ -349,6 +375,9 @@ export const PairingPayload: MessageFns<PairingPayload> = {
     if (message.inviterEphemeralPublicKey.length !== 0) {
       obj.inviterEphemeralPublicKey = base64FromBytes(message.inviterEphemeralPublicKey);
     }
+    if (message.groupRef !== "") {
+      obj.groupRef = message.groupRef;
+    }
     return obj;
   },
 
@@ -360,6 +389,7 @@ export const PairingPayload: MessageFns<PairingPayload> = {
     message.serverUrl = object.serverUrl ?? "";
     message.pairingToken = object.pairingToken ?? "";
     message.inviterEphemeralPublicKey = object.inviterEphemeralPublicKey ?? new Uint8Array(0);
+    message.groupRef = object.groupRef ?? "";
     return message;
   },
 };

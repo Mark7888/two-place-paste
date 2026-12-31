@@ -1,7 +1,7 @@
 # TwoPlacePaste — Cryptography Specification
 
 **Profile:** `tpp-crypto-v1`
-**Version:** 1.4
+**Version:** 1.6
 **Status:** normative for MVP
 **Companion to:** [`docs/internal/SPECS.md`](../docs/internal/SPECS.md) §2, §3
 **Vectors:** [`spec/vectors/`](vectors/) — 105 vectors, 10 suites
@@ -907,6 +907,14 @@ its group it is a device that is offline. The rules:
   leaving the active group, changes nothing on the relay, which still lists
   the device until another member revokes it.
 
+- **A group is named outside the record by its ref**, never by its id: the
+  first 8 bytes of `SHA-256("tpp/v1/group-ref" || group_id)`, as 16 lowercase
+  hex characters. Group ids are bearer credentials on the wire; a ref is not
+  one, and says nothing about the group. Screens use it, and a pairing
+  invitation carries it (`PairingPayload.group_ref`), so that a joiner can
+  recognise a group it already holds. A ref read from a code is a hint and
+  MUST NOT be used for anything but that comparison.
+
 The format of the parked records is the client's own, like the active
 record's: nothing else reads them.
 
@@ -1010,3 +1018,4 @@ cannot be confused on the wire.
 | 1.3 | Additions only, for the store (SPEC §6b): §5.5.1 header version 2, §7a store keys, links, item keys and the metadata record, a note in §7, rows in §1, §2.3, §8 and §11.4, and three vector suites. No existing byte layout, domain-separation string, derivation or primitive changed, so the profile is still `tpp-crypto-v1` and the version byte is still `0x01`: the header has carried its own version byte since §5.5 so that it could grow this way, and the new strings name new purposes. Every existing vector is byte-identical except two failure vectors: `header-decode-unknown-version` now uses `0xff`, because `0x02` is a version now, and `header-wrong-length` says "neither 297 nor 553 bytes". A v1.2 reader rejects a v2 header and shows the entry's type as unknown, the behaviour §5.5 already specified. |
 | 1.4 | §10.1: how an installation keeps several groups, one active and the others parked, and a note in §7 that the one `(epoch, group_key)` pair is per group. No byte layout, domain-separation string, derivation or primitive changed, so the profile is still `tpp-crypto-v1`, the version byte is still `0x01` and every vector in `spec/vectors/` is byte-identical. It states storage rules for a client feature and has nothing on the wire. |
 | 1.5 | §7.1: a client checks a new epoch's key against the store links before it installs it, and refuses it when they are missing; the relay serves the links whether or not the store is on. Two rows in §11.4: the relay choosing a joining device's key, and a revoked device working with the relay; the roster row names the fingerprint the user confirms. No byte layout, domain-separation string, derivation or primitive changed — the check opens links exactly as §7a.6 already does — so the profile is still `tpp-crypto-v1`, the version byte is still `0x01` and every vector in `spec/vectors/` is byte-identical. |
+| 1.6 | §10.1: the group ref, which both clients already derived for their screens, is defined here because a pairing invitation now carries it. It names a group and protects nothing. No byte layout, derivation or primitive of the profile changed, so it is still `tpp-crypto-v1`, the version byte is still `0x01` and every vector in `spec/vectors/` is byte-identical. It lands with the `PairingPayload.group_ref` field. |

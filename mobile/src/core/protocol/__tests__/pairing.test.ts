@@ -27,6 +27,7 @@ const invite = {
   serverUrl: 'https://tpp.example.com',
   pairingToken: 'AbCd-1234_x',
   inviterEphemeralPublicKey: new Uint8Array(32).fill(0x2a),
+  groupRef: '77c32c1e889930fb',
 };
 
 const offer = {
@@ -86,6 +87,7 @@ describe('pairing codes', () => {
     );
     expect(asOldBuildSeesIt.serverUrl).toBe(invite.serverUrl);
     expect(asOldBuildSeesIt.pairingToken).toBe(invite.pairingToken);
+    expect(decodePairingPayload(encoded).groupRef).toBe(invite.groupRef);
 
     // And the other direction: what such a build emits is the fallback in
     // decodePairingCode.

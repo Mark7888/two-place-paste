@@ -28,6 +28,15 @@ message PairingPayload {
   // channel so that the relay cannot substitute a key of its own; how it is
   // used is pinned by /spec/crypto.md (ROADMAP P2), not here.
   bytes inviter_ephemeral_public_key = 3;
+
+  // The group's ref (/spec/crypto.md §10.1): a short hash of the group id, not
+  // the id, which is a bearer credential. A joiner that keeps several groups
+  // compares it with the ones it holds, and so knows before it contacts the
+  // relay that it is already in this group.
+  //
+  // Empty in a code from a build that predates it, and only ever a hint: the
+  // group a device joined is the one PairingComplete names.
+  string group_ref = 4;
 }
 
 // PairingStartRequest asks the server to mint a pairing token (SPEC §3.2

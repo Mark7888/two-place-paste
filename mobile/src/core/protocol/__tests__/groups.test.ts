@@ -8,6 +8,7 @@ import { fromUTF8, utf8 } from '../../bytes';
 import { Client } from '../client';
 import { TppError } from '../errors';
 import { PARKED_STATE_NAME, decodeParked, encodeParked, groupRef } from '../groups';
+import { decodePairingPayload } from '../pairing';
 import { decodeState } from '../state';
 import { FakeRelay, MemoryStore } from '../../demo';
 
@@ -77,6 +78,14 @@ describe('groupRef', () => {
 });
 
 describe('several groups (spec/crypto.md §10.1)', () => {
+  test('an invitation carries the ref of its group, never the id', async () => {
+    const { home, options } = twoRelays();
+    const phone = await openOn(options, new MemoryStore(), 'phone');
+    await phone.createGroup(home.creationURL);
+    const payload = decodePairingPayload((await phone.startPairing()).payload);
+    expect(payload.groupRef).toBe(groupRef(phone.snapshot().groupId));
+  });
+
   test('add a group, switch back after a rekey, and survive a restart', async () => {
     const { home, work, options } = twoRelays();
     const store = new MemoryStore();

@@ -45,8 +45,16 @@ type PairingPayload struct {
 	// channel so that the relay cannot substitute a key of its own; how it is
 	// used is pinned by /spec/crypto.md (ROADMAP P2), not here.
 	InviterEphemeralPublicKey []byte `protobuf:"bytes,3,opt,name=inviter_ephemeral_public_key,json=inviterEphemeralPublicKey,proto3" json:"inviter_ephemeral_public_key,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// The group's ref (/spec/crypto.md §10.1): a short hash of the group id, not
+	// the id, which is a bearer credential. A joiner that keeps several groups
+	// compares it with the ones it holds, and so knows before it contacts the
+	// relay that it is already in this group.
+	//
+	// Empty in a code from a build that predates it, and only ever a hint: the
+	// group a device joined is the one PairingComplete names.
+	GroupRef      string `protobuf:"bytes,4,opt,name=group_ref,json=groupRef,proto3" json:"group_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PairingPayload) Reset() {
@@ -98,6 +106,13 @@ func (x *PairingPayload) GetInviterEphemeralPublicKey() []byte {
 		return x.InviterEphemeralPublicKey
 	}
 	return nil
+}
+
+func (x *PairingPayload) GetGroupRef() string {
+	if x != nil {
+		return x.GroupRef
+	}
+	return ""
 }
 
 // PairingStartRequest asks the server to mint a pairing token (SPEC §3.2
@@ -914,12 +929,13 @@ var File_tpp_v1_pairing_proto protoreflect.FileDescriptor
 
 const file_tpp_v1_pairing_proto_rawDesc = "" +
 	"\n" +
-	"\x14tpp/v1/pairing.proto\x12\x06tpp.v1\"\x95\x01\n" +
+	"\x14tpp/v1/pairing.proto\x12\x06tpp.v1\"\xb2\x01\n" +
 	"\x0ePairingPayload\x12\x1d\n" +
 	"\n" +
 	"server_url\x18\x01 \x01(\tR\tserverUrl\x12#\n" +
 	"\rpairing_token\x18\x02 \x01(\tR\fpairingToken\x12?\n" +
-	"\x1cinviter_ephemeral_public_key\x18\x03 \x01(\fR\x19inviterEphemeralPublicKey\"\x15\n" +
+	"\x1cinviter_ephemeral_public_key\x18\x03 \x01(\fR\x19inviterEphemeralPublicKey\x12\x1b\n" +
+	"\tgroup_ref\x18\x04 \x01(\tR\bgroupRef\"\x15\n" +
 	"\x13PairingStartRequest\"h\n" +
 	"\x14PairingStartResponse\x12#\n" +
 	"\rpairing_token\x18\x01 \x01(\tR\fpairingToken\x12+\n" +

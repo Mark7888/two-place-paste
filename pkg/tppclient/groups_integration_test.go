@@ -28,6 +28,17 @@ func TestSeveralGroupsOnOneInstallation(t *testing.T) {
 	tablet, _ := newClient(t, "tablet", tppclient.Options{})
 	pair(ctx, t, desktop, tablet)
 	inA := desktop.State()
+	inv, err := desktop.StartPairing(ctx)
+	if err != nil {
+		t.Fatalf("StartPairing: %v", err)
+	}
+	payload, err := tppclient.DecodePairingPayload(inv.Payload)
+	if err != nil {
+		t.Fatalf("DecodePairingPayload: %v", err)
+	}
+	if got, want := payload.GetGroupRef(), tppclient.GroupRef(inA.GroupID); got != want {
+		t.Errorf("the invitation's group ref = %q, want %q", got, want)
+	}
 	refA := desktop.ActiveRef()
 
 	// Add group B: A is parked, and B is created from a fresh identity.

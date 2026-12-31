@@ -232,6 +232,7 @@ func (c *Client) StartPairing(ctx context.Context) (*Invitation, error) {
 		ServerUrl:                 state.ServerURL,
 		PairingToken:              resp.GetPairingToken(),
 		InviterEphemeralPublicKey: ephemeralPub,
+		GroupRef:                  GroupRef(state.GroupID),
 	})
 	if err != nil {
 		return nil, err

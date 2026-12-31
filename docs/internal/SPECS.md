@@ -120,6 +120,8 @@ string — but the payload and protocol are the same.
 - Server URL
 - Short-lived pairing token
 - Inviter's ephemeral public key
+- Group ref: a short hash of the group id (`/spec/crypto.md` §10.1), so a joiner that
+  already holds the group can say so before it joins twice
 
 **Flow:**
 
