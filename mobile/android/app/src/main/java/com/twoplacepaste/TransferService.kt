@@ -174,27 +174,27 @@ internal object TransferNotifications {
     }
 
     /**
-     * result posts how upload [id] ended, as a notification of its own that
-     * the user can swipe away, so two uploads in a row leave two outcomes.
+     * result posts how transfer [id] ended, as a notification of its own that
+     * the user can swipe away, so two in a row leave two outcomes. [message]
+     * goes under [title] when there is more to say.
      */
     @android.annotation.SuppressLint("MissingPermission")
-    fun result(context: Context, id: Int, ok: Boolean, message: String) {
+    fun result(context: Context, id: Int, ok: Boolean, title: String, message: String) {
         channel(context)
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) {
             return
         }
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile)
-            .setContentTitle(
-                ContextCompat.getString(context, if (ok) R.string.upload_finished else R.string.upload_failed),
-            )
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentTitle(title)
             .setAutoCancel(true)
             .setCategory(if (ok) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
             .setContentIntent(openApp(context))
-            .build()
-        manager.notify(RESULT_TAG, id, notification)
+        if (message.isNotEmpty()) {
+            builder.setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+        }
+        manager.notify(RESULT_TAG, id, builder.build())
     }
 }

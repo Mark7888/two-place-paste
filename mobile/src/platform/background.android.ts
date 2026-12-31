@@ -40,7 +40,7 @@ export const background: BackgroundPort = {
     TppTransfer?.progress(title, detail, done, total);
   },
 
-  result(id: number, ok: boolean, message: string): void {
-    TppTransfer?.result(id, ok, message);
+  result(id: number, ok: boolean, title: string, message: string): void {
+    TppTransfer?.result(id, ok, title, message);
   },
 };

@@ -317,8 +317,11 @@ export interface BackgroundPort {
    */
   progress(title: string, detail: string, done: number, total: number): void;
 
-  /** result says how upload `id` ended, in a notification of its own. A status, never content. */
-  result(id: number, ok: boolean, message: string): void;
+  /**
+   * result says how transfer `id` ended, in a notification of its own: `title`,
+   * and `message` under it when it is not empty. A status, never content.
+   */
+  result(id: number, ok: boolean, title: string, message: string): void;
 }
 
 /** NativeSealPort seals a staged file without it entering JavaScript. */

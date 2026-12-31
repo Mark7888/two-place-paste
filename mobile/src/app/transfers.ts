@@ -69,6 +69,14 @@ export function phaseText(transfer: Pick<Transfer, 'direction' | 'phase'>): stri
   return t(`transfers.phase.${phase}`);
 }
 
+/** resultTitle heads the notification that says how a transfer ended. */
+function resultTitle(direction: Transfer['direction'], ok: boolean): string {
+  if (direction === 'upload') {
+    return ok ? t('transfers.result.uploadFinished') : t('transfers.result.uploadFailed');
+  }
+  return ok ? t('transfers.result.downloadFinished') : t('transfers.result.downloadFailed');
+}
+
 /**
  * queueTransfer runs `work` as a transfer in the queue. The client's chunk
  * progress moves the transfer along while it runs; `work` reports its other
@@ -106,12 +114,13 @@ export function queueTransfer<T>(
   );
   const tell = (ok: boolean, message: string) => {
     if (info.direction === 'upload' || AppState.currentState !== 'active') {
-      background.result(id, ok, message);
+      background.result(id, ok, resultTitle(info.direction, ok), message);
     }
   };
   run.then(
-    // A download's own outcome can name the file; a notification may not.
-    (result) => tell(true, info.direction === 'upload' ? outcome(result) : t('transfers.downloadFinished')),
+    // A download's own outcome can name the file; a notification may not, and
+    // its title says the rest.
+    (result) => tell(true, info.direction === 'upload' ? outcome(result) : ''),
     (err: unknown) => tell(false, describeError(err)),
   );
   return run;

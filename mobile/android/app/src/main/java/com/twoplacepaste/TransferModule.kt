@@ -43,10 +43,10 @@ class TransferModule(reactContext: ReactApplicationContext) :
         TransferNotifications.update(reactApplicationContext, title, detail, done.toLong(), total.toLong())
     }
 
-    /** result posts how upload [id] ended, in a notification of its own. */
+    /** result posts how transfer [id] ended, in a notification of its own. */
     @ReactMethod
-    fun result(id: Double, ok: Boolean, message: String) {
-        TransferNotifications.result(reactApplicationContext, id.toInt(), ok, message)
+    fun result(id: Double, ok: Boolean, title: String, message: String) {
+        TransferNotifications.result(reactApplicationContext, id.toInt(), ok, title, message)
     }
 
     companion object {

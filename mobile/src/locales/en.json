@@ -237,7 +237,12 @@
       "decrypting": "Decrypting…"
     },
     "downloaded": "Downloaded.",
-    "downloadFinished": "Download finished.",
+    "result": {
+      "uploadFinished": "Upload finished",
+      "uploadFailed": "Upload failed",
+      "downloadFinished": "Download finished",
+      "downloadFailed": "Download failed"
+    },
     "sent": "Sent to the group.",
     "stored": "Saved to the store."
   },
@@ -591,8 +596,6 @@
     "tileLabel": "Paste sync",
     "channelName": "Uploads",
     "channelDescription": "Files and text you shared to TwoPlacePaste, while they upload.",
-    "preparing": "Preparing…",
-    "uploadFinished": "Upload finished",
-    "uploadFailed": "Upload failed"
+    "preparing": "Preparing…"
   }
 }
