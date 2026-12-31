@@ -37,6 +37,8 @@ type Language struct {
 type Catalogs struct {
 	languages []Language
 	files     map[string][]byte
+	// texts holds each file's texts by dotted key, for Render.
+	texts map[string]map[string]string
 }
 
 // Load reads the catalogs embedded in the binary. See LoadFS for the error.
@@ -48,7 +50,7 @@ func Load() (*Catalogs, error) { return LoadFS(embedded, "locales") }
 // Catalogs returned beside it is still usable: one broken translation is not a
 // reason for the app to stop, or for the other languages to go.
 func LoadFS(fsys fs.FS, dir string) (*Catalogs, error) {
-	c := &Catalogs{files: map[string][]byte{}}
+	c := &Catalogs{files: map[string][]byte{}, texts: map[string]map[string]string{}}
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
 		return c, fmt.Errorf("list the catalogs: %w", err)
@@ -78,6 +80,13 @@ func LoadFS(fsys fs.FS, dir string) (*Catalogs, error) {
 			errs = append(errs, fmt.Errorf("the %s catalog has no _meta.name", tag))
 			continue
 		}
+		var tree map[string]any
+		if err := json.Unmarshal(body, &tree); err != nil {
+			errs = append(errs, fmt.Errorf("parse the %s catalog: %w", tag, err))
+			continue
+		}
+		c.texts[tag] = map[string]string{}
+		flatten("", tree, c.texts[tag])
 		c.files[tag] = body
 		c.languages = append(c.languages, Language{Tag: tag, Name: file.Meta.Name, EnglishName: file.Meta.EnglishName})
 	}

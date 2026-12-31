@@ -216,7 +216,7 @@ func TestCheckOnAnEmptyChannelIsNotAnError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Check on an empty channel: %v", err)
 	}
-	if v.State != localui.UpdateStateUpToDate || !strings.Contains(v.Message, "nothing has been published") {
+	if v.State != localui.UpdateStateUpToDate || v.Message.Key != "updates.state.nothingPublished" {
 		t.Fatalf("state %q, message %q", v.State, v.Message)
 	}
 }
@@ -357,7 +357,7 @@ func TestALocalBuildNeverInstalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.CanInstall || !strings.Contains(v.CannotInstall, "development build") {
+	if v.CanInstall || v.CannotInstall.Key != "errors.update.development" {
 		t.Fatalf("CanInstall %v, CannotInstall %q", v.CanInstall, v.CannotInstall)
 	}
 	if _, err := h.m.Install(context.Background(), localui.InstallRequest{}); !isStatus(err, http.StatusConflict) {
@@ -373,7 +373,7 @@ func TestInstallNeedsAnApplierThatIsReady(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.CanInstall || v.CannotInstall != "the app folder is read-only" {
+	if v.CanInstall || !strings.Contains(english(t, v.CannotInstall), "the app folder is read-only") {
 		t.Fatalf("CanInstall %v, CannotInstall %q", v.CanInstall, v.CannotInstall)
 	}
 	if _, err := h.m.Install(context.Background(), localui.InstallRequest{}); err == nil {

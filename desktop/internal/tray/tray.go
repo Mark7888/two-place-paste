@@ -27,10 +27,11 @@ package tray
 import (
 	"context"
 	"log/slog"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // Options configures the tray.
@@ -73,8 +74,10 @@ type Options struct {
 
 	// Err, when set, is a startup failure to display instead of the ordinary
 	// menu — a taken port, most often. The tray still runs: an error the user
-	// cannot see is an error they cannot fix.
-	Err error
+	// cannot see is an error they cannot fix. Err is for the log, and Problem
+	// is what the menu says.
+	Err     error
+	Problem i18n.Text
 }
 
 // Status is what the icon shows.
@@ -132,32 +135,32 @@ func (s Status) transferring() bool {
 }
 
 // label is the status in the words the tooltip and the menu use.
-func (s Status) label() string {
+func (s Status) label() i18n.Text {
 	switch s {
 	case StatusConnecting:
-		return "Connecting…"
+		return i18n.T("tray.status.connecting")
 	case StatusConnected:
-		return "Connected"
+		return i18n.T("tray.status.connected")
 	case StatusUploading:
-		return "Uploading…"
+		return i18n.T("tray.status.uploading")
 	case StatusDownloading:
-		return "Downloading…"
+		return i18n.T("tray.status.downloading")
 	case StatusSyncing:
-		return "Uploading and downloading…"
+		return i18n.T("tray.status.syncing")
 	case StatusDisconnected:
-		return "Disconnected — retrying"
+		return i18n.T("tray.status.disconnected")
 	case StatusUnpaired:
-		return "Not paired — open the app to set up"
+		return i18n.T("tray.status.unpaired")
 	case StatusFailed:
-		return "Not running"
+		return i18n.T("tray.status.failed")
 	case StatusSkippedUpload:
-		return "Your last copy was not uploaded automatically — open the app"
+		return i18n.T("tray.status.skippedUpload")
 	case StatusSkippedDownload:
-		return "A new entry was not downloaded automatically — open the app"
+		return i18n.T("tray.status.skippedDownload")
 	case StatusPaused:
-		return "Auto-sync paused"
+		return i18n.T("tray.status.paused")
 	}
-	return ""
+	return i18n.Text{}
 }
 
 // Direction is the way a sync the user chose goes.
@@ -202,15 +205,6 @@ const minSyncShown = 700 * time.Millisecond
 // items would only be clutter.
 const choiceTTL = 5 * time.Minute
 
-// The words of the protected entry question, shared by every platform's
-// notification and the menu.
-const (
-	sensitiveTitle  = "This is a protected entry"
-	sensitivePrompt = "Push it to your other devices anyway?"
-	pushAnywayLabel = "Push anyway"
-	pushMenuLabel   = "Push protected entry anyway"
-)
-
 // sensitiveTTL is how long "push anyway?" stays answerable from the tray: the
 // service's plan lives this long, and an answer after it would only be asked
 // again.
@@ -221,6 +215,7 @@ const sensitiveTTL = 2 * time.Minute
 // exist, and shows when it does.
 type Tray struct {
 	logger  *slog.Logger
+	texts   *i18n.Catalogs
 	now     func() time.Time
 	minSync time.Duration
 
@@ -234,6 +229,11 @@ type Tray struct {
 	// group is the group's display name, which the tooltip leads with. It
 	// is read by paint, which always runs with mu held.
 	group string
+
+	// lang is the language the tray speaks, and relabel words the menu
+	// items and notification buttons that do not change otherwise.
+	lang    string
+	relabel func()
 
 	onDirection  func(Direction)
 	revealChoice func(bool) // shows or hides the menu's direction items
@@ -260,12 +260,13 @@ type Tray struct {
 	gone atomic.Bool
 }
 
-// New returns a tray that has not been shown yet.
-func New(logger *slog.Logger) *Tray {
+// New returns a tray that has not been shown yet. It speaks English until
+// SetLanguage.
+func New(logger *slog.Logger, texts *i18n.Catalogs) *Tray {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Tray{logger: logger, now: time.Now, minSync: minSyncShown}
+	return &Tray{logger: logger, texts: texts, lang: i18n.English, now: time.Now, minSync: minSyncShown}
 }
 
 // Run shows the tray and blocks until the user quits or ctx is done.
@@ -344,15 +345,65 @@ func (t *Tray) SetGroupName(name string) {
 	}
 }
 
+// SetLanguage changes the language of the menu, the tooltip and the
+// notifications, also while they are shown.
+func (t *Tray) SetLanguage(tag string) {
+	t.mu.Lock()
+	if tag == t.lang {
+		t.mu.Unlock()
+		return
+	}
+	t.lang = tag
+	if t.paint != nil {
+		t.paint(t.shown)
+	}
+	pause, showPause, relabel := t.pause, t.revealPause, t.relabel
+	t.mu.Unlock()
+	if showPause != nil {
+		showPause(pause)
+	}
+	if relabel != nil {
+		relabel()
+	}
+}
+
+// say words a text in the tray's language.
+func (t *Tray) say(text i18n.Text) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.sayLocked(text)
+}
+
+func (t *Tray) sayLocked(text i18n.Text) string { return t.texts.Render(t.lang, text) }
+
+// setRelabel is the platform handing over what words its fixed menu items, and
+// words them now. Like every menu item, they are left alone once the event
+// loop has ended.
+func (t *Tray) setRelabel(relabel func()) {
+	// One at a time, so the last language set is the one that stays.
+	var one sync.Mutex
+	guarded := func() {
+		one.Lock()
+		defer one.Unlock()
+		if !t.gone.Load() {
+			relabel()
+		}
+	}
+	t.mu.Lock()
+	t.relabel = guarded
+	t.mu.Unlock()
+	guarded()
+}
+
 // title is the tooltip and, where a platform shows one, the menu title.
 const title = "TwoPlacePaste"
 
 // tooltipLocked is the tooltip for one status. The caller holds mu.
 func (t *Tray) tooltipLocked(s Status) string {
 	if t.group == "" {
-		return title + " — " + s.label()
+		return title + " — " + t.sayLocked(s.label())
 	}
-	return title + " — " + t.group + " — " + s.label()
+	return title + " — " + t.group + " — " + t.sayLocked(s.label())
 }
 
 // attach is the platform saying the icon now exists: from here on, a status
@@ -382,7 +433,8 @@ func (t *Tray) AskDirection() {
 	if reveal != nil {
 		reveal(true)
 	}
-	if err := postPrompt(); err != nil {
+	if err := postPrompt(t.say(i18n.T("tray.choose.title")), t.say(i18n.T("tray.choose.body")),
+		t.say(i18n.T("tray.upload")), t.say(i18n.T("tray.download"))); err != nil {
 		// The menu items are the fallback, so this is not the end of it.
 		t.logger.Warn("could not show the sync direction notification; the tray menu offers the choice",
 			"error", err)
@@ -391,8 +443,8 @@ func (t *Tray) AskDirection() {
 
 // Notify shows a notification with no buttons. It is for the outcome of
 // something the user did from the tray, which has no other way to answer.
-func (t *Tray) Notify(title, body string) {
-	if err := postText(title, body); err != nil {
+func (t *Tray) Notify(title, body i18n.Text) {
+	if err := postText(t.say(title), t.say(body)); err != nil {
 		t.logger.Warn("could not show a notification", "error", err)
 	}
 }
@@ -424,7 +476,7 @@ func (t *Tray) chooseAction(action string) {
 // notifications are off. reason is what made it protected, in the user's
 // words; planID is what the answer hands to Options.PushSensitive. Neither
 // is logged: a filter's label is the user's own text.
-func (t *Tray) AskSensitive(planID, reason string) {
+func (t *Tray) AskSensitive(planID string, reason i18n.Text) {
 	t.mu.Lock()
 	t.pushPlan = planID
 	reveal := t.revealPush
@@ -436,18 +488,19 @@ func (t *Tray) AskSensitive(planID, reason string) {
 	if reveal != nil {
 		reveal(true)
 	}
-	if err := postSensitive(sensitiveBody(reason)); err != nil {
+	if err := postSensitive(t.say(i18n.T("tray.sensitive.title")), t.say(sensitiveBody(reason)),
+		t.say(i18n.T("tray.sensitive.push"))); err != nil {
 		t.logger.Warn("could not show the protected entry notification; the tray menu offers the choice",
 			"error", err)
 	}
 }
 
 // sensitiveBody is the notification's text for a reason.
-func sensitiveBody(reason string) string {
-	if reason == "" {
-		return sensitivePrompt
+func sensitiveBody(reason i18n.Text) i18n.Text {
+	if reason.IsZero() {
+		return i18n.T("tray.sensitive.body")
 	}
-	return strings.TrimSuffix(reason, ".") + ". " + sensitivePrompt
+	return i18n.T("tray.sensitive.bodyReason").With("reason", reason)
 }
 
 // pushAnyway is the user answering AskSensitive, from either place it asked.
@@ -490,11 +543,11 @@ type PauseState struct {
 }
 
 // pauseMenuTitle is the pause item's text: the action it takes now.
-func pauseMenuTitle(p PauseState) string {
+func pauseMenuTitle(p PauseState) i18n.Text {
 	if p.Paused {
-		return "Resume auto-sync (paused until " + p.Until.Local().Format("15:04") + ")"
+		return i18n.T("tray.resume").With("until", p.Until)
 	}
-	return "Pause auto-sync for 5 minutes"
+	return i18n.T("tray.pause")
 }
 
 // SetPause tells the tray whether auto-sync is paused. The icon follows from

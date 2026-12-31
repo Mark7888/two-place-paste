@@ -155,9 +155,15 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("key store opened", "backend", string(store.Backend()))
 
+	// A translation that cannot be read is left out, not a reason to stop.
+	catalogs, err := i18n.Load()
+	if err != nil {
+		logger.Warn("some languages are unavailable", "error", err)
+	}
+
 	// The tray exists before the service, which tells it what to show from
 	// its first connection on; it is shown last, on the main goroutine.
-	tr := tray.New(logger)
+	tr := tray.New(logger, catalogs)
 
 	// The updater exists before the service: the service hands it every
 	// settings change, and it tells the service's UI streams when its own
@@ -183,12 +189,6 @@ func run(logger *slog.Logger) error {
 	}
 	updater.SetPreferences(settings)
 
-	// A translation that cannot be read is left out, not a reason to stop.
-	catalogs, err := i18n.Load()
-	if err != nil {
-		logger.Warn("some languages are unavailable", "error", err)
-	}
-
 	svc, err = service.New(service.Options{
 		Clipboard:       clipboard.New(),
 		Autostart:       autostart.New(),
@@ -201,6 +201,7 @@ func run(logger *slog.Logger) error {
 		WatchPaused:     power.ScreenLocked,
 		Updates:         updater,
 		OnActivity: func(a service.Activity) {
+			tr.SetLanguage(a.Language)
 			tr.SetGroupName(a.GroupName)
 			tr.SetPause(tray.PauseState{Paused: a.Paused, Until: a.PausedUntil, Available: a.AutoSync})
 			tr.SetStatus(trayStatus(a))
@@ -222,6 +223,9 @@ func run(logger *slog.Logger) error {
 	}
 	defer closeClient(logger, client, shutdownTimeout)
 	svc.Attach(service.NewRelay(client))
+	// The first activity comes with the first change, and the menu is worded
+	// before that.
+	tr.SetLanguage(svc.Activity().Language)
 
 	instanceKey, err := localui.NewToken()
 	if err != nil {
@@ -250,6 +254,7 @@ func run(logger *slog.Logger) error {
 			"error", listenErr, "port", settings.ListenPort(), "settings", settingsPath)
 		tr.Run(ctx, tray.Options{
 			Err:          fmt.Errorf("port %d: %w", settings.ListenPort(), listenErr),
+			Problem:      startProblem(settings.ListenPort(), listenErr),
 			SettingsPath: settingsPath,
 			Quit:         stop,
 		})
@@ -443,31 +448,31 @@ func runTraySync(ctx context.Context, svc *service.Service, tr *tray.Tray, req l
 		return
 	case err != nil:
 		logger.Warn("sync from the tray failed", "error", err)
-		tr.Notify("Sync failed", userMessage(err))
+		tr.Notify(i18n.T("tray.syncFailed"), syncFailure(err))
 		return
 	}
 	logger.Info("sync from the tray", "direction", string(res.Direction), "changed", res.Changed)
-	if !res.Changed && res.Message != "" {
-		tr.Notify("Nothing to sync", sentence(res.Message))
+	if !res.Changed && !res.Message.IsZero() {
+		tr.Notify(i18n.T("tray.nothingToSync"), res.Message)
 	}
 }
 
-// userMessage is the part of a sync failure written for a person: the
+// syncFailure is the part of a sync failure written for a person: the
 // service's own words when it chose them, and a generic line otherwise.
-func userMessage(err error) string {
+func syncFailure(err error) i18n.Text {
 	var se *localui.StatusError
-	if errors.As(err, &se) && se.Message != "" {
-		return sentence(se.Message)
+	if errors.As(err, &se) {
+		return se.Text
 	}
-	return "The sync could not be completed. Open TwoPlacePaste for details."
+	return i18n.T("tray.syncFailedBody")
 }
 
-// sentence capitalises the service's lower-case messages for a notification.
-func sentence(msg string) string {
-	if msg == "" {
-		return msg
+// startProblem is why the localhost UI could not start, for the tray's menu.
+func startProblem(port int, err error) i18n.Text {
+	if errors.Is(err, localui.ErrPortInUse) {
+		return i18n.T("tray.portInUse").With("port", port)
 	}
-	return strings.ToUpper(msg[:1]) + msg[1:]
+	return i18n.T("tray.portFailed").With("port", port).With("detail", err.Error())
 }
 
 // trayStatus is the service's state as the one icon the tray shows.

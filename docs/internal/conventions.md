@@ -195,6 +195,10 @@ refactor:
   `docs/internal/plans/localization.md`. Never build a sentence from
   pieces: word order differs between languages. Never show the relay's own
   message; map its code to a text of ours.
+- The desktop's Go code does not write such texts either: it names one with
+  `i18n.T("skipped.upload").With("size", n)`, and the UI or the tray words it.
+  Errors carry one through `localui.Fail` or `i18n.Errorf`. A test checks every
+  key named in Go against the catalog.
 - `src/core` runs on Hermes, and Jest runs it on Node. Where the two disagree,
   Node is the one that lies: the tests pass and the app does not. Do not use a
   global that React Native only half-provides — `URL` and `URLSearchParams` are

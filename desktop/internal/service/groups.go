@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/pkg/tppclient"
 )
@@ -47,7 +48,7 @@ func (s *Service) SwitchGroup(ctx context.Context, ref string) (localui.GroupsVi
 		// The core put the outgoing group back; it is offline, as after any
 		// stop, so it is connected again before the error is reported.
 		s.reconnect(ctx, relay)
-		return localui.GroupsView{}, groupError("switch groups", err)
+		return localui.GroupsView{}, groupError(i18n.T("errors.failed.switchGroups"), err)
 	}
 	s.resetGroupState()
 	s.mu.Lock()
@@ -61,7 +62,7 @@ func (s *Service) SwitchGroup(ctx context.Context, ref string) (localui.GroupsVi
 
 	s.activityChanged()
 	s.logger.InfoContext(ctx, "switched to another group", "group", relay.ActiveRef())
-	s.hub.publish(localui.Event{Kind: localui.EventDisconnected, Message: "switching groups"})
+	s.hub.publish(localui.Event{Kind: localui.EventDisconnected})
 	s.hub.publish(localui.Event{Kind: localui.EventGroups})
 	s.reconnect(ctx, relay)
 	return s.groupsView(relay), nil
@@ -78,13 +79,13 @@ func (s *Service) AddGroup(ctx context.Context) (localui.GroupsView, error) {
 	s.replaceOffer(nil, nil)
 	if err := relay.ParkActive(); err != nil {
 		s.reconnect(ctx, relay)
-		return localui.GroupsView{}, groupError("set the group aside", err)
+		return localui.GroupsView{}, groupError(i18n.T("errors.failed.setAside"), err)
 	}
 	s.resetGroupState()
 
 	s.activityChanged()
 	s.logger.InfoContext(ctx, "set the active group aside to add another")
-	s.hub.publish(localui.Event{Kind: localui.EventDisconnected, Message: "ready to add a group"})
+	s.hub.publish(localui.Event{Kind: localui.EventDisconnected})
 	s.hub.publish(localui.Event{Kind: localui.EventGroups})
 	return s.groupsView(relay), nil
 }
@@ -97,7 +98,7 @@ func (s *Service) RemoveGroup(ctx context.Context, ref string) (localui.GroupsVi
 		return localui.GroupsView{}, err
 	}
 	if err := relay.RemoveParked(ref); err != nil {
-		return localui.GroupsView{}, groupError("remove the group", err)
+		return localui.GroupsView{}, groupError(i18n.T("errors.failed.removeGroup"), err)
 	}
 	s.logger.InfoContext(ctx, "removed a parked group", "group", ref)
 	s.hub.publish(localui.Event{Kind: localui.EventGroups})
@@ -112,11 +113,10 @@ func (s *Service) groupRelay() (Relay, error) {
 	relay, on := s.relay, s.settings.MultiGroup
 	s.mu.Unlock()
 	if relay == nil {
-		return nil, localui.Errorf(http.StatusServiceUnavailable, nil, "the service is still starting")
+		return nil, localui.Fail(http.StatusServiceUnavailable, nil, i18n.T("errors.starting"))
 	}
 	if !on {
-		return nil, localui.Errorf(http.StatusConflict, nil,
-			"turn on “Keep several groups” in Settings to use more than one group")
+		return nil, localui.Fail(http.StatusConflict, nil, i18n.T("errors.groups.off"))
 	}
 	return relay, nil
 }
@@ -155,17 +155,17 @@ func (s *Service) groupsView(relay Relay) localui.GroupsView {
 	return view
 }
 
-// groupError turns a core error into what the Groups tab shows.
-func groupError(op string, err error) error {
+// groupError turns a core error into what the Groups tab shows: failed, when
+// the error is not one with words of its own.
+func groupError(failed i18n.Text, err error) error {
 	switch {
 	case errors.Is(err, tppclient.ErrUnknownGroup):
-		return localui.Errorf(http.StatusNotFound, err, "that group is no longer on this device")
+		return localui.Fail(http.StatusNotFound, err, i18n.T("errors.groups.unknown"))
 	case errors.Is(err, tppclient.ErrParkedUnreadable):
-		return localui.Errorf(http.StatusConflict, err,
-			"the other groups were saved by a newer version of TwoPlacePaste; update it to use them")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.groups.newerVersion"))
 	case errors.Is(err, tppclient.ErrClosed):
-		return localui.Errorf(http.StatusServiceUnavailable, err, "TwoPlacePaste is shutting down")
+		return localui.Fail(http.StatusServiceUnavailable, err, i18n.T("errors.shuttingDown"))
 	default:
-		return localui.Errorf(http.StatusInternalServerError, err, "could not %s", op)
+		return localui.Fail(http.StatusInternalServerError, err, failed)
 	}
 }

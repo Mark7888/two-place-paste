@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/config"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 )
 
@@ -111,7 +112,7 @@ type resolvingPreferences struct {
 
 func (r *resolvingPreferences) ResolveCommit(_ context.Context, hash string) (string, error) {
 	if !strings.HasPrefix(r.full, hash) {
-		return "", localui.Errorf(400, nil, "no commit %s", hash)
+		return "", localui.Fail(400, nil, i18n.T("errors.update.noSuchCommit").With("commit", hash))
 	}
 	return r.full, nil
 }

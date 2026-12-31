@@ -5,8 +5,11 @@ package tray
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"fyne.io/systray"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // reveal opens the settings file's location, which is what the bind-failure
@@ -19,13 +22,66 @@ func reveal(ctx context.Context, path string) error {
 	return launch(ctx, path)
 }
 
-// The words of the direction prompt, shared by the notification and the menu.
-const (
-	promptTitle   = "Which way should this sync go?"
-	promptBody    = "TwoPlacePaste has not seen this clipboard change, so it cannot tell which side is newer."
-	uploadLabel   = "Upload this clipboard"
-	downloadLabel = "Download the latest"
-)
+// menuItem is a menu item whose words follow the tray's language.
+//
+// Wording an item that is hidden would bring it back on Windows, where hiding
+// takes it out of the menu and setting its title puts it in again. So a
+// hidden one is left alone, and worded when it is shown.
+type menuItem struct {
+	*systray.MenuItem
+
+	mu     sync.Mutex
+	title  i18n.Text // an empty one is left alone
+	why    i18n.Text // the tooltip; the same
+	hidden bool
+}
+
+// addItem adds a menu item to items. wordItems gives it its words.
+func addItem(items *[]*menuItem, title, why i18n.Text) *menuItem {
+	item := &menuItem{MenuItem: systray.AddMenuItem("", ""), title: title, why: why}
+	*items = append(*items, item)
+	return item
+}
+
+// word puts the item's texts on it, in the language say speaks.
+func (m *menuItem) word(say func(i18n.Text) string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.hidden {
+		m.wordLocked(say)
+	}
+}
+
+func (m *menuItem) wordLocked(say func(i18n.Text) string) {
+	if !m.title.IsZero() {
+		m.SetTitle(say(m.title))
+	}
+	if !m.why.IsZero() {
+		m.SetTooltip(say(m.why))
+	}
+}
+
+// reveal shows the item, worded, or hides it.
+func (m *menuItem) reveal(show bool, say func(i18n.Text) string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hidden = !show
+	if show {
+		m.wordLocked(say)
+		m.Show()
+		return
+	}
+	m.Hide()
+}
+
+// wordItems words the menu, and the notifications' buttons with it.
+func (t *Tray) wordItems(items []*menuItem) {
+	for _, item := range items {
+		item.word(t.say)
+	}
+	labelNotifications(t.say(i18n.T("tray.upload")), t.say(i18n.T("tray.download")),
+		t.say(i18n.T("tray.sensitive.push")))
+}
 
 // repaint draws the current status again, for a platform whose glyph depends
 // on something other than the status — the Windows taskbar theme.
@@ -70,7 +126,7 @@ func (t *Tray) paintStatus(statusItem *systray.MenuItem) func(Status) {
 		setIcon(s)
 		systray.SetTooltip(t.tooltipLocked(s))
 		if statusItem != nil {
-			statusItem.SetTitle(s.label())
+			statusItem.SetTitle(t.sayLocked(s.label()))
 		}
 	}
 }
@@ -79,46 +135,39 @@ func runMenu(ctx context.Context, t *Tray, opts Options) {
 	statusItem := systray.AddMenuItem("", "")
 	statusItem.Disable()
 	systray.AddSeparator()
-	syncItem := systray.AddMenuItem("Sync now", "Sync the clipboard with the group")
+	var items []*menuItem
+	syncItem := addItem(&items, i18n.T("tray.syncNow"), i18n.T("tray.syncNowWhy"))
 	// The direction items stay hidden until a sync has had to ask.
-	uploadItem := systray.AddMenuItem(uploadLabel, "Send this machine's clipboard to the group")
-	downloadItem := systray.AddMenuItem(downloadLabel, "Put the group's latest entry on this clipboard")
-	uploadItem.Hide()
-	downloadItem.Hide()
+	uploadItem := addItem(&items, i18n.T("tray.upload"), i18n.T("tray.uploadWhy"))
+	downloadItem := addItem(&items, i18n.T("tray.download"), i18n.T("tray.downloadWhy"))
+	uploadItem.reveal(false, t.say)
+	downloadItem.reveal(false, t.say)
 	// Hidden until an upload from the tray has had to ask about a
 	// protected entry.
-	pushItem := systray.AddMenuItem(pushMenuLabel, "Upload the protected clipboard to the group anyway")
-	pushItem.Hide()
-	pauseItem := systray.AddMenuItem(pauseMenuTitle(PauseState{}), "Hold automatic uploads and downloads for a few minutes")
+	pushItem := addItem(&items, i18n.T("tray.push"), i18n.T("tray.pushWhy"))
+	pushItem.reveal(false, t.say)
+	pauseItem := addItem(&items, i18n.Text{}, i18n.T("tray.pauseWhy"))
 	if opts.TogglePause == nil {
-		pauseItem.Hide()
+		pauseItem.reveal(false, t.say)
 	}
-	openItem := systray.AddMenuItem("Open TwoPlacePaste", "Open the app in your browser")
-	updateItem := systray.AddMenuItem("Check for updates…", "Check the update channel for a newer build")
+	openItem := addItem(&items, i18n.T("tray.open"), i18n.T("tray.openWhy"))
+	updateItem := addItem(&items, i18n.T("tray.checkForUpdates"), i18n.T("tray.checkForUpdatesWhy"))
 	if opts.CheckUpdates == nil {
-		updateItem.Hide()
+		updateItem.reveal(false, t.say)
 	}
 	systray.AddSeparator()
-	quitItem := systray.AddMenuItem("Quit", "Stop the service")
+	quitItem := addItem(&items, i18n.T("tray.quit"), i18n.T("tray.quitWhy"))
 
+	t.setRelabel(func() { t.wordItems(items) })
 	t.setChoiceItems(func(show bool) {
-		if show {
-			uploadItem.Show()
-			downloadItem.Show()
-			return
-		}
-		uploadItem.Hide()
-		downloadItem.Hide()
+		uploadItem.reveal(show, t.say)
+		downloadItem.reveal(show, t.say)
 	})
 	t.setPushItem(func(show bool) {
-		if show {
-			pushItem.Show()
-			return
-		}
-		pushItem.Hide()
+		pushItem.reveal(show, t.say)
 	})
 	t.setPauseItem(func(p PauseState) {
-		pauseItem.SetTitle(pauseMenuTitle(p))
+		pauseItem.SetTitle(t.say(pauseMenuTitle(p)))
 		if p.Paused || p.Available {
 			pauseItem.Enable()
 		} else {
@@ -178,13 +227,14 @@ func runMenu(ctx context.Context, t *Tray, opts Options) {
 // that fixes it.
 func runErrorMenu(ctx context.Context, t *Tray, opts Options) {
 	t.attach(t.paintStatus(nil))
-	problem := systray.AddMenuItem("TwoPlacePaste could not start", opts.Err.Error())
-	problem.Disable()
-	reason := systray.AddMenuItem(opts.Err.Error(), opts.Err.Error())
-	reason.Disable()
-	settingsItem := systray.AddMenuItem("Open the settings file…", opts.SettingsPath)
+	var items []*menuItem
+	addItem(&items, i18n.T("tray.notStarted"), opts.Problem).Disable()
+	addItem(&items, opts.Problem, opts.Problem).Disable()
+	settingsItem := addItem(&items, i18n.T("tray.openSettingsFile"), i18n.Text{})
+	settingsItem.SetTooltip(opts.SettingsPath)
 	systray.AddSeparator()
-	quitItem := systray.AddMenuItem("Quit", "Stop the service")
+	quitItem := addItem(&items, i18n.T("tray.quit"), i18n.T("tray.quitWhy"))
+	t.setRelabel(func() { t.wordItems(items) })
 
 	go func() {
 		for {

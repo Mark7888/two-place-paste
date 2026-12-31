@@ -74,7 +74,7 @@ func TestHistoryShowsTypesAndGatesPreviews(t *testing.T) {
 			t.Errorf("%s: kind %q render %q previewable %v, want %q %q %v",
 				tt.id, got.Kind, got.Render, got.Previewable, tt.kind, tt.render, tt.previewable)
 		}
-		if !got.Previewable && got.NoPreview == "" {
+		if !got.Previewable && got.NoPreview.IsZero() {
 			t.Errorf("%s: no preview, and no reason given", tt.id)
 		}
 	}
@@ -114,7 +114,7 @@ func TestEntryPreviewOfFiles(t *testing.T) {
 			item: tppclient.Item{ContentType: clipboard.TypeOctetStream, Filename: "notes.md", Body: []byte("\ufeff# Notes")},
 			check: func(t *testing.T, v localui.EntryPreview) {
 				t.Helper()
-				if v.Kind != "file" || v.Render != "text" || v.Format != "Markdown" || v.Text != "# Notes" || v.Truncated {
+				if v.Kind != "file" || v.Render != "text" || v.Format.Key != "formats.markdown" || v.Text != "# Notes" || v.Truncated {
 					t.Errorf("EntryPreview() = %+v, want the file's text without its BOM", v)
 				}
 			},
@@ -177,7 +177,7 @@ func TestEntryPreviewOfFiles(t *testing.T) {
 			item: tppclient.Item{ContentType: clipboard.TypeOctetStream, Filename: "song.mp3", Body: []byte("ID3\x04")},
 			check: func(t *testing.T, v localui.EntryPreview) {
 				t.Helper()
-				if v.Kind != "file" || v.Render != "audio" || v.Format != "MP3 audio" || v.Text != "" || v.ImageDataURL != "" {
+				if v.Kind != "file" || v.Render != "audio" || v.Format.Key != "formats.mp3" || v.Text != "" || v.ImageDataURL != "" {
 					t.Errorf("EntryPreview() = %+v, want an audio description and no body", v)
 				}
 			},

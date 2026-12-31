@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type EntryPreview, type EntryView, type ServiceEvent } from "../api";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { bytes, relative, useNow, when } from "../format";
+import { renderText } from "../text";
 import { Icon } from "../components/Icon";
 import { PreviewBody, entryIcon } from "../preview";
 
@@ -109,7 +110,7 @@ export function HistoryPanel({
     setNotice("");
     try {
       const res = await api.copyEntry(id);
-      setNotice(res.message);
+      setNotice(renderText(res.message));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -231,7 +232,7 @@ export function HistoryPanel({
                           {expanded ? t("common.hide") : t("common.preview")}
                         </button>
                       ) : readable ? (
-                        <span className="muted small" title={e.no_preview}>
+                        <span className="muted small" title={renderText(e.no_preview)}>
                           {t("history.noPreview")}
                         </span>
                       ) : null}

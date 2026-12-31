@@ -8,17 +8,17 @@ package clipboard
 // signal. The tables are plain data and the decisions pure functions so that
 // they are tested on every OS, not just the one whose clipboard holds them.
 
-// The reasons Content.Concealed carries. They are shown to the user, so they
-// are sentences, and they say nothing about the content.
+// The reasons Content.Concealed carries: keys of the texts the user is shown,
+// which say nothing about the content.
 const (
 	// ReasonConcealed is a copy its application marked private: a password
 	// manager's, most often.
-	ReasonConcealed = "Marked private by the app that copied it"
+	ReasonConcealed = "sensitive.concealed"
 
 	// ReasonTransient is a copy its application marked as temporary or
 	// generated (macOS): it asked clipboard tools not to keep it, and
 	// uploading it to a relay is keeping it.
-	ReasonTransient = "Marked temporary by the app that copied it"
+	ReasonTransient = "sensitive.transient"
 )
 
 // Windows registered clipboard formats with which an application marks its

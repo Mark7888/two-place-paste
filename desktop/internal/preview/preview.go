@@ -40,7 +40,7 @@ func (r Render) Streamed() bool { return r == RenderAudio || r == RenderVideo }
 
 // Format is one previewable format.
 type Format struct {
-	// Name is what the UI calls it: "PNG image", "MP3 audio".
+	// Name is the key of what the UI calls it: "PNG image", "MP3 audio".
 	Name string
 	// MIME is the media type the bytes are rendered as.
 	MIME string
@@ -70,37 +70,37 @@ const sniffLen = 8 << 10
 var formats = []Format{
 	// Images. The UI draws these with <img>, which never runs a script, and
 	// that is what makes SVG safe to include.
-	{Name: "PNG image", MIME: "image/png", Render: RenderImage, exts: []string{".png", ".apng"}, types: []string{"image/png", "image/apng"}, sniff: prefix("\x89PNG\r\n\x1a\n")},
-	{Name: "JPEG image", MIME: "image/jpeg", Render: RenderImage, exts: []string{".jpg", ".jpeg", ".jpe", ".jfif"}, types: []string{"image/jpeg"}, sniff: prefix("\xff\xd8\xff")},
-	{Name: "GIF image", MIME: "image/gif", Render: RenderImage, exts: []string{".gif"}, types: []string{"image/gif"}, sniff: anyPrefix("GIF87a", "GIF89a")},
-	{Name: "WebP image", MIME: "image/webp", Render: RenderImage, exts: []string{".webp"}, types: []string{"image/webp"}, sniff: riff("WEBP")},
-	{Name: "BMP image", MIME: "image/bmp", Render: RenderImage, exts: []string{".bmp"}, types: []string{"image/bmp"}, sniff: prefix("BM")},
-	{Name: "Icon", MIME: "image/x-icon", Render: RenderImage, exts: []string{".ico"}, types: []string{"image/x-icon", "image/vnd.microsoft.icon"}, sniff: prefix("\x00\x00\x01\x00")},
-	{Name: "AVIF image", MIME: "image/avif", Render: RenderImage, exts: []string{".avif"}, types: []string{"image/avif"}, sniff: ftypBrand("avif", "avis")},
-	{Name: "SVG image", MIME: "image/svg+xml", Render: RenderImage, exts: []string{".svg"}, types: []string{"image/svg+xml"}, sniff: isSVG},
+	{Name: "formats.png", MIME: "image/png", Render: RenderImage, exts: []string{".png", ".apng"}, types: []string{"image/png", "image/apng"}, sniff: prefix("\x89PNG\r\n\x1a\n")},
+	{Name: "formats.jpeg", MIME: "image/jpeg", Render: RenderImage, exts: []string{".jpg", ".jpeg", ".jpe", ".jfif"}, types: []string{"image/jpeg"}, sniff: prefix("\xff\xd8\xff")},
+	{Name: "formats.gif", MIME: "image/gif", Render: RenderImage, exts: []string{".gif"}, types: []string{"image/gif"}, sniff: anyPrefix("GIF87a", "GIF89a")},
+	{Name: "formats.webp", MIME: "image/webp", Render: RenderImage, exts: []string{".webp"}, types: []string{"image/webp"}, sniff: riff("WEBP")},
+	{Name: "formats.bmp", MIME: "image/bmp", Render: RenderImage, exts: []string{".bmp"}, types: []string{"image/bmp"}, sniff: prefix("BM")},
+	{Name: "formats.icon", MIME: "image/x-icon", Render: RenderImage, exts: []string{".ico"}, types: []string{"image/x-icon", "image/vnd.microsoft.icon"}, sniff: prefix("\x00\x00\x01\x00")},
+	{Name: "formats.avif", MIME: "image/avif", Render: RenderImage, exts: []string{".avif"}, types: []string{"image/avif"}, sniff: ftypBrand("avif", "avis")},
+	{Name: "formats.svg", MIME: "image/svg+xml", Render: RenderImage, exts: []string{".svg"}, types: []string{"image/svg+xml"}, sniff: isSVG},
 
 	// Audio. The browser decodes it; support for a codec is the browser's,
 	// and the UI says so when it cannot play one.
-	{Name: "MP3 audio", MIME: "audio/mpeg", Render: RenderAudio, exts: []string{".mp3"}, types: []string{"audio/mpeg", "audio/mp3"}, sniff: isMP3},
-	{Name: "WAV audio", MIME: "audio/wav", Render: RenderAudio, exts: []string{".wav"}, types: []string{"audio/wav", "audio/x-wav", "audio/wave"}, sniff: riff("WAVE")},
-	{Name: "Ogg audio", MIME: "audio/ogg", Render: RenderAudio, exts: []string{".ogg", ".oga", ".opus"}, types: []string{"audio/ogg", "audio/opus"}, sniff: prefix("OggS")},
-	{Name: "FLAC audio", MIME: "audio/flac", Render: RenderAudio, exts: []string{".flac"}, types: []string{"audio/flac", "audio/x-flac"}, sniff: anyPrefix("fLaC", "ID3")},
-	{Name: "AAC audio", MIME: "audio/mp4", Render: RenderAudio, exts: []string{".m4a"}, types: []string{"audio/mp4", "audio/x-m4a"}, sniff: isISOBMFF},
-	{Name: "AAC audio", MIME: "audio/aac", Render: RenderAudio, exts: []string{".aac"}, types: []string{"audio/aac"}, sniff: isADTS},
+	{Name: "formats.mp3", MIME: "audio/mpeg", Render: RenderAudio, exts: []string{".mp3"}, types: []string{"audio/mpeg", "audio/mp3"}, sniff: isMP3},
+	{Name: "formats.wav", MIME: "audio/wav", Render: RenderAudio, exts: []string{".wav"}, types: []string{"audio/wav", "audio/x-wav", "audio/wave"}, sniff: riff("WAVE")},
+	{Name: "formats.ogg", MIME: "audio/ogg", Render: RenderAudio, exts: []string{".ogg", ".oga", ".opus"}, types: []string{"audio/ogg", "audio/opus"}, sniff: prefix("OggS")},
+	{Name: "formats.flac", MIME: "audio/flac", Render: RenderAudio, exts: []string{".flac"}, types: []string{"audio/flac", "audio/x-flac"}, sniff: anyPrefix("fLaC", "ID3")},
+	{Name: "formats.aac", MIME: "audio/mp4", Render: RenderAudio, exts: []string{".m4a"}, types: []string{"audio/mp4", "audio/x-m4a"}, sniff: isISOBMFF},
+	{Name: "formats.aac", MIME: "audio/aac", Render: RenderAudio, exts: []string{".aac"}, types: []string{"audio/aac"}, sniff: isADTS},
 
 	// Video.
-	{Name: "MP4 video", MIME: "video/mp4", Render: RenderVideo, exts: []string{".mp4", ".m4v"}, types: []string{"video/mp4"}, sniff: isISOBMFF},
-	{Name: "WebM video", MIME: "video/webm", Render: RenderVideo, exts: []string{".webm"}, types: []string{"video/webm"}, sniff: isWebM},
-	{Name: "QuickTime video", MIME: "video/quicktime", Render: RenderVideo, exts: []string{".mov"}, types: []string{"video/quicktime"}, sniff: isQuickTime},
+	{Name: "formats.mp4", MIME: "video/mp4", Render: RenderVideo, exts: []string{".mp4", ".m4v"}, types: []string{"video/mp4"}, sniff: isISOBMFF},
+	{Name: "formats.webm", MIME: "video/webm", Render: RenderVideo, exts: []string{".webm"}, types: []string{"video/webm"}, sniff: isWebM},
+	{Name: "formats.quicktime", MIME: "video/quicktime", Render: RenderVideo, exts: []string{".mov"}, types: []string{"video/quicktime"}, sniff: isQuickTime},
 
 	// Text. Shown as text, never rendered: an .html file is its source, not a
 	// page. The check is that it reads as UTF-8 and holds no NUL.
-	textFormat("Text", ".txt", ".text", ".log", ".csv", ".tsv", ".srt", ".vtt", ".diff", ".patch"),
-	textFormat("Markdown", ".md", ".markdown"),
-	textFormat("Data", ".json", ".jsonl", ".ndjson", ".xml", ".yaml", ".yml", ".toml"),
-	textFormat("Config", ".ini", ".cfg", ".conf", ".env", ".properties"),
-	textFormat("Web source", ".html", ".htm", ".css", ".scss", ".less"),
-	textFormat("Source code",
+	textFormat("formats.text", ".txt", ".text", ".log", ".csv", ".tsv", ".srt", ".vtt", ".diff", ".patch"),
+	textFormat("formats.markdown", ".md", ".markdown"),
+	textFormat("formats.data", ".json", ".jsonl", ".ndjson", ".xml", ".yaml", ".yml", ".toml"),
+	textFormat("formats.config", ".ini", ".cfg", ".conf", ".env", ".properties"),
+	textFormat("formats.web", ".html", ".htm", ".css", ".scss", ".less"),
+	textFormat("formats.source",
 		".go", ".py", ".rb", ".rs", ".java", ".kt", ".kts", ".scala", ".groovy", ".gradle",
 		".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".c", ".h", ".cc", ".cpp", ".hpp",
 		".cs", ".swift", ".m", ".php", ".pl", ".lua", ".r", ".dart", ".sql", ".proto",
@@ -113,7 +113,7 @@ func textFormat(name string, exts ...string) Format {
 
 // clipboardText is any text/* entry without a name — what a copy of text
 // from any application becomes.
-var clipboardText = Format{Name: "Text", MIME: "text/plain; charset=utf-8", Render: RenderText, sniff: isText}
+var clipboardText = Format{Name: "formats.text", MIME: "text/plain; charset=utf-8", Render: RenderText, sniff: isText}
 
 var byExt, byType = func() (map[string]Format, map[string]Format) {
 	exts, types := map[string]Format{}, map[string]Format{}

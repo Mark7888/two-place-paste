@@ -116,6 +116,13 @@ only, and blocks nothing. Run the matching local checks before pushing.
   (`t("sync.upload")`), never written in the code. Lint refuses it in
   `desktop/ui`, but cannot see a text put in a variable first. Android screens
   that still have English in the code move over in phase 4.
+- The desktop's Go code names a text and never writes one:
+  `i18n.T("skipped.upload").With("size", n)`, raw values, whole sentences.
+  Errors for the user are `localui.Fail(status, err, text)`, or
+  `i18n.Errorf(text, format, …)` deeper down; the English there is for the log.
+  Write the key out where `T` is called: `internal/i18n/keys_test.go` finds it
+  there and checks it, and its values, against `en.json`. The UI words these
+  with `renderText` (`desktop/ui/src/text.ts`).
 - Never build a sentence from pieces: one key per whole sentence, `{{name}}`
   for values, `_one` / `_other` for counts. Never show the relay's own message;
   map its code to a text of ours.

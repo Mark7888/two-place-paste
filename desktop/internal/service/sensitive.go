@@ -10,6 +10,7 @@ import (
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/clipboard"
 	"github.com/Mark7888/two-place-paste/desktop/internal/config"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/desktop/internal/sensitive"
 )
@@ -157,7 +158,7 @@ func (s *Service) sweepPushPlansLocked() {
 // noteSensitive records that auto-watch kept a change on this device. It is
 // quiet on purpose: no tray state and no notification, only a line on the
 // sync screen.
-func (s *Service) noteSensitive(reason string) {
+func (s *Service) noteSensitive(reason i18n.Text) {
 	s.mu.Lock()
 	s.sensitiveNote = &localui.SensitiveNote{Reason: reason, At: s.now()}
 	// A held-back upload is about a copy this one replaced.
@@ -182,9 +183,9 @@ func (s *Service) RevealClipboard(ctx context.Context) (localui.ClipboardReveal,
 	case errors.Is(err, clipboard.ErrEmpty):
 		return localui.ClipboardReveal{}, nil
 	case errors.Is(err, clipboard.ErrUnsupported):
-		return localui.ClipboardReveal{}, localui.Errorf(http.StatusNotImplemented, err, "this build cannot reach a clipboard")
+		return localui.ClipboardReveal{}, localui.Fail(http.StatusNotImplemented, err, i18n.T("common.noClipboard"))
 	case err != nil:
-		return localui.ClipboardReveal{}, localui.Errorf(http.StatusInternalServerError, err, "the clipboard could not be read")
+		return localui.ClipboardReveal{}, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.clipboard.read"))
 	}
 	return localui.ClipboardReveal{Preview: clipboardPreview(c)}, nil
 }
@@ -194,8 +195,7 @@ func (s *Service) RevealClipboard(ctx context.Context) (localui.ClipboardReveal,
 // about the sample is logged or kept.
 func (s *Service) TestFilters(_ context.Context, t localui.FilterTest) (localui.FilterTestResult, error) {
 	if len(t.Text) > maxFilterSampleBytes || len(t.Filename) > maxFilterSampleBytes {
-		return localui.FilterTestResult{}, localui.Errorf(http.StatusRequestEntityTooLarge, nil,
-			"a test sample is limited to 1 MB")
+		return localui.FilterTestResult{}, localui.Fail(http.StatusRequestEntityTooLarge, nil, i18n.T("errors.filters.sampleTooLarge"))
 	}
 	s.mu.Lock()
 	set := s.settings.Clone()
@@ -227,13 +227,13 @@ func (s *Service) TestFilters(_ context.Context, t localui.FilterTest) (localui.
 	}
 	cfg, err := set.SensitiveConfig()
 	if err != nil {
-		return localui.FilterTestResult{}, localui.Errorf(http.StatusBadRequest, err, "%s", filterMessage(err))
+		return localui.FilterTestResult{}, localui.Fail(http.StatusBadRequest, err, i18n.TextOf(err))
 	}
 	// The OS marker belongs to a real clipboard, not a typed sample.
 	cfg.DetectOS = false
 	cl, err := sensitive.New(cfg)
 	if err != nil {
-		return localui.FilterTestResult{}, localui.Errorf(http.StatusBadRequest, err, "%s", filterMessage(err))
+		return localui.FilterTestResult{}, localui.Fail(http.StatusBadRequest, err, i18n.TextOf(err))
 	}
 
 	out := localui.FilterTestResult{Matches: []localui.FilterMatch{}}
@@ -264,10 +264,10 @@ func checkDetectors(names []string) error {
 	seen := map[string]bool{}
 	for _, n := range names {
 		if _, ok := sensitive.LookupDetector(n); !ok {
-			return localui.Errorf(http.StatusBadRequest, nil, "there is no built-in detector called %q", n)
+			return localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.filters.unknownDetector").With("name", n))
 		}
 		if seen[n] {
-			return localui.Errorf(http.StatusBadRequest, nil, "the detector %q is listed twice", n)
+			return localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.filters.detectorTwice").With("name", n))
 		}
 		seen[n] = true
 	}
@@ -279,7 +279,7 @@ func checkDetectors(names []string) error {
 // keeps the hash saved under its id.
 func resolveFilters(views []localui.FilterView, saved []sensitive.Filter, salt string) ([]sensitive.Filter, error) {
 	if len(views) > sensitive.MaxFilters {
-		return nil, localui.Errorf(http.StatusBadRequest, nil, "at most %d filters can be saved", sensitive.MaxFilters)
+		return nil, localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.filters.tooMany").With("count", sensitive.MaxFilters))
 	}
 	byID := make(map[string]sensitive.Filter, len(saved))
 	for _, f := range saved {
@@ -325,31 +325,22 @@ func resolveFilters(views []localui.FilterView, saved []sensitive.Filter, salt s
 				f.Hash = sensitive.HashExact(saltBytes, f.Value)
 				f.Value = ""
 				if f.Hash == "" {
-					return nil, localui.Errorf(http.StatusBadRequest, nil,
-						"filter %d: an exact match must be 1 to %d bytes long", i+1, sensitive.MaxExactBytes)
+					return nil, localui.Fail(http.StatusBadRequest, nil,
+						sensitive.At(i, i18n.T("errors.filters.exactLength").With("max", sensitive.MaxExactBytes)))
 				}
 			case byID[f.ID].Kind == sensitive.KindExact && byID[f.ID].Hash != "":
 				f.Hash = byID[f.ID].Hash
 			default:
-				return nil, localui.Errorf(http.StatusBadRequest, nil,
-					"filter %d: type the exact text to match", i+1)
+				return nil, localui.Fail(http.StatusBadRequest, nil,
+					sensitive.At(i, i18n.T("errors.filters.exactMissing")))
 			}
 		}
 		out = append(out, f)
 	}
 	if err := sensitive.ValidateList(out); err != nil {
-		return nil, localui.Errorf(http.StatusBadRequest, err, "%s", filterMessage(err))
+		return nil, localui.Fail(http.StatusBadRequest, err, i18n.TextOf(err))
 	}
 	return out, nil
-}
-
-// filterMessage is a validation failure as the user reads it. The sensitive
-// package's messages never quote a value, which is what makes them safe to
-// show and to log.
-func filterMessage(err error) string {
-	msg := err.Error()
-	msg = strings.TrimPrefix(msg, "config: ")
-	return strings.Replace(msg, "sensitive: invalid filter: ", "", 1)
 }
 
 // filterViews is the saved list as the editor shows it: an exact filter's

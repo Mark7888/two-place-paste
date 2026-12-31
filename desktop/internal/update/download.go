@@ -4,12 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // maxPayloadBytes bounds a download whose manifest gave no size. The builds
@@ -18,7 +19,7 @@ const maxPayloadBytes = 512 << 20
 
 // ErrChecksum reports a download whose bytes are not the ones the manifest
 // vouches for. It is deleted, never installed.
-var ErrChecksum = errors.New("update: the download does not match its manifest")
+var ErrChecksum = i18n.Errorf(i18n.T("errors.update.checksum"), "update: the download does not match its manifest")
 
 // download fetches url into a new file in dir and checks it against want. On
 // any failure nothing is left behind. The returned file is the caller's to

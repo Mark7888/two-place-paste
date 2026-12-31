@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/clipboard"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // Source is what marked the content sensitive.
@@ -36,9 +37,6 @@ const (
 	SourceFilter   Source = "filter"
 )
 
-// ReasonExport is the reason given for an exported filter set.
-const ReasonExport = "An exported filter set"
-
 // Verdict is Classify's answer.
 type Verdict struct {
 	Sensitive bool
@@ -46,13 +44,13 @@ type Verdict struct {
 	// Source says what matched. Empty when nothing did.
 	Source Source
 
-	// Reason is shown to the user as a sentence: the OS reason, or which
-	// built-in or custom filter matched, by title, label or kind. Never the
-	// value or pattern that matched.
-	Reason string
+	// Reason is shown to the user, in the middle of a sentence: the OS
+	// reason, or which built-in or custom filter matched, by title, label or
+	// kind. Never the value or pattern that matched.
+	Reason i18n.Text
 
-	// Name is the matching rule on its own: a detector's title or a filter's
-	// label, empty for a filter without one and for SourceOS.
+	// Name is the matching filter's label, empty for one without it and for
+	// every other source.
 	Name string
 
 	// Rule names the detector or filter that matched, for the UI; empty for
@@ -109,11 +107,11 @@ func New(cfg Config) (*Classifier, error) {
 			continue
 		}
 		if err := f.Validate(); err != nil {
-			return nil, fmt.Errorf("filter %d: %w", i+1, err)
+			return nil, atFilter(i, err)
 		}
 		m, err := f.compile()
 		if err != nil {
-			return nil, fmt.Errorf("filter %d: %w", i+1, err)
+			return nil, atFilter(i, err)
 		}
 		switch f.Target {
 		case TargetText:
@@ -126,7 +124,7 @@ func New(cfg Config) (*Classifier, error) {
 		}
 	}
 	if c.exact && len(c.salt) != SaltBytes {
-		return nil, fmt.Errorf("%w: exact filters need the install salt", ErrInvalid)
+		return nil, invalid(i18n.T("errors.filters.salt"), "exact filters need the install salt")
 	}
 	return c, nil
 }
@@ -147,10 +145,10 @@ func (c *Classifier) Classify(content clipboard.Content) Verdict {
 	// first: the app marks its own export private (ReasonConcealed), and
 	// "an exported filter set" is the truer reason.
 	if isExport(content) {
-		return Verdict{Sensitive: true, Source: SourceExport, Reason: ReasonExport}
+		return Verdict{Sensitive: true, Source: SourceExport, Reason: i18n.T("sensitive.export")}
 	}
 	if c.detectOS && content.Concealed != "" {
-		return Verdict{Sensitive: true, Source: SourceOS, Reason: content.Concealed}
+		return Verdict{Sensitive: true, Source: SourceOS, Reason: i18n.Text{Key: content.Concealed}}
 	}
 	ms := c.matches(content, true)
 	if len(ms) == 0 {
@@ -167,7 +165,7 @@ func (c *Classifier) Matches(content clipboard.Content) []Verdict {
 	}
 	var out []Verdict
 	if c.detectOS && content.Concealed != "" {
-		out = append(out, Verdict{Sensitive: true, Source: SourceOS, Reason: content.Concealed})
+		out = append(out, Verdict{Sensitive: true, Source: SourceOS, Reason: i18n.Text{Key: content.Concealed}})
 	}
 	return append(out, c.matches(content, false)...)
 }
@@ -185,7 +183,7 @@ func (c *Classifier) matches(content clipboard.Content, first bool) []Verdict {
 	if content.Kind() == clipboard.KindText {
 		if text := content.Text(); text != "" {
 			for _, d := range c.detectors {
-				if d.match(text) && add(Verdict{Sensitive: true, Source: SourceDetector, Reason: d.Reason(), Name: d.Title, Rule: d.Name}) {
+				if d.match(text) && add(Verdict{Sensitive: true, Source: SourceDetector, Reason: d.Reason(), Rule: d.Name}) {
 					return out
 				}
 			}

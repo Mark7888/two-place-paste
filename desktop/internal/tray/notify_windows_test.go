@@ -10,8 +10,8 @@ func TestToastXMLIsWellFormedWhateverTheText(t *testing.T) {
 	t.Parallel()
 
 	doc := toastXML(`Sync "failed" <now>`, "a & b",
-		[2]string{uploadLabel, actionUpload},
-		[2]string{downloadLabel, actionDownload},
+		[2]string{"Upload", actionUpload},
+		[2]string{"Download", actionDownload},
 	)
 	dec := xml.NewDecoder(strings.NewReader(doc))
 	var actions []string
@@ -42,7 +42,7 @@ func TestToastXMLIsWellFormedWhateverTheText(t *testing.T) {
 func TestSensitiveToastHasOnePushButton(t *testing.T) {
 	t.Parallel()
 
-	doc := toastXML(sensitiveTitle, sensitiveBody("Mine"), [2]string{pushAnywayLabel, actionPushAnyway})
+	doc := toastXML("Protected", "Push it?", [2]string{"Push anyway", actionPushAnyway})
 	if err := xml.Unmarshal([]byte(doc), new(struct{})); err != nil {
 		t.Fatalf("toastXML is not well-formed: %v\n%s", err, doc)
 	}

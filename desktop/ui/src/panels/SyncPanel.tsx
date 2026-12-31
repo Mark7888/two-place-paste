@@ -9,7 +9,8 @@ import {
   type Status,
   type SyncResult,
 } from "../api";
-import { bytes, lowerFirst, relative, useNow, when } from "../format";
+import { bytes, relative, useNow, when } from "../format";
+import { renderText } from "../text";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 
@@ -197,7 +198,7 @@ export function SyncPanel({ status, onChanged }: { status: Status | null; onChan
             role="status"
           >
             <Icon name={result.changed ? "check" : "info"} />
-            <span>{result.message}</span>
+            <span>{renderText(result.message)}</span>
           </div>
         ) : null}
       </section>
@@ -235,7 +236,7 @@ export function SyncPanel({ status, onChanged }: { status: Status | null; onChan
                         <span className="muted"> · {t("sync.clipboard.characters", { count: clip.chars })}</span>
                       ) : null}
                       {clip.sensitive_reason ? (
-                        <span className="muted"> · {clip.sensitive_reason}</span>
+                        <span className="muted"> · {renderText(clip.sensitive_reason)}</span>
                       ) : null}
                     </span>
                   </span>
@@ -263,14 +264,14 @@ export function SyncPanel({ status, onChanged }: { status: Status | null; onChan
             <p className="muted small row tight" style={{ marginTop: "0.6rem" }}>
               <Icon name="lock" size={13} />
               <span>
-                {t("sync.clipboard.heldBack", { reason: lowerFirst(status.sensitive_note.reason) })}
+                {t("sync.clipboard.heldBack", { reason: renderText(status.sensitive_note.reason) })}
               </span>
             </p>
           ) : null}
           {clip.error ? (
             <div className="notice error" style={{ marginTop: "0.6rem" }}>
               <Icon name="alert" />
-              <span>{clip.error}</span>
+              <span>{renderText(clip.error)}</span>
             </div>
           ) : null}
         </div>
@@ -298,7 +299,7 @@ export function SyncPanel({ status, onChanged }: { status: Status | null; onChan
           {status.last_error ? (
             <div className="notice error" style={{ marginTop: "0.9rem" }}>
               <Icon name="alert" />
-              <span>{status.last_error}</span>
+              <span>{renderText(status.last_error)}</span>
             </div>
           ) : null}
         </div>
@@ -333,7 +334,7 @@ export function SyncPanel({ status, onChanged }: { status: Status | null; onChan
           <Icon name="lock" />
           <span>
             {guarded?.reason
-              ? t("sync.guard.bodyReason", { reason: lowerFirst(guarded.reason) })
+              ? t("sync.guard.bodyReason", { reason: renderText(guarded.reason) })
               : t("sync.guard.body")}
           </span>
         </div>

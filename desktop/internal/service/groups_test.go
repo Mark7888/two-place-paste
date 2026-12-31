@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/pkg/tppclient"
 )
@@ -144,7 +145,7 @@ func TestSwitchGroup(t *testing.T) {
 	f := newGroupsFixture(t)
 	ctx := context.Background()
 	f.relay.parked = []tppclient.ParkedGroup{{Ref: "ref-work", GroupName: "Work"}}
-	f.svc.noteSkipped(localui.SkippedView{Message: "a skipped transfer in the old group"})
+	f.svc.noteSkipped(localui.SkippedView{Message: i18n.T("skipped.paused").With("size", 1)})
 	events, stop := f.svc.Subscribe()
 	defer stop()
 	connects := f.relay.connects

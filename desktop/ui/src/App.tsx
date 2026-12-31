@@ -10,6 +10,7 @@ import {
   type SettingsView,
   type Status,
 } from "./api";
+import { renderText } from "./text";
 import { Icon, type IconName } from "./components/Icon";
 import { OutdatedNotice } from "./components/OutdatedNotice";
 import { JoinRequestDialog } from "./components/JoinRequestDialog";
@@ -292,7 +293,7 @@ export function App() {
           {status?.skipped ? (
             <div className="notice info" role="status">
               <Icon name="alert" />
-              <span className="grow">{status.skipped.message}</span>
+              <span className="grow">{renderText(status.skipped.message)}</span>
               <button
                 type="button"
                 className="action quiet"
@@ -354,7 +355,7 @@ export function App() {
           {status?.key_refused && !status.revoked ? (
             <div className="notice error" role="status">
               <Icon name="alert" />
-              <span>{status.key_refused.message}</span>
+              <span>{renderText(status.key_refused.message)}</span>
             </div>
           ) : null}
           {status?.group_deleted ? (

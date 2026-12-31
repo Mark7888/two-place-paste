@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -70,7 +69,7 @@ type Options struct {
 	// ConfigDir is where settings are saved. Empty means the per-user default.
 	ConfigDir string
 
-	// Catalogs are the languages the app can be in. Nil means English only.
+	// Catalogs are the languages the app can be in. Nil means the ones built in.
 	Catalogs *i18n.Catalogs
 
 	// OSLanguages are the user's languages as the operating system lists
@@ -177,7 +176,7 @@ type Service struct {
 	// skipped is the latest automatic transfer the user's size limit held
 	// back, or nil (localui.Status.Skipped).
 	skipped   *localui.SkippedView
-	lastError string
+	lastError i18n.Text
 
 	// latestID is the newest entry this service knows the group holds: the
 	// last one announced, uploaded, or found on connecting. latestKnown is
@@ -282,7 +281,8 @@ func New(opts Options) (*Service, error) {
 		s.logger = slog.Default()
 	}
 	if s.catalogs == nil {
-		s.catalogs = &i18n.Catalogs{}
+		// What does load is usable whatever the error says.
+		s.catalogs, _ = i18n.Load()
 	}
 	cl, err := buildClassifier(s.settings)
 	if err != nil {
@@ -350,7 +350,7 @@ func (s *Service) ClientHandlers() tppclient.Handlers {
 			// Store events sent while this device was away were missed: the
 			// store is listed again when next needed.
 			s.store.invalidate()
-			s.setConnected(true, "")
+			s.setConnected(true, i18n.Text{})
 			s.hub.publish(localui.Event{Kind: localui.EventConnected})
 			// On its own goroutine: this runs before the client's read loop
 			// starts, and the request needs that loop to see its answer.
@@ -363,10 +363,10 @@ func (s *Service) ClientHandlers() tppclient.Handlers {
 		OnDisconnected: func(err error) {
 			// The error can quote the relay's close reason, which is written
 			// for a log: the screen gets this app's own words.
-			msg := ""
+			var msg i18n.Text
 			if err != nil {
 				s.logger.Info("the connection to the relay ended", "reason", err)
-				msg = s.failureText(err, connectionLostMessage)
+				msg = failureText(err, i18n.T("errors.relay.connectionLost"))
 			}
 			s.setConnected(false, msg)
 			s.hub.publish(localui.Event{Kind: localui.EventDisconnected, Message: msg})
@@ -409,7 +409,7 @@ func (s *Service) ClientHandlers() tppclient.Handlers {
 			s.activityChanged()
 			s.hub.publish(localui.Event{
 				Kind:    localui.EventRevoked,
-				Message: revokedMessage,
+				Message: i18n.T("errors.relay.revoked"),
 			})
 		},
 		OnGroupDeleted: func() {
@@ -419,18 +419,18 @@ func (s *Service) ClientHandlers() tppclient.Handlers {
 			s.activityChanged()
 			s.hub.publish(localui.Event{
 				Kind:    localui.EventGroupDeleted,
-				Message: groupDeletedMessage,
+				Message: i18n.T("errors.relay.groupDeleted"),
 			})
 		},
 		OnClientOutdated: func() {
 			s.mu.Lock()
 			s.outdated, s.connected = true, false
-			s.lastError = clientOutdatedMessage
+			s.lastError = i18n.T("errors.relay.clientOutdated")
 			s.mu.Unlock()
 			s.activityChanged()
 			s.hub.publish(localui.Event{
 				Kind:    localui.EventClientOutdated,
-				Message: clientOutdatedMessage,
+				Message: i18n.T("errors.relay.clientOutdated"),
 			})
 		},
 		OnGroupName: func(name string) {
@@ -445,30 +445,10 @@ func (s *Service) ClientHandlers() tppclient.Handlers {
 	return h
 }
 
-// The two ways a device loses its group, in the words the UI and the tray
-// use.
-const (
-	revokedMessage      = "this device was revoked; pair it again to rejoin the group"
-	groupDeletedMessage = "the server admin deleted this device's group; create a new group or pair with another device"
-)
-
-// The relay and this build no longer fitting (SPEC §5.3). Neither loses the
-// group: the first ends when the app is updated, the others when the relay
-// is, or with a code from an app as new as this one.
-const (
-	clientOutdatedMessage = "the relay needs a newer version of TwoPlacePaste; update this app to keep syncing"
-	relayOutdatedMessage  = "the relay is too old for this; ask its operator to update it"
-	newerCodeMessage      = "that code was made by a newer version of TwoPlacePaste; update this app to use it"
-
-	// What failureText falls back to when an error has no sentence of its own.
-	unreachableMessage    = "the service could not reach the relay"
-	connectionLostMessage = "the connection to the relay was lost"
-)
-
 // Subscribe implements localui.API.
 func (s *Service) Subscribe() (<-chan localui.Event, func()) { return s.hub.subscribe() }
 
-func (s *Service) setConnected(on bool, msg string) {
+func (s *Service) setConnected(on bool, msg i18n.Text) {
 	s.mu.Lock()
 	s.connected = on
 	s.lastError = msg
@@ -550,7 +530,7 @@ func (s *Service) Status(ctx context.Context) localui.Status {
 		// A status poll that cannot reach the relay is a status, not a
 		// failure: the screen shows what it knows and says why.
 		s.logger.DebugContext(ctx, "the status could not read the latest entry", "error", err)
-		st.LastError = s.failureText(err, unreachableMessage)
+		st.LastError = failureText(err, i18n.T("errors.relay.unreachable"))
 		return st
 	}
 	st.Latest = latest
@@ -591,7 +571,7 @@ func (s *Service) clipboardView(ctx context.Context) localui.ClipboardView {
 	}
 	if !view.Available {
 		view.Empty = true
-		view.Error = "this build cannot reach a clipboard"
+		view.Error = i18n.T("common.noClipboard")
 		return view
 	}
 	c, err := s.clip.Read(ctx)
@@ -600,7 +580,8 @@ func (s *Service) clipboardView(ctx context.Context) localui.ClipboardView {
 		view.Empty = true
 		return view
 	case err != nil:
-		view.Error = err.Error()
+		s.logger.DebugContext(ctx, "the status could not read the clipboard", "error", err)
+		view.Error = i18n.T("errors.clipboard.read")
 		return view
 	}
 	view.Kind = string(c.Kind())
@@ -645,9 +626,7 @@ func (s *Service) Sync(ctx context.Context, req localui.SyncRequest) (localui.Sy
 		}
 		chosen, known := s.suggest(latest)
 		if !known {
-			return localui.SyncResult{}, localui.Errorf(http.StatusConflict, ErrDirectionUnknown,
-				"this service cannot tell which side is newer: it has not seen the clipboard change. "+
-					"Choose upload or download.")
+			return localui.SyncResult{}, localui.Fail(http.StatusConflict, ErrDirectionUnknown, i18n.T("errors.directionUnknown"))
 		}
 		d = chosen
 	}
@@ -658,7 +637,7 @@ func (s *Service) Sync(ctx context.Context, req localui.SyncRequest) (localui.Sy
 	case localui.DirectionDownload:
 		return s.download(ctx, relay)
 	default:
-		return localui.SyncResult{}, localui.Errorf(http.StatusBadRequest, nil, "unknown sync direction %q", d)
+		return localui.SyncResult{}, badRequest("unknown sync direction")
 	}
 }
 
@@ -670,13 +649,11 @@ func (s *Service) upload(ctx context.Context, relay Relay, planID string) (local
 	c, err := s.clip.Read(ctx)
 	switch {
 	case errors.Is(err, clipboard.ErrEmpty):
-		return localui.SyncResult{Direction: localui.DirectionUpload, Message: "the clipboard is empty"}, nil
+		return localui.SyncResult{Direction: localui.DirectionUpload, Message: i18n.T("results.clipboardEmpty")}, nil
 	case errors.Is(err, clipboard.ErrUnsupported):
-		return localui.SyncResult{}, localui.Errorf(http.StatusNotImplemented, err,
-			"this build cannot reach a clipboard")
+		return localui.SyncResult{}, localui.Fail(http.StatusNotImplemented, err, i18n.T("common.noClipboard"))
 	case err != nil:
-		return localui.SyncResult{}, localui.Errorf(http.StatusInternalServerError, err,
-			"the clipboard could not be read")
+		return localui.SyncResult{}, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.clipboard.read"))
 	}
 	if v := s.classify(c); v.Sensitive {
 		if !s.confirmedPush(planID, c, pushUpload) {
@@ -699,7 +676,7 @@ func (s *Service) upload(ctx context.Context, relay Relay, planID string) (local
 	if err != nil {
 		s.endUpload(nil)
 		s.noteUploadFailure(err)
-		return localui.SyncResult{}, s.relayError("upload the clipboard", err)
+		return localui.SyncResult{}, s.relayError(i18n.T("errors.failed.upload"), err)
 	}
 	s.endUpload(&meta)
 	s.watcher.MarkLocal(c, now)
@@ -709,11 +686,11 @@ func (s *Service) upload(ctx context.Context, relay Relay, planID string) (local
 	s.logger.InfoContext(ctx, "clipboard uploaded", "entry_id", meta.ID, "epoch", meta.Epoch, "bytes", meta.Size)
 	s.clearSensitiveNote()
 	s.clearSkipped()
-	s.hub.publish(localui.Event{Kind: localui.EventSync, Message: "uploaded"})
+	s.hub.publish(localui.Event{Kind: localui.EventSync})
 	return localui.SyncResult{
 		Direction: localui.DirectionUpload,
 		Changed:   true,
-		Message:   "uploaded " + describe(c),
+		Message:   uploadedText(c),
 		Entry:     s.entryView(meta),
 	}, nil
 }
@@ -723,16 +700,16 @@ func (s *Service) download(ctx context.Context, relay Relay) (localui.SyncResult
 	item, err := relay.GetLatest(ctx)
 	switch {
 	case errors.Is(err, tppclient.ErrNoEntry):
-		return localui.SyncResult{Direction: localui.DirectionDownload, Message: "the group has no entry yet"}, nil
+		return localui.SyncResult{Direction: localui.DirectionDownload, Message: i18n.T("results.noEntry")}, nil
 	case errors.Is(err, tppclient.ErrStaleEntry):
 		// SPEC §3.3: an entry from before a rekey is skipped silently. It is
 		// not an error, and it is not something to retry.
-		return localui.SyncResult{Direction: localui.DirectionDownload, Message: "nothing to sync"}, nil
+		return localui.SyncResult{Direction: localui.DirectionDownload, Message: i18n.T("results.nothing")}, nil
 	case errors.Is(err, tppclient.ErrEpochAhead):
 		return localui.SyncResult{Direction: localui.DirectionDownload,
-			Message: "waiting for this device's copy of the new group key"}, nil
+			Message: i18n.T("results.waitingForKey")}, nil
 	case err != nil:
-		return localui.SyncResult{}, s.relayError("fetch the latest entry", err)
+		return localui.SyncResult{}, s.relayError(i18n.T("errors.failed.fetchLatest"), err)
 	}
 	return s.applyToClipboard(ctx, localui.DirectionDownload, item)
 }
@@ -753,11 +730,9 @@ func (s *Service) applyToClipboard(ctx context.Context, d localui.Direction, ite
 	s.watcher.Suppress(c)
 	if err := s.clip.Write(ctx, c); err != nil {
 		if errors.Is(err, clipboard.ErrUnsupported) {
-			return localui.SyncResult{}, localui.Errorf(http.StatusNotImplemented, err,
-				"this build cannot reach a clipboard")
+			return localui.SyncResult{}, localui.Fail(http.StatusNotImplemented, err, i18n.T("common.noClipboard"))
 		}
-		return localui.SyncResult{}, localui.Errorf(http.StatusInternalServerError, err,
-			"the clipboard could not be written")
+		return localui.SyncResult{}, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.clipboard.write"))
 	}
 	// The clipboard now holds this entry, so it is as of when the entry was
 	// written, not as of whenever the watcher last saw a user copy. Telling
@@ -769,11 +744,11 @@ func (s *Service) applyToClipboard(ctx context.Context, d localui.Direction, ite
 	s.logger.InfoContext(ctx, "entry written to the clipboard",
 		"entry_id", item.Meta.ID, "epoch", item.Meta.Epoch, "bytes", len(item.Body))
 	s.clearSkipped()
-	s.hub.publish(localui.Event{Kind: localui.EventSync, Message: "copied to the clipboard"})
+	s.hub.publish(localui.Event{Kind: localui.EventSync})
 	return localui.SyncResult{
 		Direction: d,
 		Changed:   true,
-		Message:   "copied " + describe(c) + " to the clipboard",
+		Message:   copiedText(c),
 		Entry:     s.entryView(item.Meta),
 	}, nil
 }
@@ -788,10 +763,9 @@ func (s *Service) CopyEntry(ctx context.Context, entryID string) (localui.SyncRe
 	item, err := relay.GetEntry(ctx, entryID)
 	switch {
 	case errors.Is(err, tppclient.ErrStaleEntry):
-		return localui.SyncResult{}, localui.Errorf(http.StatusGone, err,
-			"that entry predates this device's group key and cannot be opened")
+		return localui.SyncResult{}, localui.Fail(http.StatusGone, err, i18n.T("errors.entry.oldKey"))
 	case err != nil:
-		return localui.SyncResult{}, s.relayError("fetch that entry", err)
+		return localui.SyncResult{}, s.relayError(i18n.T("errors.failed.fetchEntry"), err)
 	}
 	return s.applyToClipboard(ctx, localui.DirectionDownload, item)
 }
@@ -832,7 +806,7 @@ func previewView(id string, epoch uint64, item tppclient.Item, format preview.Fo
 		Bytes:       len(item.Body),
 		Kind:        string(c.Kind()),
 		Render:      string(format.Render),
-		Format:      format.Name,
+		Format:      i18n.Text{Key: format.Name},
 	}
 
 	switch format.Render {
@@ -866,8 +840,7 @@ func (s *Service) EntryContent(ctx context.Context, entryID string) (localui.Ent
 		return localui.EntryContent{}, err
 	}
 	if !format.Render.Streamed() {
-		return localui.EntryContent{}, localui.Errorf(http.StatusUnprocessableEntity, nil,
-			"this entry is not audio or video")
+		return localui.EntryContent{}, localui.Fail(http.StatusUnprocessableEntity, nil, i18n.T("errors.entry.notMedia"))
 	}
 	s.logger.DebugContext(ctx, "entry played", "entry_id", item.Meta.ID, "render", string(format.Render))
 	return localui.EntryContent{ContentType: format.MIME, Body: item.Body}, nil
@@ -887,13 +860,12 @@ func (s *Service) openForPreview(ctx context.Context, entryID string) (tppclient
 	item, err := relay.GetEntry(ctx, entryID)
 	switch {
 	case errors.Is(err, tppclient.ErrStaleEntry):
-		return tppclient.Item{}, preview.Format{}, localui.Errorf(http.StatusGone, err,
-			"that entry predates this device's group key and cannot be opened")
+		return tppclient.Item{}, preview.Format{}, localui.Fail(http.StatusGone, err, i18n.T("errors.entry.oldKey"))
 	case err != nil:
-		return tppclient.Item{}, preview.Format{}, s.relayError("fetch that entry", err)
+		return tppclient.Item{}, preview.Format{}, s.relayError(i18n.T("errors.failed.fetchEntry"), err)
 	}
 
-	format, err := previewFormat(item, "entry")
+	format, err := previewFormat(item, i18n.T("errors.entry.noPreview"), i18n.T("errors.entry.wrongType"))
 	if err != nil {
 		return tppclient.Item{}, preview.Format{}, err
 	}
@@ -901,17 +873,15 @@ func (s *Service) openForPreview(ctx context.Context, entryID string) (tppclient
 }
 
 // previewFormat finds a decrypted item's format in the preview table, and
-// refuses it unless there is one and the bytes are what it claims. What is
-// "entry" or "item", for the message.
-func previewFormat(item tppclient.Item, what string) (preview.Format, error) {
+// refuses it unless there is one and the bytes are what it claims, with the
+// caller's words for each: an entry and a store item are not called the same.
+func previewFormat(item tppclient.Item, noPreview, wrongType i18n.Text) (preview.Format, error) {
 	format, ok := preview.ForEntry(item.Filename, item.ContentType)
 	if !ok {
-		return preview.Format{}, localui.Errorf(http.StatusUnprocessableEntity, nil,
-			"this %s has no preview; copy it instead", what)
+		return preview.Format{}, localui.Fail(http.StatusUnprocessableEntity, nil, noPreview)
 	}
 	if !format.Verify(item.Body) {
-		return preview.Format{}, localui.Errorf(http.StatusUnprocessableEntity, nil,
-			"this %s's content does not match its type, so it is not previewed; copy it instead", what)
+		return preview.Format{}, localui.Fail(http.StatusUnprocessableEntity, nil, wrongType)
 	}
 	return format, nil
 }
@@ -938,7 +908,7 @@ func (s *Service) History(ctx context.Context, q localui.HistoryQuery) (localui.
 
 	page, err := relay.GetHistory(ctx, tppclient.HistoryQuery{Limit: q.Limit, Before: q.Before})
 	if err != nil {
-		return localui.HistoryPage{}, s.relayError("list the history", err)
+		return localui.HistoryPage{}, s.relayError(i18n.T("errors.failed.listHistory"), err)
 	}
 	out := localui.HistoryPage{
 		Entries:    make([]localui.EntryView, 0, len(page.Entries)),
@@ -964,7 +934,7 @@ func (s *Service) Devices(ctx context.Context) (localui.RosterView, error) {
 
 	roster, err := relay.Devices(ctx)
 	if err != nil {
-		return localui.RosterView{}, s.relayError("list the group's devices", err)
+		return localui.RosterView{}, s.relayError(i18n.T("errors.failed.listDevices"), err)
 	}
 	return rosterView(roster), nil
 }
@@ -981,7 +951,7 @@ func (s *Service) PrepareRevoke(ctx context.Context, deviceID string) (localui.R
 
 	rev, err := relay.Revoke(ctx, deviceID)
 	if err != nil {
-		return localui.RevokePlan{}, s.relayError("prepare that revocation", err)
+		return localui.RevokePlan{}, s.relayError(i18n.T("errors.failed.prepareRevocation"), err)
 	}
 	id, err := planID()
 	if err != nil {
@@ -1021,13 +991,12 @@ func (s *Service) ConfirmRevoke(ctx context.Context, planID string) (localui.Ros
 	delete(s.plans, planID)
 	s.mu.Unlock()
 	if !ok {
-		return localui.RosterView{}, localui.Errorf(http.StatusConflict, nil,
-			"that revocation is no longer pending; fetch the device list and try again")
+		return localui.RosterView{}, localui.Fail(http.StatusConflict, nil, i18n.T("errors.revocationGone"))
 	}
 
 	roster, err := p.rev.Confirm(ctx)
 	if err != nil {
-		return localui.RosterView{}, s.relayError("revoke that device", err)
+		return localui.RosterView{}, s.relayError(i18n.T("errors.failed.revoke"), err)
 	}
 	s.logger.InfoContext(ctx, "device revoked", "device_id", p.rev.Target().ID, "epoch", roster.Epoch)
 	s.hub.publish(localui.Event{
@@ -1106,8 +1075,7 @@ func (s *Service) takeJoinPlan(planID string) (JoinRequest, error) {
 	delete(s.joinPlans, planID)
 	s.mu.Unlock()
 	if !ok {
-		return nil, localui.Errorf(http.StatusConflict, nil,
-			"that device is no longer waiting to join; show a new pairing code and try again")
+		return nil, localui.Fail(http.StatusConflict, nil, i18n.T("errors.joinGone"))
 	}
 	return p.request, nil
 }
@@ -1129,7 +1097,7 @@ func (s *Service) ConfirmJoin(ctx context.Context, planID string) (localui.Devic
 	s.activityChanged()
 	device, err := r.Confirm(ctx)
 	if err != nil {
-		return localui.DeviceView{}, s.relayError("admit that device", err)
+		return localui.DeviceView{}, s.relayError(i18n.T("errors.failed.admit"), err)
 	}
 	s.logger.InfoContext(ctx, "device admitted from a pairing invitation", "device_id", device.ID)
 	return deviceView(device), nil
@@ -1167,10 +1135,8 @@ func (s *Service) onKeyRefused(epoch uint64, err error) {
 
 // keyRefusedMessage says what happened in the user's terms. The client's
 // error says why, which is worth having for the relay operator.
-func keyRefusedMessage(err error) string {
-	return "the server offered this device a new group key it could not verify, so it kept the one it has (" +
-		err.Error() + "). If this keeps happening, the server needs updating or is not to be trusted; " +
-		"leaving the group and pairing this device again fixes it either way."
+func keyRefusedMessage(err error) i18n.Text {
+	return i18n.T("errors.keyRefused").With("detail", err.Error())
 }
 
 // StartOffer implements localui.API: this device, which is in no group, shows
@@ -1186,14 +1152,14 @@ func (s *Service) StartOffer(ctx context.Context, serverURL string) (localui.Off
 	relay := s.relay
 	s.mu.Unlock()
 	if relay == nil {
-		return localui.OfferView{}, localui.Errorf(http.StatusServiceUnavailable, nil, "the service is still starting")
+		return localui.OfferView{}, localui.Fail(http.StatusServiceUnavailable, nil, i18n.T("errors.starting"))
 	}
 
 	dialCtx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	offer, err := relay.StartOffer(dialCtx, strings.TrimSpace(serverURL))
 	if err != nil {
-		return localui.OfferView{}, s.relayError("show a pairing code", err)
+		return localui.OfferView{}, s.relayError(i18n.T("errors.failed.showCode"), err)
 	}
 
 	// The wait outlives this request: the code stays on screen until a member
@@ -1257,12 +1223,12 @@ func (s *Service) awaitOffer(ctx context.Context, offer Offer) {
 			return
 		}
 		s.logger.WarnContext(ctx, "a pairing offer ended without being accepted", "error", err)
-		s.hub.publish(localui.Event{Kind: localui.EventOffer, Message: s.failureText(err, unreachableMessage)})
+		s.hub.publish(localui.Event{Kind: localui.EventOffer, Message: failureText(err, i18n.T("errors.relay.unreachable"))})
 		return
 	}
 	s.logger.InfoContext(ctx, "this device was admitted to a group from a pairing offer")
 	s.activityChanged()
-	s.hub.publish(localui.Event{Kind: localui.EventConnected, Message: "paired"})
+	s.hub.publish(localui.Event{Kind: localui.EventConnected})
 }
 
 // PrepareAcceptOffer implements localui.API. It changes nothing: it returns
@@ -1278,7 +1244,7 @@ func (s *Service) PrepareAcceptOffer(ctx context.Context, code string) (localui.
 
 	accept, err := relay.PrepareAcceptOffer(ctx, strings.TrimSpace(code))
 	if err != nil {
-		return localui.OfferPlan{}, s.relayError("read that pairing code", err)
+		return localui.OfferPlan{}, s.relayError(i18n.T("errors.failed.readCode"), err)
 	}
 	id, err := planID()
 	if err != nil {
@@ -1314,13 +1280,12 @@ func (s *Service) ConfirmAcceptOffer(ctx context.Context, planID string) (localu
 	delete(s.offerPlans, planID)
 	s.mu.Unlock()
 	if !ok {
-		return localui.DeviceView{}, localui.Errorf(http.StatusConflict, nil,
-			"that pairing code is no longer pending; read it again and try once more")
+		return localui.DeviceView{}, localui.Fail(http.StatusConflict, nil, i18n.T("errors.offerGone"))
 	}
 
 	device, err := p.accept.Confirm(ctx)
 	if err != nil {
-		return localui.DeviceView{}, s.relayError("admit that device", err)
+		return localui.DeviceView{}, s.relayError(i18n.T("errors.failed.admit"), err)
 	}
 	s.logger.InfoContext(ctx, "device admitted from a pairing offer", "device_id", device.ID)
 	return deviceView(device), nil
@@ -1337,7 +1302,7 @@ func (s *Service) StartPairing(ctx context.Context) (localui.Invite, error) {
 
 	inv, err := relay.StartPairing(ctx)
 	if err != nil {
-		return localui.Invite{}, s.relayError("start pairing", err)
+		return localui.Invite{}, s.relayError(i18n.T("errors.failed.startPairing"), err)
 	}
 	// The link is built here rather than in the client core because only this
 	// side knows which relay this device is talking to, and a self-hosted
@@ -1355,16 +1320,16 @@ func (s *Service) JoinPairing(ctx context.Context, payload string) error {
 	relay := s.relay
 	s.mu.Unlock()
 	if relay == nil {
-		return localui.Errorf(http.StatusServiceUnavailable, nil, "the service is still starting")
+		return localui.Fail(http.StatusServiceUnavailable, nil, i18n.T("errors.starting"))
 	}
 	ctx, cancel := context.WithTimeout(ctx, pairingWaitTimeout)
 	defer cancel()
 
 	if err := relay.JoinPairing(ctx, strings.TrimSpace(payload)); err != nil {
-		return s.relayError("join that pairing", err)
+		return s.relayError(i18n.T("errors.failed.join"), err)
 	}
 	s.activityChanged()
-	s.hub.publish(localui.Event{Kind: localui.EventConnected, Message: "paired"})
+	s.hub.publish(localui.Event{Kind: localui.EventConnected})
 	return nil
 }
 
@@ -1374,16 +1339,16 @@ func (s *Service) CreateGroup(ctx context.Context, creationURL string) error {
 	relay := s.relay
 	s.mu.Unlock()
 	if relay == nil {
-		return localui.Errorf(http.StatusServiceUnavailable, nil, "the service is still starting")
+		return localui.Fail(http.StatusServiceUnavailable, nil, i18n.T("errors.starting"))
 	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 
 	if err := relay.CreateGroup(ctx, strings.TrimSpace(creationURL)); err != nil {
-		return s.relayError("create a group", err)
+		return s.relayError(i18n.T("errors.failed.createGroup"), err)
 	}
 	s.activityChanged()
-	s.hub.publish(localui.Event{Kind: localui.EventConnected, Message: "group created"})
+	s.hub.publish(localui.Event{Kind: localui.EventConnected})
 	return nil
 }
 
@@ -1404,22 +1369,18 @@ func (s *Service) Forget(context.Context) error {
 	relay := s.relay
 	s.mu.Unlock()
 	if relay == nil {
-		return localui.Errorf(http.StatusServiceUnavailable, nil, "the service is still starting")
+		return localui.Fail(http.StatusServiceUnavailable, nil, i18n.T("errors.starting"))
 	}
 
 	s.replaceOffer(nil, nil)
 	if err := relay.Forget(); err != nil {
-		return localui.Errorf(http.StatusInternalServerError, err,
-			"this device's keys could not be deleted")
+		return localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.keysNotDeleted"))
 	}
 	s.resetGroupState()
 
 	s.activityChanged()
 	s.logger.Info("this device left its group at the user's request")
-	s.hub.publish(localui.Event{
-		Kind:    localui.EventDisconnected,
-		Message: "this device left the group; its keys have been deleted",
-	})
+	s.hub.publish(localui.Event{Kind: localui.EventDisconnected})
 	return nil
 }
 
@@ -1434,7 +1395,7 @@ func (s *Service) resetGroupState() {
 	s.groupDeleted = false
 	s.outdated = false
 	s.everConnected = false
-	s.lastError = ""
+	s.lastError = i18n.Text{}
 	s.lastSync = time.Time{}
 	s.latestID, s.latestKnown = "", false
 	s.plans = map[string]*plan{}
@@ -1517,7 +1478,7 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 	if p.Port != nil {
 		next.Port = *p.Port
 		if err := next.Validate(); err != nil {
-			return localui.SettingsView{}, localui.Errorf(http.StatusBadRequest, err, "that port cannot be used")
+			return localui.SettingsView{}, localui.Fail(http.StatusBadRequest, err, i18n.T("errors.settings.port"))
 		}
 	}
 	if p.DeviceName != nil {
@@ -1525,15 +1486,13 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 	}
 	if p.AutoWatch != nil {
 		if *p.AutoWatch && !s.clip.Available() {
-			return localui.SettingsView{}, localui.Errorf(http.StatusNotImplemented, nil,
-				"this build cannot reach a clipboard, so it cannot watch one")
+			return localui.SettingsView{}, localui.Fail(http.StatusNotImplemented, nil, i18n.T("errors.settings.watch"))
 		}
 		next.AutoWatch = *p.AutoWatch
 	}
 	if p.AutoApply != nil {
 		if *p.AutoApply && !s.clip.Available() {
-			return localui.SettingsView{}, localui.Errorf(http.StatusNotImplemented, nil,
-				"this build cannot reach a clipboard, so it cannot write one")
+			return localui.SettingsView{}, localui.Fail(http.StatusNotImplemented, nil, i18n.T("errors.settings.apply"))
 		}
 		next.AutoApply = *p.AutoApply
 	}
@@ -1547,8 +1506,7 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 	}
 	if p.AutoUploadMaxBytes != nil || p.AutoDownloadMaxBytes != nil {
 		if err := next.Validate(); err != nil {
-			return localui.SettingsView{}, localui.Errorf(http.StatusBadRequest, err,
-				"a limit must be between 0 (no limit) and 1 TB")
+			return localui.SettingsView{}, localui.Fail(http.StatusBadRequest, err, i18n.T("errors.settings.limit"))
 		}
 	}
 	if p.UpdateChannel != nil {
@@ -1565,7 +1523,7 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 	}
 	if p.Language != nil {
 		if !s.catalogs.Has(*p.Language) {
-			return localui.SettingsView{}, localui.Errorf(http.StatusBadRequest, nil, "this build does not have that language")
+			return localui.SettingsView{}, localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.settings.language"))
 		}
 		next.Language = *p.Language
 	}
@@ -1577,7 +1535,7 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 		if commit != "" && !config.IsFullSHA(commit) {
 			r, ok := s.updates.(CommitResolver)
 			if !ok {
-				return localui.SettingsView{}, localui.Errorf(http.StatusBadRequest, nil, "enter the full 40-character commit hash")
+				return localui.SettingsView{}, badRequest("the commit hash is not a full one")
 			}
 			full, err := r.ResolveCommit(ctx, commit)
 			if err != nil {
@@ -1589,7 +1547,7 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 	}
 	if p.UpdateChannel != nil || p.NightlyCommit != nil {
 		if err := next.Validate(); err != nil {
-			return localui.SettingsView{}, localui.Errorf(http.StatusBadRequest, err, "%v", err)
+			return localui.SettingsView{}, localui.Fail(http.StatusBadRequest, err, i18n.T("errors.settings.update"))
 		}
 	}
 	if err := applySensitivePatch(&next, p); err != nil {
@@ -1599,7 +1557,7 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 	if p.DetectSensitive != nil || p.Detectors != nil || p.Filters != nil {
 		cl, err := buildClassifier(next)
 		if err != nil {
-			return localui.SettingsView{}, localui.Errorf(http.StatusBadRequest, err, "%s", filterMessage(err))
+			return localui.SettingsView{}, localui.Fail(http.StatusBadRequest, err, i18n.TextOf(err))
 		}
 		classifier = cl
 	}
@@ -1607,18 +1565,15 @@ func (s *Service) UpdateSettings(ctx context.Context, p localui.SettingsPatch) (
 		on, err := autostart.Apply(s.auto, *p.Autostart)
 		if err != nil {
 			if errors.Is(err, autostart.ErrUnsupported) {
-				return localui.SettingsView{}, localui.Errorf(http.StatusNotImplemented, err,
-					"this platform has no login item in this build")
+				return localui.SettingsView{}, localui.Fail(http.StatusNotImplemented, err, i18n.T("errors.settings.loginItemUnsupported"))
 			}
-			return localui.SettingsView{}, localui.Errorf(http.StatusInternalServerError, err,
-				"the login item could not be changed")
+			return localui.SettingsView{}, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.settings.loginItem"))
 		}
 		next.Autostart = on
 	}
 
 	if err := config.Save(s.configDir, next); err != nil {
-		return localui.SettingsView{}, localui.Errorf(http.StatusInternalServerError, err,
-			"the settings could not be saved")
+		return localui.SettingsView{}, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.settings.save"))
 	}
 
 	s.mu.Lock()
@@ -1659,7 +1614,7 @@ func (s *Service) onClipboardChange(ctx context.Context, c clipboard.Content, at
 		return
 	}
 	s.clearSensitiveNote()
-	s.hub.publish(localui.Event{Kind: localui.EventClipboard, Message: string(c.Kind())})
+	s.hub.publish(localui.Event{Kind: localui.EventClipboard})
 	// The user's copy is newer than anything still downloading: let that go
 	// rather than have it land on top of this.
 	s.cancelDownload(time.Time{})
@@ -1691,8 +1646,7 @@ func (s *Service) onClipboardChange(ctx context.Context, c clipboard.Content, at
 			"bytes", size, "limit", limit)
 		s.noteSkipped(localui.SkippedView{
 			Direction: "upload", Bytes: size,
-			Message: fmt.Sprintf("Not uploaded automatically: %s is over your %s auto-upload limit. Use Upload to send it.",
-				formatBytes(size), formatBytes(limit)),
+			Message: i18n.T("skipped.upload").With("size", size).With("limit", limit),
 		})
 		return
 	}
@@ -1715,8 +1669,8 @@ func (s *Service) onClipboardChange(ctx context.Context, c clipboard.Content, at
 		s.noteUploadFailure(err)
 		s.noteSkipped(localui.SkippedView{
 			Direction: "upload", Bytes: int64(len(c.Body)),
-			Message: fmt.Sprintf("Automatic upload of %s failed: %s. Use Upload to try again.",
-				formatBytes(int64(len(c.Body))), s.failureText(err, unreachableMessage)),
+			Message: i18n.T("skipped.uploadFailed").With("size", len(c.Body)).
+				With("reason", failureText(err, i18n.T("errors.relay.unreachable"))),
 		})
 		return
 	}
@@ -1725,7 +1679,7 @@ func (s *Service) onClipboardChange(ctx context.Context, c clipboard.Content, at
 	s.noteLatest(meta.ID)
 	s.logger.InfoContext(ctx, "clipboard change uploaded", "entry_id", meta.ID, "epoch", meta.Epoch, "bytes", meta.Size)
 	s.clearSkipped()
-	s.hub.publish(localui.Event{Kind: localui.EventSync, Message: "uploaded"})
+	s.hub.publish(localui.Event{Kind: localui.EventSync})
 }
 
 // announce queues an entry another device wrote. It runs on the client's read
@@ -1863,8 +1817,7 @@ func (s *Service) applyAnnounced(ctx context.Context, meta tppclient.EntryMeta) 
 		s.logger.InfoContext(ctx, "announced entry not applied automatically: auto-sync is paused", "entry_id", meta.ID)
 		s.noteSkipped(localui.SkippedView{
 			Direction: "download", EntryID: meta.ID, Bytes: meta.Size,
-			Message: fmt.Sprintf("A %s entry arrived while auto-sync was paused and was not copied here. Use Download or History to get it.",
-				formatBytes(meta.Size)),
+			Message: i18n.T("skipped.paused").With("size", meta.Size),
 		})
 		return
 	}
@@ -1875,8 +1828,7 @@ func (s *Service) applyAnnounced(ctx context.Context, meta tppclient.EntryMeta) 
 			"entry_id", meta.ID, "bytes", meta.Size, "limit", limit)
 		s.noteSkipped(localui.SkippedView{
 			Direction: "download", EntryID: meta.ID, Bytes: meta.Size,
-			Message: fmt.Sprintf("A %s entry arrived and was not copied here automatically: it is over your %s auto-download limit. Use Download or History to get it.",
-				formatBytes(meta.Size), formatBytes(limit)),
+			Message: i18n.T("skipped.download").With("size", meta.Size).With("limit", limit),
 		})
 		return
 	}
@@ -2040,20 +1992,6 @@ func (s *Service) DismissSkipped(context.Context) {
 	s.hub.publish(localui.Event{Kind: localui.EventSkipped})
 }
 
-// formatBytes renders a size the way the settings screen states limits: whole
-// or one-decimal megabytes (MiB), kilobytes below one.
-func formatBytes(n int64) string {
-	const mb = 1 << 20
-	switch {
-	case n >= mb && n%mb == 0:
-		return fmt.Sprintf("%d MB", n/mb)
-	case n >= mb:
-		return fmt.Sprintf("%.1f MB", float64(n)/mb)
-	default:
-		return fmt.Sprintf("%.0f KB", math.Ceil(float64(n)/1024))
-	}
-}
-
 // NotifyUpdate tells every open UI the update state changed.
 func (s *Service) NotifyUpdate() {
 	s.hub.publish(localui.Event{Kind: localui.EventUpdate})
@@ -2083,7 +2021,7 @@ func (s *Service) latest(ctx context.Context, relay Relay) (*localui.EntryView, 
 	defer cancel()
 	page, err := relay.GetHistory(ctx, tppclient.HistoryQuery{Limit: 1})
 	if err != nil {
-		return nil, s.relayError("read the group's latest entry", err)
+		return nil, s.relayError(i18n.T("errors.failed.readLatest"), err)
 	}
 	if len(page.Entries) == 0 {
 		return nil, nil
@@ -2099,25 +2037,25 @@ func (s *Service) ready() (Relay, error) {
 	s.mu.Unlock()
 	switch {
 	case relay == nil:
-		return nil, localui.Errorf(http.StatusServiceUnavailable, nil, "the service is still starting")
+		return nil, localui.Fail(http.StatusServiceUnavailable, nil, i18n.T("errors.starting"))
 	case deleted:
-		return nil, localui.Errorf(http.StatusForbidden, nil, groupDeletedMessage)
+		return nil, localui.Fail(http.StatusForbidden, nil, i18n.T("errors.relay.groupDeleted"))
 	case revoked:
-		return nil, localui.Errorf(http.StatusForbidden, nil, revokedMessage)
+		return nil, localui.Fail(http.StatusForbidden, nil, i18n.T("errors.relay.revoked"))
 	case !relay.InGroup():
-		return nil, localui.Errorf(http.StatusConflict, tppclient.ErrNoGroup,
-			"this device is not in a group yet: create one or pair with a device that is")
+		return nil, localui.Fail(http.StatusConflict, tppclient.ErrNoGroup, i18n.T("errors.notInGroup"))
 	}
 	return relay, nil
 }
 
 // relayError turns a client-core failure into something a person can act on.
-// The mapping is by sentinel, never by message (SPEC §5.1).
-func (s *Service) relayError(op string, err error) error {
+// The mapping is by sentinel, never by message (SPEC §5.1). failed is what the
+// user reads when the failure is not one of those: what could not be done.
+func (s *Service) relayError(failed i18n.Text, err error) error {
 	if se := knownRelayError(err); se != nil {
 		return se
 	}
-	return localui.Errorf(http.StatusBadGateway, err, "the service could not %s", op)
+	return localui.Fail(http.StatusBadGateway, err, failed)
 }
 
 // knownRelayError is the answer to a relay failure that has a sentence of its
@@ -2125,44 +2063,39 @@ func (s *Service) relayError(op string, err error) error {
 func knownRelayError(err error) *localui.StatusError {
 	switch {
 	case errors.Is(err, tppclient.ErrNoGroup):
-		return localui.Errorf(http.StatusConflict, err, "this device is not in a group yet")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.relay.noGroup"))
 	case errors.Is(err, tppclient.ErrGroupDeleted):
-		return localui.Errorf(http.StatusForbidden, err, groupDeletedMessage)
+		return localui.Fail(http.StatusForbidden, err, i18n.T("errors.relay.groupDeleted"))
 	case errors.Is(err, tppclient.ErrRevoked), errors.Is(err, tppclient.ErrUnauthenticated):
-		return localui.Errorf(http.StatusForbidden, err, revokedMessage)
+		return localui.Fail(http.StatusForbidden, err, i18n.T("errors.relay.revoked"))
 	case errors.Is(err, tppclient.ErrClientOutdated):
 		// Before the generic cases: a refusal for age is neither an outage
 		// nor a revocation, and pairing meets it as often as syncing does.
-		return localui.Errorf(http.StatusUpgradeRequired, err, clientOutdatedMessage)
+		return localui.Fail(http.StatusUpgradeRequired, err, i18n.T("errors.relay.clientOutdated"))
 	case errors.Is(err, tppclient.ErrRelayOutdated):
-		return localui.Errorf(http.StatusNotImplemented, err, relayOutdatedMessage)
+		return localui.Fail(http.StatusNotImplemented, err, i18n.T("errors.relay.relayOutdated"))
 	case errors.Is(err, tppclient.ErrCodeFromNewerApp):
-		return localui.Errorf(http.StatusBadRequest, err, newerCodeMessage)
+		return localui.Fail(http.StatusBadRequest, err, i18n.T("errors.relay.newerCode"))
 	case errors.Is(err, tppclient.ErrEpochConflict):
-		return localui.Errorf(http.StatusConflict, err,
-			"another device changed the group key first; refresh and try again")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.relay.epochConflict"))
 	case errors.Is(err, tppclient.ErrEpochAhead):
-		return localui.Errorf(http.StatusConflict, err,
-			"this device is waiting for its copy of the new group key")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.relay.epochAhead"))
 	case errors.Is(err, tppclient.ErrTooLarge):
-		return localui.Errorf(http.StatusRequestEntityTooLarge, err,
-			"that is larger than the relay accepts")
+		return localui.Fail(http.StatusRequestEntityTooLarge, err, i18n.T("errors.relay.tooLarge"))
 	case errors.Is(err, tppclient.ErrQuotaExceeded):
-		return localui.Errorf(http.StatusInsufficientStorage, err,
-			"the relay's storage is full right now; try again shortly")
+		return localui.Fail(http.StatusInsufficientStorage, err, i18n.T("errors.relay.storageFull"))
 	case errors.Is(err, tppclient.ErrTokenConsumed):
-		return localui.Errorf(http.StatusConflict, err, "that token has already been used")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.relay.tokenUsed"))
 	case errors.Is(err, tppclient.ErrJoinTurnedDown):
-		return localui.Errorf(http.StatusConflict, err,
-			"the other device turned this join down; show a new code there to try again")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.relay.turnedDown"))
 	case errors.Is(err, tppclient.ErrTokenExpired):
-		return localui.Errorf(http.StatusConflict, err, "that token has expired; generate a new one")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.relay.tokenExpired"))
 	case errors.Is(err, tppclient.ErrRateLimited):
-		return localui.Errorf(http.StatusTooManyRequests, err, "the relay is rate limiting; try again shortly")
+		return localui.Fail(http.StatusTooManyRequests, err, i18n.T("errors.relay.rateLimited"))
 	case errors.Is(err, tppclient.ErrNotFound):
-		return localui.Errorf(http.StatusNotFound, err, "the relay has no such record")
+		return localui.Fail(http.StatusNotFound, err, i18n.T("errors.relay.notFound"))
 	case errors.Is(err, tppclient.ErrNoEntry):
-		return localui.Errorf(http.StatusNotFound, err, "the group has no entry")
+		return localui.Fail(http.StatusNotFound, err, i18n.T("errors.relay.noEntry"))
 	}
 	return nil
 }
@@ -2171,16 +2104,22 @@ func knownRelayError(err error) *localui.StatusError {
 // own words, or fallback when it has none. It is what a screen shows in place
 // of err.Error(), which can quote the relay's error message or close reason:
 // those are written for logs (SPEC §5.1).
-func (s *Service) failureText(err error, fallback string) string {
+func failureText(err error, fallback i18n.Text) i18n.Text {
 	var se *localui.StatusError
 	if errors.As(err, &se) {
 		// Already worded; its Error() would add the wrapped cause.
-		return se.Message
+		return se.Text
 	}
 	if se := knownRelayError(err); se != nil {
-		return se.Message
+		return se.Text
 	}
 	return fallback
+}
+
+// badRequest refuses a request this build's own UI never makes. detail is for
+// whoever wrote it.
+func badRequest(detail string) error {
+	return localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.badRequest").With("detail", detail))
 }
 
 func planID() (string, error) {
@@ -2213,7 +2152,7 @@ func entryView(m tppclient.EntryMeta, downloadLimit int64) *localui.EntryView {
 	}
 	h := m.Header
 	if h == nil {
-		v.NoPreview = "type unknown"
+		v.NoPreview = i18n.T("noPreview.unknown")
 		return v
 	}
 	size := h.Size
@@ -2226,9 +2165,9 @@ func entryView(m tppclient.EntryMeta, downloadLimit int64) *localui.EntryView {
 	format, ok := preview.ForEntry(h.Filename, h.ContentType)
 	switch {
 	case !ok:
-		v.NoPreview = "no preview for this type"
+		v.NoPreview = i18n.T("noPreview.unsupported")
 	case downloadLimit > 0 && size > downloadLimit:
-		v.NoPreview = "larger than the auto-download limit"
+		v.NoPreview = i18n.T("noPreview.tooLarge")
 	default:
 		v.Previewable = true
 		v.Render = string(format.Render)
@@ -2271,14 +2210,26 @@ func rosterView(r tppclient.Roster) localui.RosterView {
 	return out
 }
 
-// describe names a payload for a status message. It never includes content.
-func describe(c clipboard.Content) string {
+// uploadedText says what was uploaded. It never includes content.
+func uploadedText(c clipboard.Content) i18n.Text {
 	switch c.Kind() {
 	case clipboard.KindFile:
-		return fmt.Sprintf("a file (%s, %d bytes)", c.Filename, len(c.Body))
+		return i18n.T("results.uploaded.file").With("name", c.Filename).With("size", len(c.Body))
 	case clipboard.KindImage:
-		return fmt.Sprintf("an image (%d bytes)", len(c.Body))
+		return i18n.T("results.uploaded.image").With("size", len(c.Body))
 	default:
-		return fmt.Sprintf("%d bytes of text", len(c.Body))
+		return i18n.T("results.uploaded.text").With("size", len(c.Body))
+	}
+}
+
+// copiedText says what was put on the clipboard. It never includes content.
+func copiedText(c clipboard.Content) i18n.Text {
+	switch c.Kind() {
+	case clipboard.KindFile:
+		return i18n.T("results.copied.file").With("name", c.Filename).With("size", len(c.Body))
+	case clipboard.KindImage:
+		return i18n.T("results.copied.image").With("size", len(c.Body))
+	default:
+		return i18n.T("results.copied.text").With("size", len(c.Body))
 	}
 }
