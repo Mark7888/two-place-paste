@@ -47,7 +47,7 @@ import { describeHeader, headerPreviewable, previewOf, previewShape, storeRoom, 
 import { Button, FileChoices, Notice, OutcomeNotice, Sheet, Shimmer } from '../ui';
 import { colors, styles } from '../theme';
 import { PreviewBody } from '../PreviewBody';
-import { HistorySkeleton, PreviewSkeleton } from '../Skeleton';
+import { HistorySkeleton, Opening, PreviewSkeleton } from '../Skeleton';
 import { StoreSheet } from '../StoreSheet';
 import { getStoreSnapshot, index as storeIndex, loadStore, saveItem, savedHash, subscribeStore } from '../storeState';
 
@@ -361,35 +361,38 @@ export function HistoryScreen(): React.JSX.Element {
               </Pressable>
 
               {expanded && (
-                <View style={{ gap: 10, paddingTop: 2 }}>
-                  {!previewable ? null : loaded === undefined ? (
-                    <PreviewSkeleton
-                      shape={previewShape(item.header?.contentType ?? '', item.header?.filename ?? '')}
-                      label={t('common.decrypting')}
-                    />
-                  ) : !loaded.ok ? (
-                    <Notice message={loaded.error} tone="error" />
-                  ) : (
-                    <PreviewBody preview={loaded.preview} />
-                  )}
-                  <Button
-                    label={
-                      jobs.has(item.id) ? t('common.downloading') : receiveLabel(rule)
-                    }
-                    variant="secondary"
-                    onPress={() => copy(item)}
-                    disabled={jobs.has(item.id) || (busy && !rule.ask)}
-                  />
-                  {store.status === 'ready' && (
+                <Opening waiting={previewable && loaded === undefined}>
+                  <View style={{ gap: 10, paddingTop: 2 }}>
+                    {!previewable ? null : loaded === undefined ? (
+                      <PreviewSkeleton
+                        shape={previewShape(item.header?.contentType ?? '', item.header?.filename ?? '')}
+                        size={item.header?.size ?? item.size}
+                        label={t('common.decrypting')}
+                      />
+                    ) : !loaded.ok ? (
+                      <Notice message={loaded.error} tone="error" />
+                    ) : (
+                      <PreviewBody preview={loaded.preview} />
+                    )}
                     <Button
-                      label={t('common.saveToStore')}
-                      icon="store"
+                      label={
+                        jobs.has(item.id) ? t('common.downloading') : receiveLabel(rule)
+                      }
                       variant="secondary"
-                      onPress={() => setSaving(item)}
-                      disabled={busy}
+                      onPress={() => copy(item)}
+                      disabled={jobs.has(item.id) || (busy && !rule.ask)}
                     />
-                  )}
-                </View>
+                    {store.status === 'ready' && (
+                      <Button
+                        label={t('common.saveToStore')}
+                        icon="store"
+                        variant="secondary"
+                        onPress={() => setSaving(item)}
+                        disabled={busy}
+                      />
+                    )}
+                  </View>
+                </Opening>
               )}
             </View>
           );

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Render } from "../api";
+import { textLines } from "../textLines";
 
 /**
  * Skeletons stand in for content that waits on the relay: the outline of the
@@ -122,10 +123,13 @@ export function StoreSkeleton({ label }: { label: string }) {
   );
 }
 
-/** PreviewSkeleton is an opened entry or item still being fetched and
- *  decrypted. What it will be drawn as is known from its sealed header, so
- *  the outline has the shape of it: lines, a picture, or a player. */
-export function PreviewSkeleton({ render, label }: { render?: Render; label: string }) {
+/**
+ * PreviewSkeleton is an opened entry or item still being fetched and
+ * decrypted. What it will be drawn as, and its size, are known from its sealed
+ * header, so the outline has the shape of it: as many lines as the text
+ * roughly takes, a picture, or a player.
+ */
+export function PreviewSkeleton({ render, size, label }: { render?: Render; size: number; label: string }) {
   return (
     <Skeleton label={label}>
       {render === "image" || render === "video" ? (
@@ -133,13 +137,18 @@ export function PreviewSkeleton({ render, label }: { render?: Render; label: str
       ) : render === "audio" ? (
         <Bone width="min(100%, 28rem)" height="3.4rem" />
       ) : (
-        <div className="preview">
-          <Bone width="85%" height="0.75rem" />
-          <Bone width="70%" height="0.75rem" />
-          <Bone width="45%" height="0.75rem" />
+        // The box and the type of the text itself, so a line is as high as one.
+        <div className="preview mono">
+          {textLines(size).map((width, i) => (
+            <div className="bone-line" key={i}>
+              <Bone width={`${width}%`} height="0.75rem" />
+            </div>
+          ))}
         </div>
       )}
-      <Bone width="8rem" height="0.75rem" />
+      <div className="bone-line small">
+        <Bone width="8rem" height="0.75rem" />
+      </div>
     </Skeleton>
   );
 }

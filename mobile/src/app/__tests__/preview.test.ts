@@ -5,6 +5,7 @@ import {
   kindOf,
   previewOf,
   previewShape,
+  textLines,
   toBase64,
   MAX_FILE_PREVIEW_BYTES,
   PREVIEW_CHARS,
@@ -212,6 +213,16 @@ describe('previewShape', () => {
     expect(previewShape('image/png', '')).toBe('image');
     expect(previewShape('application/octet-stream', 'shot.PNG')).toBe('image');
     expect(previewShape('image/png', 'notes.md')).toBe('text');
+  });
+});
+
+describe('textLines', () => {
+  it('goes by the size, up to what the box shows', () => {
+    expect(textLines(4, 40)).toEqual([10]);
+    expect(textLines(0, 40)).toHaveLength(1);
+    expect(textLines(40, 40)).toHaveLength(1);
+    expect(textLines(41, 40)).toHaveLength(2);
+    expect(textLines(200_000, 40)).toHaveLength(12);
   });
 });
 

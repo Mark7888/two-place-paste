@@ -7,6 +7,7 @@ import { bytes, relative, useNow, when } from "../format";
 import { renderText } from "../text";
 import { Icon } from "../components/Icon";
 import { HistorySkeleton, PreviewSkeleton } from "../components/Skeleton";
+import { Opening } from "../components/Opening";
 import { PreviewBody, entryIcon } from "../preview";
 
 /**
@@ -258,18 +259,20 @@ export function HistoryPanel({
                   </div>
 
                   {expanded ? (
-                    <div className="entry-detail">
-                      {!preview ? (
-                        <PreviewSkeleton render={e.render} label={t("common.decrypting")} />
-                      ) : "error" in preview ? (
-                        <div className="notice error">
-                          <Icon name="alert" />
-                          <span>{preview.error}</span>
-                        </div>
-                      ) : (
-                        <PreviewBody preview={preview} />
-                      )}
-                    </div>
+                    <Opening waiting={!preview}>
+                      <div className="entry-detail">
+                        {!preview ? (
+                          <PreviewSkeleton render={e.render} size={e.bytes ?? e.size} label={t("common.decrypting")} />
+                        ) : "error" in preview ? (
+                          <div className="notice error">
+                            <Icon name="alert" />
+                            <span>{preview.error}</span>
+                          </div>
+                        ) : (
+                          <PreviewBody preview={preview} />
+                        )}
+                      </div>
+                    </Opening>
                   ) : null}
                 </div>
               );

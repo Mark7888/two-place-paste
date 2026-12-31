@@ -53,7 +53,7 @@ export function MediaPreview({ preview, loadMedia, action }: PreviewProps) {
     return <Caption preview={preview} note={t("preview.unplayable")} action={action} />;
   }
   if (!src) {
-    return <PreviewSkeleton render={preview.render} label={t("common.decrypting")} />;
+    return <PreviewSkeleton render={preview.render} size={preview.bytes} label={t("common.decrypting")} />;
   }
 
   const onError = () => setUnplayable(true);

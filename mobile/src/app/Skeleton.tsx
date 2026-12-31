@@ -9,8 +9,9 @@
  */
 
 import React from 'react';
-import { AccessibilityInfo, Animated, Easing, View, type DimensionValue } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, useWindowDimensions, View, type DimensionValue } from 'react-native';
 
+import { textLines } from './preview';
 import { colors, styles } from './theme';
 
 /** How long the bones stay invisible, so a quick answer does not flicker. */
@@ -21,7 +22,15 @@ const DELAY_MS = 150;
  * all of them, unless the system asks for reduced motion. To a screen reader
  * it is one element with a label.
  */
-function Skeleton({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
+function Skeleton({
+  label,
+  delay = DELAY_MS,
+  children,
+}: {
+  label: string;
+  delay?: number;
+  children: React.ReactNode;
+}): React.JSX.Element {
   const opacity = React.useRef(new Animated.Value(0)).current;
 
   React.useEffect(() => {
@@ -46,13 +55,13 @@ function Skeleton({ label, children }: { label: string; children: React.ReactNod
           loop = Animated.loop(Animated.sequence([to(0.45), to(1)]));
           loop.start();
         });
-    }, DELAY_MS);
+    }, delay);
     return () => {
       live = false;
       clearTimeout(timer);
       loop?.stop();
     };
-  }, [opacity]);
+  }, [opacity, delay]);
 
   return (
     <View accessible accessibilityLabel={label} accessibilityState={{ busy: true }}>
@@ -136,26 +145,71 @@ export function StoreSkeleton({ label }: { label: string }): React.JSX.Element {
   );
 }
 
+/** How long an opened row stays closed for content that is on its way. */
+const HOLD_MS = 250;
+
+/**
+ * Opening is the body of a row the user just opened. While `waiting` it holds
+ * back for a moment: most entries are small and arrive within it, so the row
+ * opens once, at its final height, instead of opening on a skeleton and moving
+ * again a blink later. What takes longer opens on the skeleton it is given.
+ */
+export function Opening({ waiting, children }: { waiting: boolean; children: React.ReactNode }): React.JSX.Element | null {
+  const [held, setHeld] = React.useState(true);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setHeld(false), HOLD_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return waiting && held ? null : <>{children}</>;
+}
+
+/** What a text preview's line does not have of the window: the screen's, the
+ *  card's and the box's padding, on both sides. */
+const TEXT_MARGINS = 2 * (16 + 14 + 12);
+/** Roughly how wide a letter of previewText is. */
+const LETTER_WIDTH = 6.5;
+
 /**
  * PreviewSkeleton is an opened entry or item still being fetched and
- * decrypted, in the shape its header says it will have. An image's box is as
- * high as the one ImagePreview holds until the picture is decoded.
+ * decrypted, in the shape its header says it will have: as many lines as a
+ * text of its size roughly takes, or an image's box, as high as the one
+ * ImagePreview holds until the picture is decoded. Opening has already waited,
+ * so it shows at once.
  */
-export function PreviewSkeleton({ shape, label }: { shape: 'text' | 'image'; label: string }): React.JSX.Element {
+export function PreviewSkeleton({
+  shape,
+  size,
+  label,
+}: {
+  shape: 'text' | 'image';
+  size: number;
+  label: string;
+}): React.JSX.Element {
+  const { width: window } = useWindowDimensions();
+  const letters = Math.max(20, Math.floor((window - TEXT_MARGINS) / LETTER_WIDTH));
   return (
-    <Skeleton label={label}>
+    <Skeleton label={label} delay={0}>
       <View style={{ gap: 10 }}>
         {shape === 'image' ? (
           <Bone width="100%" height={160} radius={10} />
         ) : (
-          <View style={[styles.previewBox, styles.previewBoxContent, { gap: 8 }]}>
-            <Bone width="85%" />
-            <Bone width="70%" />
-            <Bone width="45%" />
+          <View style={[styles.previewBox, styles.previewBoxContent, { overflow: 'hidden' }]}>
+            {textLines(size, letters).map((width, i) => (
+              <Line key={i} height={styles.previewText.lineHeight}>
+                <Bone width={`${width}%`} />
+              </Line>
+            ))}
           </View>
         )}
-        <Bone width="35%" />
+        <Line height={styles.small.lineHeight}>
+          <Bone width="35%" />
+        </Line>
       </View>
     </Skeleton>
   );
+}
+
+/** Line gives a bone the height of the line of text it stands for. */
+function Line({ height, children }: { height: number; children: React.ReactNode }): React.JSX.Element {
+  return <View style={{ height, flexShrink: 0, justifyContent: 'center' }}>{children}</View>;
 }

@@ -710,13 +710,18 @@ button.action.choice .choice-why {
 /* What has yet to arrive, in outline (components/Skeleton.tsx). It takes its
    room at once and shows after a moment, so a quick answer does not flicker. */
 .skeleton { animation: skeleton-in 150ms 150ms both; }
+/* An opened row has already waited (components/Opening.tsx). */
+.entry-detail .skeleton { animation-delay: 0ms; }
 .skeleton .item .body,
 .skeleton .add-zone-text { display: grid; gap: 0.5rem; }
 .skeleton .store-filters > .bone:last-child { flex: none; }
 .skeleton .space-bar > .bone { margin-top: 0.4rem; border-radius: 999px; }
-.skeleton .preview { display: grid; gap: 0.6rem; }
-.skeleton > .preview + .bone,
-.skeleton > .bone + .bone { margin-top: 0.6rem; }
+.skeleton .preview { overflow: hidden; }
+.skeleton > .bone-line { margin-top: 0.5rem; }
+
+/* A bone in the place of a line of text, as high as that line would be. */
+.bone-line { display: flex; align-items: center; }
+.bone-line::before { content: "\200b"; }
 
 .bone {
   display: block;

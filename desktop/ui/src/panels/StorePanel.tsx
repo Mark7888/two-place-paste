@@ -17,6 +17,7 @@ import {
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { PreviewSkeleton, StoreSkeleton } from "../components/Skeleton";
+import { Opening } from "../components/Opening";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { FilterEditor } from "./FilterEditor";
 import { bytes, relative, useNow, when } from "../format";
@@ -416,33 +417,35 @@ export function StorePanel({
                       </div>
                     </div>
                     {expanded ? (
-                      <div className="entry-detail">
-                        {!preview ? (
-                          <PreviewSkeleton render={item.render} label={t("common.decrypting")} />
-                        ) : "error" in preview ? (
-                          <div className="notice error">
-                            <Icon name="alert" />
-                            <span>{preview.error}</span>
-                          </div>
-                        ) : (
-                          <PreviewBody
-                            preview={preview}
-                            loadMedia={api.storeItemMedia}
-                            action={
-                              preview.filter_export?.available ? (
-                                <button
-                                  type="button"
-                                  className="action small"
-                                  onClick={() => void importFilters(item.id)}
-                                >
-                                  <Icon name="download" size={14} />
-                                  {t("store.importFilters")}
-                                </button>
-                              ) : undefined
-                            }
-                          />
-                        )}
-                      </div>
+                      <Opening waiting={!preview}>
+                        <div className="entry-detail">
+                          {!preview ? (
+                            <PreviewSkeleton render={item.render} size={item.bytes} label={t("common.decrypting")} />
+                          ) : "error" in preview ? (
+                            <div className="notice error">
+                              <Icon name="alert" />
+                              <span>{preview.error}</span>
+                            </div>
+                          ) : (
+                            <PreviewBody
+                              preview={preview}
+                              loadMedia={api.storeItemMedia}
+                              action={
+                                preview.filter_export?.available ? (
+                                  <button
+                                    type="button"
+                                    className="action small"
+                                    onClick={() => void importFilters(item.id)}
+                                  >
+                                    <Icon name="download" size={14} />
+                                    {t("store.importFilters")}
+                                  </button>
+                                ) : undefined
+                              }
+                            />
+                          )}
+                        </div>
+                      </Opening>
                     ) : null}
                   </div>
                 );

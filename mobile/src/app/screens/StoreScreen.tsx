@@ -28,7 +28,7 @@ import { useSession } from '../SessionContext';
 import { TransferPanel } from '../TransferPanel';
 import { Icon, type IconName } from '../icons';
 import { PreviewBody } from '../PreviewBody';
-import { PreviewSkeleton, StoreSkeleton } from '../Skeleton';
+import { Opening, PreviewSkeleton, StoreSkeleton } from '../Skeleton';
 import { describeError, UserError } from '../i18n/errors';
 import { day, formatSize, when } from '../i18n/format';
 import { headerPreviewable, MAX_FILE_PREVIEW_BYTES, previewOf, previewShape, storeRoom, type Preview } from '../preview';
@@ -440,41 +440,47 @@ export function StoreScreen(): React.JSX.Element {
                 </View>
               </Pressable>
               {expanded && (
-                <View style={{ gap: 8, paddingTop: 4 }}>
-                  {!previewable(it) ? null : loaded === undefined ? (
-                    <PreviewSkeleton shape={previewShape(it.contentType, it.filename)} label={t('common.decrypting')} />
-                  ) : !loaded.ok ? (
-                    <Notice message={loaded.error} tone="error" />
-                  ) : (
-                    <PreviewBody preview={loaded.preview} />
-                  )}
-                  <Button
-                    label={busy === it.id ? t('common.downloading') : receiveLabel(rule)}
-                    icon={rule.ask ? 'download' : 'check'}
-                    onPress={() => copy(it)}
-                    disabled={busy !== null}
-                  />
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      <Button
-                        label={t('store.edit')}
-                        icon="edit"
-                        variant="secondary"
-                        onPress={() => setDialog({ kind: 'edit', item: it })}
-                        disabled={busy !== null}
+                <Opening waiting={previewable(it) && loaded === undefined}>
+                  <View style={{ gap: 8, paddingTop: 4 }}>
+                    {!previewable(it) ? null : loaded === undefined ? (
+                      <PreviewSkeleton
+                        shape={previewShape(it.contentType, it.filename)}
+                        size={it.bodySize}
+                        label={t('common.decrypting')}
                       />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Button
-                        label={t('common.delete')}
-                        icon="trash"
-                        variant="secondary"
-                        onPress={() => confirmDelete(it)}
-                        disabled={busy !== null}
-                      />
+                    ) : !loaded.ok ? (
+                      <Notice message={loaded.error} tone="error" />
+                    ) : (
+                      <PreviewBody preview={loaded.preview} />
+                    )}
+                    <Button
+                      label={busy === it.id ? t('common.downloading') : receiveLabel(rule)}
+                      icon={rule.ask ? 'download' : 'check'}
+                      onPress={() => copy(it)}
+                      disabled={busy !== null}
+                    />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Button
+                          label={t('store.edit')}
+                          icon="edit"
+                          variant="secondary"
+                          onPress={() => setDialog({ kind: 'edit', item: it })}
+                          disabled={busy !== null}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Button
+                          label={t('common.delete')}
+                          icon="trash"
+                          variant="secondary"
+                          onPress={() => confirmDelete(it)}
+                          disabled={busy !== null}
+                        />
+                      </View>
                     </View>
                   </View>
-                </View>
+                </Opening>
               )}
             </View>
           );
