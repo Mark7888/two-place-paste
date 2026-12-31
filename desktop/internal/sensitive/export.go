@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // Export and import of filters (docs/internal/plans/auto-upload-filters.md
@@ -174,7 +176,7 @@ type ImportFilterRow struct {
 
 	// Reason says why an invalid row cannot be imported, or, for an
 	// update, what it changes. Never the value.
-	Reason string
+	Reason i18n.Text
 
 	// ExistingID is the filter on this device a duplicate or update matches.
 	ExistingID string
@@ -183,14 +185,14 @@ type ImportFilterRow struct {
 // ImportDetectorRow is one built-in detector of an import.
 type ImportDetectorRow struct {
 	Name   string
-	Title  string // empty for a detector this build does not have
+	Title  i18n.Text // empty for a detector this build does not have
 	Status ImportStatus
 	// Enabled is the detector's state in the export.
 	Enabled bool
 	// Selected: turning one on starts ticked, turning one off does not. An
 	// import should not quietly lower the protection.
 	Selected bool
-	Reason   string
+	Reason   i18n.Text
 }
 
 // ImportPlan is what an import would do against the current filters.
@@ -233,12 +235,12 @@ func PlanImport(e Export, current []Filter, enabledDetectors []string) ImportPla
 		}
 		switch {
 		case ef.Kind == KindExact:
-			row.Status, row.Reason = ImportInvalid, "an exact match keeps only a hash and cannot be imported"
+			row.Status, row.Reason = ImportInvalid, i18n.T("errors.filters.exactImport")
 		case seenIDs[ef.ID]:
-			row.Status, row.Reason = ImportInvalid, "listed twice in this export"
+			row.Status, row.Reason = ImportInvalid, i18n.T("errors.filters.listedTwice")
 		default:
 			if err := f.Validate(); err != nil {
-				row.Status, row.Reason = ImportInvalid, importReason(err)
+				row.Status, row.Reason = ImportInvalid, i18n.TextOf(err)
 			}
 		}
 		seenIDs[ef.ID] = true
@@ -268,7 +270,7 @@ func PlanImport(e Export, current []Filter, enabledDetectors []string) ImportPla
 				row.Status, row.Selected = ImportNew, true
 				room--
 			} else {
-				row.Status, row.Reason = ImportInvalid, fmt.Sprintf("this device already has the most filters it can keep (%d)", MaxFilters)
+				row.Status, row.Reason = ImportInvalid, i18n.T("errors.filters.noRoom").With("count", MaxFilters)
 			}
 		}
 		plan.Filters = append(plan.Filters, row)
@@ -307,42 +309,30 @@ func PlanImport(e Export, current []Filter, enabledDetectors []string) ImportPla
 		slices.Sort(unknown)
 		for _, name := range unknown {
 			plan.Detectors = append(plan.Detectors, ImportDetectorRow{
-				Name: name, Status: ImportInvalid, Enabled: e.Detectors[name], Reason: "a built-in filter this version does not have",
+				Name: name, Status: ImportInvalid, Enabled: e.Detectors[name], Reason: i18n.T("errors.filters.unknownBuiltin"),
 			})
 		}
 	}
 	return plan
 }
 
-// importReason is a validation failure as the import dialog says it.
-func importReason(err error) string {
-	msg := err.Error()
-	if i := strings.Index(msg, "invalid filter: "); i >= 0 {
-		msg = msg[i+len("invalid filter: "):]
-	}
-	if strings.HasPrefix(msg, "unknown kind") {
-		return "a kind of filter this version does not have"
-	}
-	return msg
-}
-
-// describeUpdate says what an update changes, in words and without values.
-func describeUpdate(ef ExportFilter, have Filter) string {
-	var parts []string
+// describeUpdate says what an update changes, without values.
+func describeUpdate(ef ExportFilter, have Filter) i18n.Text {
+	var parts []i18n.Text
 	if ef.Kind != have.Kind {
-		parts = append(parts, "kind")
+		parts = append(parts, i18n.T("filters.importDialog.change.kind"))
 	}
 	if ef.Target != have.Target {
-		parts = append(parts, "what it applies to")
+		parts = append(parts, i18n.T("filters.importDialog.change.target"))
 	}
 	if ef.Value != have.Value {
-		parts = append(parts, "value")
+		parts = append(parts, i18n.T("filters.importDialog.change.value"))
 	}
 	if ef.CaseInsensitive != have.CaseInsensitive {
-		parts = append(parts, "ignore case")
+		parts = append(parts, i18n.T("filters.importDialog.change.ignoreCase"))
 	}
 	if ef.Label != have.Label {
-		parts = append(parts, "label")
+		parts = append(parts, i18n.T("filters.importDialog.change.label"))
 	}
-	return "changes the " + strings.Join(parts, ", ")
+	return i18n.T("filters.importDialog.changes").With("list", parts)
 }

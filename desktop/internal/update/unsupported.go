@@ -4,11 +4,12 @@ package update
 
 import (
 	"context"
-	"errors"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // errNoApplier is what every operation of unsupportedApplier reports.
-var errNoApplier = errors.New("updates cannot be installed on this platform")
+var errNoApplier = i18n.Errorf(i18n.T("errors.update.notHere"), "updates cannot be installed on this platform")
 
 // unsupportedApplier is the Applier for a platform with no published builds.
 type unsupportedApplier struct{}

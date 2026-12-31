@@ -27,6 +27,9 @@ replace github.com/Mark7888/two-place-paste/pkg/tppclient => ../pkg/tppclient
 //     keeps a slow salted hash of the user's secret instead of the secret
 //     (internal/sensitive). Local only; no protocol crypto. Already in the
 //     module graph through pkg/tppclient, at the same version.
+//   - x/text: plural rules and number formats, for the tray and the
+//     notifications, which are worded here and not by the UI (internal/i18n).
+//     Already in the module graph through x/crypto.
 require (
 	fyne.io/systray v1.12.2
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
@@ -34,6 +37,7 @@ require (
 	github.com/coder/websocket v1.8.15
 	golang.org/x/crypto v0.56.0
 	golang.org/x/sys v0.47.0
+	golang.org/x/text v0.41.0
 )
 
 require (

@@ -2,6 +2,7 @@ import { t as translate } from "i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ApiError,
   api,
   type DetectorView,
   type FilterExportResult,
@@ -12,6 +13,7 @@ import {
   type FilterView,
   type SettingsView,
 } from "../api";
+import { renderText } from "../text";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { FilterExportDialog } from "./FilterExportDialog";
@@ -73,18 +75,24 @@ function testable(f: FilterView, savedExact: Set<string>): boolean {
   return f.value !== "";
 }
 
-/** rowOfError finds the "filter n:" a validation message starts with. */
-function rowOfError(message: string): number | null {
-  const m = /filter (\d+):/.exec(message);
-  return m ? Number(m[1]) - 1 : null;
+/** rowOfError is the filter a refusal is about, as its place in what was sent. */
+function rowOfError(err: unknown): number | null {
+  const text = err instanceof ApiError ? err.text : undefined;
+  if (text?.key !== "errors.filters.at") return null;
+  const position = Number(text.params?.position);
+  return Number.isInteger(position) ? position - 1 : null;
 }
 
-/** matchName names a filter that matched; one with no name is described by the service. */
-function matchName(m: FilterMatch): string {
-  if (!m.name) return m.reason.replace(/^Matches /, "");
-  return m.source === "detector"
-    ? translate("filters.test.matchBuiltin", { name: m.name })
-    : translate("filters.test.matchCustom", { name: m.name });
+/** matchName names a filter that matched: a built-in one by its title, one of
+ *  the user's by its label, or by its kind without one. */
+function matchName(m: FilterMatch, filters: FilterView[], detectors: DetectorView[]): string {
+  if (m.source === "detector") {
+    const detector = detectors.find((d) => d.name === m.rule);
+    return translate("filters.test.matchBuiltin", { name: renderText(detector?.title) || m.rule });
+  }
+  if (m.name) return translate("filters.test.matchCustom", { name: m.name });
+  const filter = filters.find((f) => f.id === m.rule);
+  return translate("filters.test.matchUnnamed", { kind: filter ? kindLabel(filter.kind) : "" });
 }
 
 export function FilterEditor({
@@ -209,9 +217,12 @@ export function FilterEditor({
         } catch (err) {
           if (seq !== testSeq.current) return;
           let msg = err instanceof Error ? err.message : String(err);
-          const i = rowOfError(msg);
-          if (i !== null && sent[i]) {
-            msg = msg.replace(/filter \d+:/, `filter ${filters.indexOf(sent[i]) + 1}:`);
+          const i = rowOfError(err);
+          if (i !== null && sent[i] && err instanceof ApiError && err.text) {
+            // Rows still being filled in were not sent, so the service
+            // counted without them.
+            const position = filters.indexOf(sent[i]) + 1;
+            msg = renderText({ ...err.text, params: { ...err.text.params, position } });
           }
           setMatches(null);
           setTestError(msg);
@@ -251,7 +262,7 @@ export function FilterEditor({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(msg);
-      const row = rowOfError(msg);
+      const row = rowOfError(err);
       setErrorRow(row);
       if (row !== null) setTab("custom");
     } finally {
@@ -287,7 +298,7 @@ export function FilterEditor({
   };
   const exported = (res: FilterExportResult) => {
     setExportAsk(null);
-    setNotice(res.message.charAt(0).toUpperCase() + res.message.slice(1) + ".");
+    setNotice(renderText(res.message));
   };
 
   // Applies what the user ticked to the draft: an update replaces the filter
@@ -581,8 +592,8 @@ export function FilterEditor({
                   }
                 />
                 <span className="text">
-                  <strong>{d.title}</strong>
-                  <span className="why">{d.description}</span>
+                  <strong>{renderText(d.title)}</strong>
+                  <span className="why">{renderText(d.description)}</span>
                 </span>
               </label>
             ))}
@@ -614,7 +625,7 @@ export function FilterEditor({
           ) : (
             <p className="small">
               <Icon name="lock" size={13} />{" "}
-              {t("filters.test.matches", { list: matches.map(matchName).join(", ") })}
+              {t("filters.test.matches", { list: matches.map((m) => matchName(m, filters, detectors)).join(", ") })}
             </p>
           )}
         </div>

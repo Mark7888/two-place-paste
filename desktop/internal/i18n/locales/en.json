@@ -60,7 +60,191 @@
     "hoursAgo": "{{n}} h ago"
   },
   "errors": {
-    "serviceAnswered": "the service answered {{status}}"
+    "serviceAnswered": "The service answered {{status}}.",
+    "badRequest": "The service did not accept the request: {{detail}}",
+    "internal": "The service could not do that. Its log says why.",
+    "unexpected": "Something unexpected went wrong: {{detail}}",
+    "starting": "The service is still starting.",
+    "shuttingDown": "TwoPlacePaste is shutting down.",
+    "notInGroup": "This device is not in a group yet: create one or pair with a device that is.",
+    "directionUnknown": "This service cannot tell which side is newer: it has not seen the clipboard change. Choose upload or download.",
+    "sensitive": "This is a protected entry. Confirm to push it anyway.",
+    "revocationGone": "That revocation is no longer pending. Fetch the device list and try again.",
+    "joinGone": "That device is no longer waiting to join. Show a new pairing code and try again.",
+    "offerGone": "That pairing code is no longer pending. Read it again and try once more.",
+    "keysNotDeleted": "This device's keys could not be deleted.",
+    "keyRefused": "The server offered this device a new group key it could not verify, so it kept the one it has ({{detail}}). If this keeps happening, the server needs updating or is not to be trusted. Leaving the group and pairing this device again fixes it either way.",
+    "clipboard": {
+      "read": "The clipboard could not be read.",
+      "write": "The clipboard could not be written.",
+      "empty": "The clipboard is empty."
+    },
+    "entry": {
+      "oldKey": "That entry predates this device's group key and cannot be opened.",
+      "notMedia": "This entry is not audio or video.",
+      "noPreview": "This entry has no preview. Copy it instead.",
+      "wrongType": "This entry's content does not match its type, so it is not previewed. Copy it instead."
+    },
+    "relay": {
+      "unreachable": "The service could not reach the relay.",
+      "connectionLost": "The connection to the relay was lost.",
+      "noGroup": "This device is not in a group yet.",
+      "groupDeleted": "The server admin deleted this device's group. Create a new group or pair with another device.",
+      "revoked": "This device was revoked. Pair it again to rejoin the group.",
+      "clientOutdated": "The relay needs a newer version of TwoPlacePaste. Update this app to keep syncing.",
+      "relayOutdated": "The relay is too old for this. Ask its operator to update it.",
+      "newerCode": "That code was made by a newer version of TwoPlacePaste. Update this app to use it.",
+      "epochConflict": "Another device changed the group key first. Refresh and try again.",
+      "epochAhead": "This device is waiting for its copy of the new group key.",
+      "tooLarge": "That is larger than the relay accepts.",
+      "storageFull": "The relay's storage is full right now. Try again shortly.",
+      "tokenUsed": "That token has already been used.",
+      "turnedDown": "The other device turned this join down. Show a new code there to try again.",
+      "tokenExpired": "That token has expired. Generate a new one.",
+      "rateLimited": "The relay is rate limiting. Try again shortly.",
+      "notFound": "The relay has no such record.",
+      "noEntry": "The group has no entry."
+    },
+    "failed": {
+      "upload": "The service could not upload the clipboard.",
+      "fetchLatest": "The service could not fetch the latest entry.",
+      "fetchEntry": "The service could not fetch that entry.",
+      "readLatest": "The service could not read the group's latest entry.",
+      "listHistory": "The service could not list the history.",
+      "listDevices": "The service could not list the group's devices.",
+      "prepareRevocation": "The service could not prepare that revocation.",
+      "revoke": "The service could not revoke that device.",
+      "admit": "The service could not admit that device.",
+      "showCode": "The service could not show a pairing code.",
+      "readCode": "The service could not read that pairing code.",
+      "startPairing": "The service could not start pairing.",
+      "join": "The service could not join that pairing.",
+      "createGroup": "The service could not create a group.",
+      "switchGroups": "The service could not switch groups.",
+      "setAside": "The service could not set the group aside.",
+      "removeGroup": "The service could not remove the group.",
+      "readStoreLimits": "The service could not read the store's limits.",
+      "listStore": "The service could not list the store.",
+      "saveToStore": "The service could not save to the store.",
+      "editItem": "The service could not edit the item.",
+      "deleteItem": "The service could not delete the item.",
+      "fetchItem": "The service could not fetch the item."
+    },
+    "groups": {
+      "off": "Turn on “Keep several groups” in Settings to use more than one group.",
+      "unknown": "That group is no longer on this device.",
+      "newerVersion": "The other groups were saved by a newer version of TwoPlacePaste. Update it to use them."
+    },
+    "store": {
+      "off": "The store is turned off for this group.",
+      "full": "The store is full. Delete some items, or ask your relay operator for more room.",
+      "tooLarge": "That is larger than the store accepts.",
+      "unreadable": "That item could not be decrypted on this device.",
+      "details": "Check the details: a name is required, and each field has a length limit.",
+      "gone": "That item is no longer in the store. The list has been refreshed.",
+      "editedElsewhere": "Another device edited this item first. The list now shows its version.",
+      "duplicate": "The store already holds this content.",
+      "newerKey": "Saved with a group key this device has not received yet.",
+      "notDecrypted": "It could not be decrypted on this device.",
+      "notMedia": "This item is not audio or video.",
+      "noPreview": "This item has no preview. Copy it instead.",
+      "wrongType": "This item's content does not match its type, so it is not previewed. Copy it instead."
+    },
+    "settings": {
+      "port": "That port cannot be used.",
+      "watch": "This build cannot reach a clipboard, so it cannot watch one.",
+      "apply": "This build cannot reach a clipboard, so it cannot write one.",
+      "limit": "A limit must be between 0 (no limit) and 1 TB.",
+      "language": "This build does not have that language.",
+      "update": "Those update settings cannot be used.",
+      "loginItemUnsupported": "This platform has no login item in this build.",
+      "loginItem": "The login item could not be changed.",
+      "save": "The settings could not be saved."
+    },
+    "filters": {
+      "at": "Filter {{position}}: {{reason}}",
+      "tooMany_one": "At most {{count}} filter can be saved.",
+      "tooMany_other": "At most {{count}} filters can be saved.",
+      "unknownDetector": "There is no built-in filter called “{{name}}”.",
+      "detectorTwice": "The built-in filter “{{name}}” is listed twice.",
+      "sampleTooLarge": "A test sample is limited to 1 MB.",
+      "id": "It has no usable id.",
+      "duplicateId": "Another filter has the same id.",
+      "target": "It applies to something this version does not know.",
+      "labelTooLong_one": "Its label is longer than {{count}} character.",
+      "labelTooLong_other": "Its label is longer than {{count}} characters.",
+      "valueTooLong_one": "Its value is longer than {{count}} byte.",
+      "valueTooLong_other": "Its value is longer than {{count}} bytes.",
+      "empty": "Its value is empty.",
+      "emptyPattern": "Its pattern is empty.",
+      "pattern": "Its pattern does not compile: {{detail}}.",
+      "exactTextOnly": "An exact match applies to text only.",
+      "exactMissing": "Type the exact text to match.",
+      "exactLength": "An exact match must be 1 to {{max}} bytes long.",
+      "exactHash": "Its saved hash cannot be used. Type the exact text again.",
+      "strayHash": "Only an exact match has a hash.",
+      "kind": "A kind of filter this version does not have.",
+      "salt": "Exact matches need this installation's salt, which is missing.",
+      "notSaved": "That filter is not saved on this device. Save the filters first.",
+      "exactExport": "An exact match keeps only a hash, so it cannot be exported.",
+      "exactImport": "An exact match keeps only a hash and cannot be imported.",
+      "exportTooLarge": "These filters are too large to export in one piece. Export fewer of them, one at a time.",
+      "notExport": "That store item is not an exported filter set.",
+      "noExportCopied": "The clipboard does not hold an exported filter set. Copy one first, from the store or another device.",
+      "listedTwice": "Listed twice in this export.",
+      "noRoom_one": "This device already has the most filters it can keep ({{count}}).",
+      "noRoom_other": "This device already has the most filters it can keep ({{count}}).",
+      "unknownBuiltin": "A built-in filter this version does not have."
+    },
+    "update": {
+      "check": "The update check failed: {{reason}}",
+      "install": "The update could not be installed: {{reason}}",
+      "rollback": "Could not roll back: {{reason}}",
+      "busy": "An update is already in progress.",
+      "none": "There is no update to install. Check for one first.",
+      "stillBuilding": "That commit's build has not finished yet.",
+      "older": "{{version}} is older than the running build. Confirm to install it anyway.",
+      "unsigned": "This build is unsigned. Review where it came from and confirm to install it.",
+      "cannotRestart": "This process cannot restart itself.",
+      "noPrevious": "There is no previous build to go back to.",
+      "notStarted": "The new build is installed but could not be started. Quit and reopen TwoPlacePaste to finish.",
+      "development": "This is a development build, which never replaces itself.",
+      "noBuilds": "No builds are published for this platform.",
+      "notHere": "Updates cannot be installed on this platform.",
+      "notLocated": "The running program could not be located.",
+      "notInBundle": "TwoPlacePaste is not running from its .app bundle, so it cannot replace itself.",
+      "moveToApplications": "Move TwoPlacePaste to the Applications folder before updating it.",
+      "folderMac": "TwoPlacePaste is in {{folder}}, which this account cannot write to. Move it to ~/Applications to update it without an administrator password.",
+      "folderWindows": "TwoPlacePaste is installed in {{folder}}, which this account cannot write to.",
+      "missingFile": "The build {{version}} has no {{file}}.",
+      "checksum": "The download does not match its manifest.",
+      "signature": "The manifest's signature does not verify.",
+      "stalled_one": "The download stalled: nothing arrived for {{count}} second. Check the connection and try again.",
+      "stalled_other": "The download stalled: nothing arrived for {{count}} seconds. Check the connection and try again.",
+      "buildFailed": "The build of commit {{commit}} failed.",
+      "badHash": "“{{hash}}” is not a commit hash. Use at least 7 hex characters.",
+      "noSuchCommit": "There is no commit {{commit}} in {{repository}}. A short hash that matches several commits needs more characters.",
+      "commitLookup": "The commit could not be looked up: {{reason}}",
+      "chooseCommit": "Choose the commit to install: enter its hash above.",
+      "noDesktopBuild": "No desktop build exists for commit {{commit}}. Only commits on the default branch and the latest commit of an open pull request are built, and only when they change desktop/.",
+      "noArtifact": "The build of {{commit}} has no {{platform}} artifact: {{url}}",
+      "expired": "The build of {{commit}} has expired. Re-run it to install it: {{url}}",
+      "otherCommit": "The build's manifest is for commit {{found}}, not {{commit}}.",
+      "noChecksum": "GitHub gave no checksum for this unsigned build, so it cannot be verified.",
+      "rateLimit": "GitHub's rate limit is used up. Try again in a while.",
+      "refused": "GitHub refused the request ({{status}}). The token may lack the Actions: Read permission.",
+      "answered": "GitHub answered {{status}}.",
+      "unreachable": "GitHub could not be reached: {{detail}}",
+      "tokenRejected": "GitHub rejected the token. It may have expired or been revoked.",
+      "noToken": "The Nightly channel needs a GitHub token. Add one below.",
+      "notToken": "That is not a GitHub token.",
+      "noKeystore": "This build has no keystore to keep a token in.",
+      "newTokenRejected": "GitHub rejected that token.",
+      "tokenCannotSee": "That token cannot see {{repository}}. Give it access to this repository.",
+      "tokenCheck": "The token could not be checked: {{reason}}",
+      "tokenSave": "The token could not be stored.",
+      "tokenRemove": "The token could not be removed."
+    }
   },
   "app": {
     "sections": "Sections",
@@ -531,7 +715,7 @@
     "auto": "Install updates automatically",
     "autoWhy": "Checks every few hours and installs while the computer is idle. Off by default.",
     "autoNightly": "Nightly installs only the commit you choose.",
-    "cannotInstall": "Updates cannot be installed here: {{reason}}.",
+    "cannotInstall": "Updates cannot be installed here: {{reason}}",
     "checkNow": "Check now",
     "rollBack": "Roll back to {{version}}",
     "installRestart": "Install and restart",
@@ -551,7 +735,8 @@
       "verifying": "Verifying…",
       "installing": "Installing…",
       "restarting": "Done. TwoPlacePaste is restarting and opens in a new tab in a few seconds; if it does not, open it again from the tray icon.",
-      "building": "That commit is still building. TwoPlacePaste looks again every minute and offers it here once its run has finished."
+      "building": "That commit is still building. TwoPlacePaste looks again every minute and offers it here once its run has finished.",
+      "nothingPublished": "Nothing has been published on the {{channel}} channel yet."
     },
     "token": {
       "label": "GitHub token",
@@ -635,7 +820,8 @@
       "none": "No filter matches this sample.",
       "matches": "Sensitive — matches {{list}}",
       "matchBuiltin": "“{{name}}” (built-in)",
-      "matchCustom": "“{{name}}” (custom)"
+      "matchCustom": "“{{name}}” (custom)",
+      "matchUnnamed": "a custom “{{kind}}” filter"
     },
     "export": {
       "titleOne": "Export filter",
@@ -653,7 +839,15 @@
       "toClipboard": "Copy to clipboard",
       "toStore": "Save to Store",
       "storeName": "Name in the store",
-      "duplicate": "The store already holds this export, as “{{name}}”."
+      "duplicate": "The store already holds this export, as “{{name}}”.",
+      "copied_one": "Copied {{count}} custom filter to the clipboard.",
+      "copied_other": "Copied {{count}} custom filters to the clipboard.",
+      "copiedAll_one": "Copied {{count}} custom filter and the built-in filters' settings to the clipboard.",
+      "copiedAll_other": "Copied {{count}} custom filters and the built-in filters' settings to the clipboard.",
+      "saved_one": "Saved {{count}} custom filter to the store as “{{name}}”.",
+      "saved_other": "Saved {{count}} custom filters to the store as “{{name}}”.",
+      "savedAll_one": "Saved {{count}} custom filter and the built-in filters' settings to the store as “{{name}}”.",
+      "savedAll_other": "Saved {{count}} custom filters and the built-in filters' settings to the store as “{{name}}”."
     },
     "importDialog": {
       "title": "Import filters",
@@ -682,10 +876,147 @@
       "staysOn": "On here, off in the export — stays on",
       "new": "New",
       "update": "Update — changes it",
-      "updateReason": "Update — {{reason}}",
       "duplicate": "Already on this device",
       "invalid": "Can't import — not valid here",
-      "invalidReason": "Can't import — {{reason}}"
+      "invalidReason": "Can't import: {{reason}}",
+      "changes": "Update — changes {{list}}",
+      "change": {
+        "kind": "the kind",
+        "target": "what it applies to",
+        "value": "the value",
+        "ignoreCase": "the ignore case option",
+        "label": "the label"
+      }
+    },
+    "detectors": {
+      "privateKeys": {
+        "title": "Private keys",
+        "description": "PEM, OpenSSH and PGP private key blocks (-----BEGIN … PRIVATE KEY-----)."
+      },
+      "jwt": {
+        "title": "JSON Web Tokens",
+        "description": "Signed session and API tokens of the form eyJ….eyJ….…"
+      },
+      "apiTokens": {
+        "title": "Cloud and API tokens",
+        "description": "AWS, GitHub, GitLab, Slack, Stripe, Anthropic, OpenAI, Google, npm and SendGrid keys, by their prefixes."
+      },
+      "paymentCards": {
+        "title": "Payment card numbers",
+        "description": "13 to 19 digits that pass the card checksum (Luhn)."
+      },
+      "iban": {
+        "title": "IBANs",
+        "description": "International bank account numbers that pass the IBAN checksum."
+      }
     }
+  },
+  "results": {
+    "clipboardEmpty": "The clipboard is empty.",
+    "noEntry": "The group has no entry yet.",
+    "nothing": "Nothing to sync.",
+    "waitingForKey": "Waiting for this device's copy of the new group key.",
+    "uploaded": {
+      "text": "Uploaded {{size, bytes}} of text.",
+      "image": "Uploaded an image ({{size, bytes}}).",
+      "file": "Uploaded a file ({{name}}, {{size, bytes}})."
+    },
+    "copied": {
+      "text": "Copied {{size, bytes}} of text to the clipboard.",
+      "image": "Copied an image ({{size, bytes}}) to the clipboard.",
+      "file": "Copied a file ({{name}}, {{size, bytes}}) to the clipboard."
+    }
+  },
+  "skipped": {
+    "upload": "Not uploaded automatically: {{size, bytes}} is over your {{limit, bytes}} auto-upload limit. Use Upload to send it.",
+    "uploadFailed": "Automatic upload of {{size, bytes}} failed. {{reason}} Use Upload to try again.",
+    "paused": "An entry of {{size, bytes}} arrived while auto-sync was paused and was not copied here. Use Download or History to get it.",
+    "download": "An entry of {{size, bytes}} arrived and was not copied here automatically: it is over your {{limit, bytes}} auto-download limit. Use Download or History to get it."
+  },
+  "sensitive": {
+    "concealed": "marked private by the app that copied it",
+    "transient": "marked temporary by the app that copied it",
+    "export": "an exported filter set",
+    "detector": "matches built-in filter “{{name}}”",
+    "filter": "matches custom filter “{{label}}”",
+    "filterKind": "matches a custom “{{kind}}” filter"
+  },
+  "formats": {
+    "png": "PNG image",
+    "jpeg": "JPEG image",
+    "gif": "GIF image",
+    "webp": "WebP image",
+    "bmp": "BMP image",
+    "icon": "Icon",
+    "avif": "AVIF image",
+    "svg": "SVG image",
+    "mp3": "MP3 audio",
+    "wav": "WAV audio",
+    "ogg": "Ogg audio",
+    "flac": "FLAC audio",
+    "aac": "AAC audio",
+    "mp4": "MP4 video",
+    "webm": "WebM video",
+    "quicktime": "QuickTime video",
+    "text": "Text",
+    "markdown": "Markdown",
+    "data": "Data",
+    "config": "Config",
+    "web": "Web source",
+    "source": "Source code"
+  },
+  "noPreview": {
+    "unknown": "Type unknown",
+    "unsupported": "No preview for this type",
+    "tooLarge": "Larger than the auto-download limit"
+  },
+  "tray": {
+    "status": {
+      "connecting": "Connecting…",
+      "connected": "Connected",
+      "uploading": "Uploading…",
+      "downloading": "Downloading…",
+      "syncing": "Uploading and downloading…",
+      "disconnected": "Disconnected — retrying",
+      "unpaired": "Not paired — open the app to set up",
+      "failed": "Not running",
+      "skippedUpload": "Your last copy was not uploaded automatically — open the app",
+      "skippedDownload": "A new entry was not downloaded automatically — open the app",
+      "paused": "Auto-sync paused"
+    },
+    "syncNow": "Sync now",
+    "syncNowWhy": "Sync the clipboard with the group",
+    "upload": "Upload this clipboard",
+    "uploadWhy": "Send this machine's clipboard to the group",
+    "download": "Download the latest",
+    "downloadWhy": "Put the group's latest entry on this clipboard",
+    "push": "Push protected entry anyway",
+    "pushWhy": "Upload the protected clipboard to the group anyway",
+    "pause": "Pause auto-sync for 5 minutes",
+    "pauseWhy": "Hold automatic uploads and downloads for a few minutes",
+    "resume": "Resume auto-sync (paused until {{until}})",
+    "open": "Open TwoPlacePaste",
+    "openWhy": "Open the app in your browser",
+    "checkForUpdates": "Check for updates…",
+    "checkForUpdatesWhy": "Check the update channel for a newer build",
+    "quit": "Quit",
+    "quitWhy": "Stop the service",
+    "notStarted": "TwoPlacePaste could not start",
+    "openSettingsFile": "Open the settings file…",
+    "portInUse": "Port {{port}} is already in use.",
+    "portFailed": "Port {{port}} could not be opened: {{detail}}",
+    "choose": {
+      "title": "Which way should this sync go?",
+      "body": "TwoPlacePaste has not seen this clipboard change, so it cannot tell which side is newer."
+    },
+    "sensitive": {
+      "title": "This is a protected entry",
+      "body": "Push it to your other devices anyway?",
+      "bodyReason": "Protected: {{reason}}. Push it to your other devices anyway?",
+      "push": "Push anyway"
+    },
+    "syncFailed": "Sync failed",
+    "syncFailedBody": "The sync could not be completed. Open TwoPlacePaste for details.",
+    "nothingToSync": "Nothing to sync"
   }
 }

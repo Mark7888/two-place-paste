@@ -15,6 +15,7 @@ import (
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/buildinfo"
 	"github.com/Mark7888/two-place-paste/desktop/internal/config"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 )
 
@@ -129,7 +130,7 @@ type Manager struct {
 	mu          sync.Mutex
 	prefs       config.Settings
 	state       string
-	message     string
+	message     i18n.Text
 	avail       *candidate
 	lastChecked time.Time
 	previous    *localui.BuildView
@@ -264,7 +265,7 @@ func (m *Manager) SetPreferences(s config.Settings) {
 		// What was on offer belonged to the old channel.
 		m.avail = nil
 		m.state = localui.UpdateStateIdle
-		m.message = ""
+		m.message = i18n.Text{}
 		m.failedRun = ""
 		m.buildingSince = time.Time{}
 	}
@@ -303,20 +304,23 @@ func (m *Manager) viewLocked() localui.UpdateView {
 		v.LastChecked = &t
 	}
 	if err := m.readyLocked(); err != nil {
-		v.CannotInstall = err.Error()
+		v.CannotInstall = i18n.TextOf(err)
 	} else {
 		v.CanInstall = true
 	}
 	return v
 }
 
+// errNoBuilds is a platform CI builds nothing for.
+var errNoBuilds = i18n.Errorf(i18n.T("errors.update.noBuilds"), "no builds are published for this platform")
+
 // readyLocked says why this installation cannot replace itself, if it cannot.
 func (m *Manager) readyLocked() error {
 	if m.opts.Current.Channel == buildinfo.LocalChannel && !m.opts.AllowLocal {
-		return errors.New("this is a development build, which never replaces itself")
+		return i18n.Errorf(i18n.T("errors.update.development"), "a development build never replaces itself")
 	}
 	if m.asset == "" {
-		return errors.New("no builds are published for this platform")
+		return errNoBuilds
 	}
 	if m.notReady != nil {
 		return fmt.Errorf("%w", m.notReady)
@@ -337,12 +341,12 @@ func (m *Manager) check(ctx context.Context, quiet bool) (localui.UpdateView, er
 	m.mu.Lock()
 	if m.busy {
 		m.mu.Unlock()
-		return localui.UpdateView{}, localui.Errorf(http.StatusConflict, nil, "an update is already in progress")
+		return localui.UpdateView{}, localui.Fail(http.StatusConflict, nil, i18n.T("errors.update.busy"))
 	}
 	m.busy = true
 	if !quiet {
 		m.state = localui.UpdateStateChecking
-		m.message = ""
+		m.message = i18n.Text{}
 		m.failedRun = ""
 	}
 	prefs := m.prefs
@@ -373,11 +377,11 @@ func (m *Manager) check(ctx context.Context, quiet bool) (localui.UpdateView, er
 	case errors.Is(err, ErrNoRelease):
 		m.avail = nil
 		m.state = localui.UpdateStateUpToDate
-		m.message = fmt.Sprintf("nothing has been published on the %s channel yet", prefs.Channel())
+		m.message = i18n.T("updates.state.nothingPublished").With("channel", prefs.Channel())
 		err = nil
 	case err != nil:
 		m.state = localui.UpdateStateError
-		m.message = err.Error()
+		m.message = i18n.TextOf(err)
 		if errors.As(err, &failed) {
 			m.avail = nil
 			m.failedRun = failed.run
@@ -412,7 +416,7 @@ func (m *Manager) check(ctx context.Context, quiet bool) (localui.UpdateView, er
 
 	if err != nil {
 		m.opts.Logger.Warn("update check failed", "channel", prefs.Channel(), "error", err)
-		return v, localui.Errorf(http.StatusBadGateway, err, "the update check failed: %v", err)
+		return v, localui.Fail(http.StatusBadGateway, err, i18n.T("errors.update.check").With("reason", i18n.TextOf(err)))
 	}
 	if cand != nil && !cand.view.Building {
 		m.opts.Logger.Info("update available", "channel", prefs.Channel(),
@@ -425,7 +429,7 @@ func (m *Manager) check(ctx context.Context, quiet bool) (localui.UpdateView, er
 // one.
 func (m *Manager) find(ctx context.Context, prefs config.Settings) (*candidate, error) {
 	if m.asset == "" {
-		return nil, errors.New("no builds are published for this platform")
+		return nil, errNoBuilds
 	}
 	switch ch := prefs.Channel(); ch {
 	case config.ChannelStable, config.ChannelBeta:
@@ -444,7 +448,8 @@ func (m *Manager) findRelease(ctx context.Context, channel string) (*candidate, 
 	}
 	file, ok := man.File(m.asset)
 	if !ok {
-		return nil, fmt.Errorf("the %s build %s has no %s", channel, man.Version, m.asset)
+		return nil, i18n.Errorf(i18n.T("errors.update.missingFile").With("version", man.Version).With("file", m.asset),
+			"the %s build %s has no %s", channel, man.Version, m.asset)
 	}
 	cur := m.opts.Current
 	older := man.Stamp < cur.Stamp
@@ -522,7 +527,7 @@ func (m *Manager) installBuild(ctx context.Context, req localui.InstallRequest, 
 		return localui.UpdateView{}, err
 	}
 	m.state = localui.UpdateStateDownloading
-	m.message = ""
+	m.message = i18n.Text{}
 	m.progressDone, m.progressTotal, m.progressAt = 0, 0, time.Time{}
 	m.mu.Unlock()
 	m.changed()
@@ -531,12 +536,12 @@ func (m *Manager) installBuild(ctx context.Context, req localui.InstallRequest, 
 		m.mu.Lock()
 		m.busy = false
 		m.state = localui.UpdateStateError
-		m.message = err.Error()
+		m.message = i18n.TextOf(err)
 		v := m.viewLocked()
 		m.mu.Unlock()
 		m.changed()
 		m.opts.Logger.Error("update failed", "version", cand.view.Version, "error", err)
-		return v, localui.Errorf(http.StatusInternalServerError, err, "the update could not be installed: %v", err)
+		return v, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.update.install").With("reason", i18n.TextOf(err)))
 	}
 
 	m.mu.Lock()
@@ -548,24 +553,23 @@ func (m *Manager) installBuild(ctx context.Context, req localui.InstallRequest, 
 func (m *Manager) beginInstallLocked(req localui.InstallRequest) (*candidate, error) {
 	switch {
 	case m.busy:
-		return nil, localui.Errorf(http.StatusConflict, nil, "an update is already in progress")
+		return nil, localui.Fail(http.StatusConflict, nil, i18n.T("errors.update.busy"))
 	case m.avail == nil:
-		return nil, localui.Errorf(http.StatusConflict, nil, "there is no update to install; check for one first")
+		return nil, localui.Fail(http.StatusConflict, nil, i18n.T("errors.update.none"))
 	case m.avail.view.Building:
-		return nil, localui.Errorf(http.StatusConflict, nil, "that commit's build has not finished yet")
+		return nil, localui.Fail(http.StatusConflict, nil, i18n.T("errors.update.stillBuilding"))
 	case m.avail.view.Older && !req.AllowOlder:
-		return nil, localui.Errorf(http.StatusConflict, nil,
-			"%s is older than the running build; confirm to install it anyway", m.avail.view.Version)
+		return nil, localui.Fail(http.StatusConflict, nil,
+			i18n.T("errors.update.older").With("version", m.avail.view.Version))
 	case m.avail.view.NeedsConfirmation && !req.Confirm:
-		return nil, localui.Errorf(http.StatusConflict, nil,
-			"this build is unsigned; review where it came from and confirm to install it")
+		return nil, localui.Fail(http.StatusConflict, nil, i18n.T("errors.update.unsigned"))
 	case m.opts.Quit == nil:
-		return nil, localui.Errorf(http.StatusNotImplemented, nil, "this process cannot restart itself")
+		return nil, localui.Fail(http.StatusNotImplemented, nil, i18n.T("errors.update.cannotRestart"))
 	}
 	// Asked afresh: the folder may have changed since the last answer.
 	m.notReady = m.opts.Applier.Ready()
 	if err := m.readyLocked(); err != nil {
-		return nil, localui.Errorf(http.StatusConflict, err, "%v", err)
+		return nil, localui.Fail(http.StatusConflict, err, i18n.TextOf(err))
 	}
 	m.busy = true
 	return m.avail, nil
@@ -604,13 +608,13 @@ func (m *Manager) Rollback(ctx context.Context) (localui.UpdateView, error) {
 	switch {
 	case m.busy:
 		m.mu.Unlock()
-		return localui.UpdateView{}, localui.Errorf(http.StatusConflict, nil, "an update is already in progress")
+		return localui.UpdateView{}, localui.Fail(http.StatusConflict, nil, i18n.T("errors.update.busy"))
 	case !m.opts.Applier.HasPrevious():
 		m.mu.Unlock()
-		return localui.UpdateView{}, localui.Errorf(http.StatusConflict, nil, "there is no previous build to go back to")
+		return localui.UpdateView{}, localui.Fail(http.StatusConflict, nil, i18n.T("errors.update.noPrevious"))
 	case m.opts.Quit == nil:
 		m.mu.Unlock()
-		return localui.UpdateView{}, localui.Errorf(http.StatusNotImplemented, nil, "this process cannot restart itself")
+		return localui.UpdateView{}, localui.Fail(http.StatusNotImplemented, nil, i18n.T("errors.update.cannotRestart"))
 	}
 	m.busy = true
 	m.state = localui.UpdateStateInstalling
@@ -631,8 +635,8 @@ func (m *Manager) Rollback(ctx context.Context) (localui.UpdateView, error) {
 	if err != nil {
 		m.busy = false
 		m.state = localui.UpdateStateError
-		m.message = err.Error()
-		return m.viewLocked(), localui.Errorf(http.StatusInternalServerError, err, "could not roll back: %v", err)
+		m.message = i18n.TextOf(err)
+		return m.viewLocked(), localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.update.rollback").With("reason", i18n.TextOf(err)))
 	}
 	return m.viewLocked(), nil
 }
@@ -642,7 +646,7 @@ func (m *Manager) Rollback(ctx context.Context) (localui.UpdateView, error) {
 // build opens the app to say, or "" for nothing.
 func (m *Manager) restart(show string) error {
 	if err := m.opts.Applier.Relaunch(relaunchArgs(os.Getpid(), show)); err != nil {
-		return fmt.Errorf("the new build is installed but could not be started; quit and reopen TwoPlacePaste to finish: %w", err)
+		return i18n.Errorf(i18n.T("errors.update.notStarted"), "start the new build: %w", err)
 	}
 	m.setState(localui.UpdateStateRestarting)
 	go func() {

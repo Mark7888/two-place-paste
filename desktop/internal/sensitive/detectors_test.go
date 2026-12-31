@@ -74,7 +74,7 @@ func TestDetectorCatalogue(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
 	for _, d := range Detectors() {
-		if d.Name == "" || d.Title == "" || d.Description == "" || d.match == nil {
+		if d.Name == "" || d.Title.IsZero() || d.Description.IsZero() || d.match == nil {
 			t.Errorf("detector %+v is incomplete", d)
 		}
 		if seen[d.Name] {

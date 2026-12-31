@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // The stub is also the updater.
@@ -24,7 +26,7 @@ func (s *stubAPI) CheckUpdate(context.Context) (UpdateView, error) {
 func (s *stubAPI) InstallUpdate(_ context.Context, req InstallRequest) (UpdateView, error) {
 	s.record("update-install")
 	if !req.Confirm {
-		return UpdateView{}, Errorf(http.StatusConflict, nil, "confirm it")
+		return UpdateView{}, Fail(http.StatusConflict, nil, i18n.T("errors.update.unsigned"))
 	}
 	return UpdateView{State: UpdateStateRestarting}, nil
 }

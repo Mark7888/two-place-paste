@@ -8,6 +8,7 @@
 // ends up in history, in a bookmark and in a screenshot.
 
 import { t } from "i18next";
+import { renderText, textFrom, type Text } from "./text";
 
 const TOKEN_HEADER = "X-TPP-Token";
 
@@ -33,11 +34,11 @@ export interface ClipboardView {
   bytes: number;
   preview?: string;
   changed_at?: string;
-  error?: string;
+  error?: Text;
   /** Set for a password manager's copy or a detector or filter match. The
    *  preview is then withheld; revealClipboard fetches it on request. */
   sensitive?: boolean;
-  sensitive_reason?: string;
+  sensitive_reason?: Text;
   /** The length of a masked text, in characters. */
   chars?: number;
 }
@@ -52,7 +53,7 @@ export interface PauseView {
 
 /** SensitiveNote is the last copy auto-watch kept here because it was sensitive. */
 export interface SensitiveNote {
-  reason: string;
+  reason: Text;
   at: string;
 }
 
@@ -72,7 +73,7 @@ export interface EntryView {
   /** A format the service can draw, within the auto-download limit;
    *  no_preview says why not. */
   previewable: boolean;
-  no_preview?: string;
+  no_preview?: Text;
   /** How a previewable entry is drawn. */
   render?: Render;
   /** The store already holds this entry's content. */
@@ -91,7 +92,7 @@ export interface SkippedView {
   direction: "upload" | "download";
   entry_id?: string;
   bytes: number;
-  message: string;
+  message: Text;
   at: string;
 }
 
@@ -134,7 +135,7 @@ export interface Status {
   /** Set when the relay offered a group key this device could not verify. */
   key_refused?: KeyRefusedNote;
   last_sync?: string;
-  last_error?: string;
+  last_error?: Text;
   clipboard: ClipboardView;
   latest?: EntryView;
   direction_known: boolean;
@@ -196,7 +197,7 @@ export interface GroupsView {
 export interface SyncResult {
   direction: Direction;
   changed: boolean;
-  message: string;
+  message: Text;
   entry?: EntryView;
 }
 
@@ -235,7 +236,7 @@ export interface EntryPreview {
   kind: "text" | "image" | "file";
   render: Render;
   /** The format's name for the screen, from the service's preview table. */
-  format: string;
+  format: Text;
   text?: string;
   truncated?: boolean;
   image_data_url?: string;
@@ -290,7 +291,7 @@ export interface JoinPlan {
 // verify against its store links, so it kept the one it has.
 export interface KeyRefusedNote {
   epoch: number;
-  message: string;
+  message: Text;
   at: string;
 }
 
@@ -326,8 +327,8 @@ export interface SettingsView {
 /** DetectorView is a built-in detector: fixed, only switched on or off. */
 export interface DetectorView {
   name: string;
-  title: string;
-  description: string;
+  title: Text;
+  description: Text;
   enabled: boolean;
 }
 
@@ -361,7 +362,7 @@ export interface FilterExportResult {
   filters: number;
   detectors: boolean;
   skipped_exact: number;
-  message: string;
+  message: Text;
   item?: StoreItemView;
 }
 
@@ -378,18 +379,18 @@ export interface FilterImportRow {
   filter: FilterView;
   status: FilterImportStatus;
   selected: boolean;
-  reason?: string;
+  reason?: Text;
   existing_id?: string;
 }
 
 export interface DetectorImportRow {
   name: string;
-  title?: string;
+  title?: Text;
   status: DetectorImportStatus;
   /** Its state in the export; for an unchanged one, also its state here. */
   enabled: boolean;
   selected: boolean;
-  reason?: string;
+  reason?: Text;
 }
 
 export interface FilterImportPlan {
@@ -409,7 +410,7 @@ export interface FilterMatch {
   /** A detector's name or a filter's id. */
   rule: string;
   /** A sentence: "Matches custom filter “VPN”". */
-  reason: string;
+  reason: Text;
   /** The detector's title or the filter's label; absent for an unlabelled filter. */
   name?: string;
 }
@@ -508,7 +509,7 @@ export interface UpdateView {
   auto_update: boolean;
   nightly_commit?: string;
   state: UpdateState;
-  message?: string;
+  message?: Text;
   /** The GitHub Actions run behind a failed Nightly build, when `state` is "error" for that. */
   failed_run?: string;
   /** The download in progress while `state` is "downloading", once bytes arrive. */
@@ -516,7 +517,7 @@ export interface UpdateView {
   available?: UpdateCandidate;
   last_checked?: string;
   can_install: boolean;
-  cannot_install?: string;
+  cannot_install?: Text;
   previous?: BuildView;
   token: TokenView;
 }
@@ -531,7 +532,7 @@ export interface InstallRequest {
 export interface ServiceEvent {
   kind: string;
   at: string;
-  message?: string;
+  message?: Text;
   epoch?: number;
   device_id?: string;
   name?: string;
@@ -565,7 +566,7 @@ export interface StoreItemView extends StoreDetails {
   /** As for a history entry: whether a preview is offered, why not, and
    *  how it is drawn. */
   previewable: boolean;
-  no_preview?: string;
+  no_preview?: Text;
   render?: Render;
 }
 
@@ -587,7 +588,7 @@ export interface StoreView {
   /** Every item, matching the query or not. */
   total: number;
   tags: { tag: string; count: number }[];
-  unreadable: { id: string; saved_at: string; reason: string }[];
+  unreadable: { id: string; saved_at: string; reason: Text }[];
 }
 
 /** What a save starts from: the clipboard or a history entry. A file goes
@@ -602,16 +603,19 @@ export class ApiError extends Error {
   readonly status: number;
   /** A refused save's duplicates, when the store already holds its content. */
   readonly duplicates?: StoreItemView[];
-  /** The rest of the error body's strings: code, and what goes with it. */
-  readonly details: Record<string, string>;
+  /** The rest of the error body: code, and what goes with it. */
+  readonly details: Record<string, unknown>;
+  /** What the service said, before it was worded as the message. */
+  readonly text?: Text;
 
   constructor(
     status: number,
-    message: string,
+    text: Text | undefined,
     duplicates?: StoreItemView[],
-    details: Record<string, string> = {},
+    details: Record<string, unknown> = {},
   ) {
-    super(message);
+    super(text ? renderText(text) : t("errors.serviceAnswered", { status }));
+    this.text = text;
     this.status = status;
     this.details = details;
     this.name = "ApiError";
@@ -671,7 +675,7 @@ async function call(path: string, init: RequestInit): Promise<Response> {
 /** ProtectedEntry is a manual upload the service held back as sensitive. */
 export interface ProtectedEntry {
   planId: string;
-  reason: string;
+  reason?: Text;
 }
 
 /**
@@ -679,10 +683,9 @@ export interface ProtectedEntry {
  * code "sensitive" and the plan id that confirms it.
  */
 export function protectedEntry(err: unknown): ProtectedEntry | null {
-  if (err instanceof ApiError && err.status === 409 && err.details.code === "sensitive" && err.details.plan_id) {
-    return { planId: err.details.plan_id, reason: err.details.reason ?? "" };
-  }
-  return null;
+  if (!(err instanceof ApiError) || err.status !== 409 || err.details.code !== "sensitive") return null;
+  const planId = err.details.plan_id;
+  return typeof planId === "string" && planId ? { planId, reason: textFrom(err.details.reason) } : null;
 }
 
 function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
@@ -707,21 +710,9 @@ function failure(status: number, text: string): ApiError {
   } catch {
     // Not JSON: fall back to the status below.
   }
-  const message =
-    typeof parsed === "object" && parsed !== null && "error" in parsed
-      ? String((parsed as { error: unknown }).error)
-      : t("errors.serviceAnswered", { status });
-  const duplicates =
-    typeof parsed === "object" && parsed !== null && "duplicates" in parsed
-      ? ((parsed as { duplicates: StoreItemView[] }).duplicates ?? undefined)
-      : undefined;
-  const details: Record<string, string> = {};
-  if (typeof parsed === "object" && parsed !== null) {
-    for (const [k, v] of Object.entries(parsed)) {
-      if (typeof v === "string") details[k] = v;
-    }
-  }
-  return new ApiError(status, message, duplicates, details);
+  const details = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  const duplicates = Array.isArray(details.duplicates) ? (details.duplicates as StoreItemView[]) : undefined;
+  return new ApiError(status, textFrom(details.error), duplicates, details);
 }
 
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {

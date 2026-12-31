@@ -6,11 +6,8 @@ description: Add a language to the apps, or complete one.
 The apps' texts are JSON files, one per language. Adding a language means adding a file: no code
 changes, and the language pickers list whatever files there are.
 
-:::note
-Localization is being built in steps. The Android app reads all of its text from these files,
-including the quick-settings tile and the notifications, and so does the desktop app's window, except
-for messages from its background service. Those and the tray menu are still English in the code.
-:::
+Both apps read all of their text from these files, including the tray menu, the quick-settings tile and
+the notifications.
 
 ## Where the files are
 
@@ -46,6 +43,9 @@ file lacks is shown in English.
   it around the same words; the second is replaced by a name.
 - A text that depends on a number has one key per plural form: `files_one`, `files_other`. Use the
   forms your language needs, which can be more than English has (`_few`, `_many`) or fewer.
+- Some texts are quoted inside others: the desktop's `sensitive.*` reasons, for example, become the
+  `{{reason}}` in "Not uploaded automatically: {{reason}}." Start those the way English does, with a
+  small letter if your language allows it.
 - Leave a text out rather than guess. It is then shown in English and listed as missing.
 
 ## Check your translation

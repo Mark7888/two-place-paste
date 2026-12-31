@@ -63,9 +63,9 @@ func TestActivityFollowsTheConnection(t *testing.T) {
 	svc.ClientHandlers().OnDisconnected(errors.New("network down"))
 
 	want := []Activity{
-		{InGroup: true},
-		{InGroup: true, Connected: true, EverConnected: true},
-		{InGroup: true, EverConnected: true},
+		{InGroup: true, Language: "en"},
+		{InGroup: true, Connected: true, EverConnected: true, Language: "en"},
+		{InGroup: true, EverConnected: true, Language: "en"},
 	}
 	got := log.all()
 	if len(got) != len(want) {
@@ -157,7 +157,7 @@ func TestActivityAfterLeavingTheGroup(t *testing.T) {
 	if err := svc.Forget(context.Background()); err != nil {
 		t.Fatalf("Forget() error = %v", err)
 	}
-	if got, want := svc.Activity(), (Activity{}); got != want {
+	if got, want := svc.Activity(), (Activity{Language: "en"}); got != want {
 		t.Errorf("Activity() after Forget = %+v, want %+v", got, want)
 	}
 }

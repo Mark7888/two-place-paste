@@ -8,6 +8,7 @@ import {
   type FilterImportRow,
   type FilterView,
 } from "../api";
+import { renderText } from "../text";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { kindLabel } from "./filterKinds";
@@ -202,7 +203,7 @@ export function FilterImportDialog({
                       onChange={(e) => toggle(detectorKey(r), e.target.checked)}
                     />
                     <span className="text">
-                      <strong>{r.title || r.name}</strong>
+                      <strong>{renderText(r.title) || r.name}</strong>
                       {canTickDetector(r) ? <DetectorChange row={r} on={ticked.has(detectorKey(r))} /> : null}
                       {r.status === "unchanged" || r.status === "invalid" ? (
                         <span className={`import-status ${r.status}`}>
@@ -210,7 +211,7 @@ export function FilterImportDialog({
                             ? r.enabled
                               ? t("filters.importDialog.alreadyOn")
                               : t("filters.importDialog.alreadyOff")
-                            : r.reason}
+                            : renderText(r.reason)}
                         </span>
                       ) : null}
                     </span>
@@ -307,13 +308,13 @@ function filterStatus(r: FilterImportRow): string {
       return translate("filters.importDialog.new");
     case "update":
       return r.reason
-        ? translate("filters.importDialog.updateReason", { reason: r.reason })
+        ? renderText(r.reason)
         : translate("filters.importDialog.update");
     case "duplicate":
       return translate("filters.importDialog.duplicate");
     default:
       return r.reason
-        ? translate("filters.importDialog.invalidReason", { reason: r.reason })
+        ? translate("filters.importDialog.invalidReason", { reason: renderText(r.reason) })
         : translate("filters.importDialog.invalid");
   }
 }

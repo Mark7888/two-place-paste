@@ -3,9 +3,10 @@ package update
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"time"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // stallTimeout is how long a download may go without receiving a single byte
@@ -40,7 +41,8 @@ func withStallGuard(parent context.Context) (ctx context.Context, kick, stop fun
 // other error is returned as it is.
 func stalled(ctx context.Context, err error) error {
 	if err != nil && errors.Is(context.Cause(ctx), ErrStalled) {
-		return fmt.Errorf("%w: nothing arrived for %s; check the connection and try again", ErrStalled, stallTimeout)
+		return i18n.Errorf(i18n.T("errors.update.stalled").With("count", int(stallTimeout.Seconds())),
+			"%w: nothing arrived for %s", ErrStalled, stallTimeout)
 	}
 	return err
 }

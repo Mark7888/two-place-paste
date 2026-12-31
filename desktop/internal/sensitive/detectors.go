@@ -3,6 +3,8 @@ package sensitive
 import (
 	"regexp"
 	"strings"
+
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 )
 
 // Detector is a built-in rule: fixed in code, switched on or off by the user,
@@ -12,10 +14,10 @@ type Detector struct {
 	Name string
 
 	// Title is what the user sees, and the reason given for a match.
-	Title string
+	Title i18n.Text
 
 	// Description says in one line what the detector catches.
-	Description string
+	Description i18n.Text
 
 	// DefaultOn is whether the detector is on when the settings file names
 	// no detectors.
@@ -25,7 +27,9 @@ type Detector struct {
 }
 
 // Reason is what the user is shown for a match on this detector.
-func (d Detector) Reason() string { return "Matches built-in filter “" + d.Title + "”" }
+func (d Detector) Reason() i18n.Text {
+	return i18n.T("sensitive.detector").With("name", d.Title)
+}
 
 // Match reports whether the detector finds anything in s.
 func (d Detector) Match(s string) bool { return d.match(s) }
@@ -127,34 +131,34 @@ var apiTokens = []prefixed{
 var detectors = []Detector{
 	{
 		Name:        "private_keys",
-		Title:       "Private keys",
-		Description: "PEM, OpenSSH and PGP private key blocks (-----BEGIN … PRIVATE KEY-----).",
+		Title:       i18n.T("filters.detectors.privateKeys.title"),
+		Description: i18n.T("filters.detectors.privateKeys.description"),
 		DefaultOn:   true,
 		match:       privateKeyRe.MatchString,
 	},
 	{
 		Name:        "jwt",
-		Title:       "JSON Web Tokens",
-		Description: "Signed session and API tokens of the form eyJ….eyJ….…",
+		Title:       i18n.T("filters.detectors.jwt.title"),
+		Description: i18n.T("filters.detectors.jwt.description"),
 		match:       matchAny(jwtTokens),
 	},
 	{
 		Name:        "api_tokens",
-		Title:       "Cloud and API tokens",
-		Description: "AWS, GitHub, GitLab, Slack, Stripe, Anthropic, OpenAI, Google, npm and SendGrid keys, by their prefixes.",
+		Title:       i18n.T("filters.detectors.apiTokens.title"),
+		Description: i18n.T("filters.detectors.apiTokens.description"),
 		DefaultOn:   true,
 		match:       matchAny(apiTokens),
 	},
 	{
 		Name:        "payment_cards",
-		Title:       "Payment card numbers",
-		Description: "13 to 19 digits that pass the card checksum (Luhn).",
+		Title:       i18n.T("filters.detectors.paymentCards.title"),
+		Description: i18n.T("filters.detectors.paymentCards.description"),
 		match:       matchCard,
 	},
 	{
 		Name:        "iban",
-		Title:       "IBANs",
-		Description: "International bank account numbers that pass the IBAN checksum.",
+		Title:       i18n.T("filters.detectors.iban.title"),
+		Description: i18n.T("filters.detectors.iban.description"),
 		match:       matchIBAN,
 	},
 }

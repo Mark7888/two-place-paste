@@ -537,7 +537,7 @@ func TestAPolledBuildThatFailsIsAnError(t *testing.T) {
 	if v.State != localui.UpdateStateError || v.Available != nil {
 		t.Fatalf("state %q, available %+v; want an error and nothing on offer", v.State, v.Available)
 	}
-	if !strings.Contains(v.Message, "failed") {
+	if v.Message.Key != "errors.update.buildFailed" {
 		t.Errorf("message = %q, want it to say the build failed", v.Message)
 	}
 	if v.FailedRun != run.HTMLURL {
@@ -565,7 +565,7 @@ func TestAPollThatCannotReachGitHubKeepsWaiting(t *testing.T) {
 	if err == nil {
 		t.Fatal("check() with GitHub down returned no error")
 	}
-	if v.State != localui.UpdateStateBuilding || v.Message != "" {
+	if v.State != localui.UpdateStateBuilding || !v.Message.IsZero() {
 		t.Fatalf("state %q, message %q; want building still, with no error shown", v.State, v.Message)
 	}
 	if !n.m.awaitingBuild() {

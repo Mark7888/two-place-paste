@@ -228,8 +228,8 @@ func TestFailedAutoUploadIsShown(t *testing.T) {
 
 	f.svc.onClipboardChange(ctx, textContent("hello"), f.now())
 	s := f.svc.Status(ctx).Skipped
-	if s == nil || s.Direction != "upload" || !strings.Contains(s.Message, "Automatic upload of 1 KB failed") ||
-		!strings.Contains(s.Message, "storage is full") {
+	if s == nil || s.Direction != "upload" || !strings.Contains(english(t, s.Message), "Automatic upload of 5 B failed") ||
+		!strings.Contains(english(t, s.Message), "storage is full") {
 		t.Errorf("Status().Skipped = %+v, want the failure", s)
 	}
 }

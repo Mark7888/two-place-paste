@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/pkg/tppclient/keystore"
 )
@@ -167,9 +168,9 @@ func (m *Manager) SetUpdateToken(ctx context.Context, token string) (localui.Upd
 	token = strings.TrimSpace(token)
 	switch {
 	case token == "" || strings.ContainsAny(token, " \t\r\n"):
-		return localui.UpdateView{}, localui.Errorf(http.StatusBadRequest, nil, "that is not a GitHub token")
+		return localui.UpdateView{}, localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.update.notToken"))
 	case m.opts.Secrets == nil:
-		return localui.UpdateView{}, localui.Errorf(http.StatusNotImplemented, nil, "this build has no keystore to keep a token in")
+		return localui.UpdateView{}, localui.Fail(http.StatusNotImplemented, nil, i18n.T("errors.update.noKeystore"))
 	}
 
 	var probe struct {
@@ -184,16 +185,15 @@ func (m *Manager) SetUpdateToken(ctx context.Context, token string) (localui.Upd
 	err := probeAPI.get(ctx, tokenProbe, &probe)
 	switch {
 	case errors.Is(err, ErrTokenRejected):
-		return localui.UpdateView{}, localui.Errorf(http.StatusBadRequest, err, "GitHub rejected that token")
+		return localui.UpdateView{}, localui.Fail(http.StatusBadRequest, err, i18n.T("errors.update.newTokenRejected"))
 	case errors.Is(err, errNotFound):
-		return localui.UpdateView{}, localui.Errorf(http.StatusBadRequest, err,
-			"that token cannot see %s; give it access to this repository", Repository)
+		return localui.UpdateView{}, localui.Fail(http.StatusBadRequest, err, i18n.T("errors.update.tokenCannotSee").With("repository", Repository))
 	case err != nil:
-		return localui.UpdateView{}, localui.Errorf(http.StatusBadGateway, err, "the token could not be checked: %v", err)
+		return localui.UpdateView{}, localui.Fail(http.StatusBadGateway, err, i18n.T("errors.update.tokenCheck").With("reason", i18n.TextOf(err)))
 	}
 
 	if err := m.opts.Secrets.Save(tokenSecret, []byte(token)); err != nil {
-		return localui.UpdateView{}, localui.Errorf(http.StatusInternalServerError, err, "the token could not be stored")
+		return localui.UpdateView{}, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.update.tokenSave"))
 	}
 	m.mu.Lock()
 	m.token = tokenState{}
@@ -213,7 +213,7 @@ func (m *Manager) SetUpdateToken(ctx context.Context, token string) (localui.Upd
 func (m *Manager) DeleteUpdateToken(context.Context) (localui.UpdateView, error) {
 	if m.opts.Secrets != nil {
 		if err := m.opts.Secrets.Delete(tokenSecret); err != nil {
-			return localui.UpdateView{}, localui.Errorf(http.StatusInternalServerError, err, "the token could not be removed")
+			return localui.UpdateView{}, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.update.tokenRemove"))
 		}
 	}
 	m.mu.Lock()

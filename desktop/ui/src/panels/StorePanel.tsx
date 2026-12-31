@@ -19,6 +19,7 @@ import { Modal } from "../components/Modal";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { FilterEditor } from "./FilterEditor";
 import { bytes, relative, useNow, when } from "../format";
+import { renderText } from "../text";
 import { PreviewBody, entryIcon } from "../preview";
 
 /**
@@ -362,7 +363,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                           className="action small"
                           disabled={busyId !== null}
                           onClick={() =>
-                            void run(item.id, async () => (await api.copyStoreItem(item.id)).message)
+                            void run(item.id, async () => renderText((await api.copyStoreItem(item.id)).message))
                           }
                         >
                           {busyId === item.id ? <span className="spinner" /> : <Icon name="copy" size={15} />}
@@ -442,7 +443,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                     <Icon name="alert" size={18} />
                     <div className="body">
                       <div className="title">{t("store.unreadableSaved", { when: when(u.saved_at) })}</div>
-                      <div className="muted small">{u.reason}</div>
+                      <div className="muted small">{renderText(u.reason)}</div>
                     </div>
                     <div className="actions">
                       <button

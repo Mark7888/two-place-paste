@@ -13,17 +13,13 @@ import {
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { day, daysLeft, relative, when } from "../format";
+import { renderText } from "../text";
 
 // A build's stamp is seconds since this instant (scripts/version.sh).
 const STAMP_EPOCH = Date.UTC(2025, 0, 1);
 
 function builtAt(stamp: number): string | undefined {
   return stamp > 0 ? new Date(STAMP_EPOCH + stamp * 1000).toISOString() : undefined;
-}
-
-// The service's messages are sentence fragments ("the check failed: …").
-function sentence(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 function shortCommit(sha?: string): string {
@@ -221,7 +217,7 @@ export function UpdatesSection({
         {error ? (
           <div className="notice error">
             <Icon name="alert" />
-            <span>{sentence(error)}</span>
+            <span>{error}</span>
           </div>
         ) : null}
         <StateNotice view={view} />
@@ -235,7 +231,7 @@ export function UpdatesSection({
         {!view.can_install && view.cannot_install ? (
           <div className="notice info">
             <Icon name="info" />
-            <span>{t("updates.cannotInstall", { reason: view.cannot_install })}</span>
+            <span>{t("updates.cannotInstall", { reason: renderText(view.cannot_install) })}</span>
           </div>
         ) : null}
 
@@ -409,7 +405,7 @@ function TokenControls({
       {error ? (
         <div className="notice error">
           <Icon name="alert" />
-          <span>{sentence(error)}</span>
+          <span>{error}</span>
         </div>
       ) : null}
     </div>
@@ -475,7 +471,7 @@ function StateNotice({ view }: { view: UpdateView }) {
       return (
         <div className="notice ok" role="status">
           <Icon name="check" />
-          <span>{view.message ? sentence(view.message) : t("updates.state.upToDate")}</span>
+          <span>{view.message ? renderText(view.message) : t("updates.state.upToDate")}</span>
         </div>
       );
     case "error":
@@ -483,10 +479,10 @@ function StateNotice({ view }: { view: UpdateView }) {
         <div className="notice error" role="status">
           <Icon name="alert" />
           <span>
-            {view.message ? sentence(view.message) : t("updates.state.failed")}
+            {view.message ? renderText(view.message) : t("updates.state.failed")}
             {view.failed_run ? (
               <>
-                .{" "}
+                {" "}
                 <a href={view.failed_run} target="_blank" rel="noreferrer">
                   {t("updates.state.viewRun")}
                 </a>

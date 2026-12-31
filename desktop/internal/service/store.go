@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/clipboard"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/desktop/internal/preview"
 	"github.com/Mark7888/two-place-paste/pkg/tppclient"
@@ -142,7 +143,7 @@ func (s *Service) Store(ctx context.Context, q localui.StoreQuery) (localui.Stor
 
 	limits, err := relay.StoreLimits(ctx)
 	if err != nil {
-		return localui.StoreView{}, s.storeError("read the store's limits", err)
+		return localui.StoreView{}, s.storeError(i18n.T("errors.failed.readStoreLimits"), err)
 	}
 	if !limits.Enabled {
 		s.store.clear()
@@ -152,7 +153,7 @@ func (s *Service) Store(ctx context.Context, q localui.StoreQuery) (localui.Stor
 		return localui.StoreView{Items: []localui.StoreItemView{}, Tags: []localui.StoreTagView{}, Unreadable: []localui.StoreUnreadableView{}}, nil
 	}
 	if err := s.ensureStore(ctx, relay); err != nil {
-		return localui.StoreView{}, s.storeError("list the store", err)
+		return localui.StoreView{}, s.storeError(i18n.T("errors.failed.listStore"), err)
 	}
 
 	items := s.store.index.Query(tppclient.StoreQuery{Text: q.Text, Tags: q.Tags, Sort: storeSort(q.Sort)})
@@ -205,11 +206,11 @@ func storeSort(v string) tppclient.StoreSort {
 }
 
 // unreadableReason says why an item did not open, without content.
-func unreadableReason(err error) string {
+func unreadableReason(err error) i18n.Text {
 	if errors.Is(err, tppclient.ErrEpochAhead) {
-		return "saved with a group key this device has not received yet"
+		return i18n.T("errors.store.newerKey")
 	}
-	return "it could not be decrypted on this device"
+	return i18n.T("errors.store.notDecrypted")
 }
 
 // readClipboardForStore reads the clipboard for a store save, with the
@@ -218,11 +219,11 @@ func (s *Service) readClipboardForStore(ctx context.Context) (clipboard.Content,
 	c, err := s.clip.Read(ctx)
 	switch {
 	case errors.Is(err, clipboard.ErrEmpty):
-		return c, localui.Errorf(http.StatusConflict, err, "the clipboard is empty")
+		return c, localui.Fail(http.StatusConflict, err, i18n.T("errors.clipboard.empty"))
 	case errors.Is(err, clipboard.ErrUnsupported):
-		return c, localui.Errorf(http.StatusNotImplemented, err, "this build cannot reach a clipboard")
+		return c, localui.Fail(http.StatusNotImplemented, err, i18n.T("common.noClipboard"))
 	case err != nil:
-		return c, localui.Errorf(http.StatusInternalServerError, err, "the clipboard could not be read")
+		return c, localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.clipboard.read"))
 	}
 	return c, nil
 }
@@ -279,13 +280,12 @@ func (s *Service) SaveToStore(ctx context.Context, req localui.StoreSaveRequest)
 		cancel()
 		switch {
 		case errors.Is(err, tppclient.ErrStaleEntry):
-			return localui.StoreItemView{}, localui.Errorf(http.StatusGone, err,
-				"that entry predates this device's group key and cannot be opened")
+			return localui.StoreItemView{}, localui.Fail(http.StatusGone, err, i18n.T("errors.entry.oldKey"))
 		case err != nil:
-			return localui.StoreItemView{}, s.relayError("fetch that entry", err)
+			return localui.StoreItemView{}, s.relayError(i18n.T("errors.failed.fetchEntry"), err)
 		}
 	default:
-		return localui.StoreItemView{}, localui.Errorf(http.StatusBadRequest, nil, "unknown source %q", req.Source)
+		return localui.StoreItemView{}, badRequest("unknown source")
 	}
 	saved, err := s.saveToStore(ctx, relay, item, req.StoreDetails, req.AllowDuplicate)
 	if err == nil && confirmed != "" {
@@ -304,7 +304,7 @@ func (s *Service) UploadToStore(ctx context.Context, up localui.StoreUpload) (lo
 		return localui.StoreItemView{}, err
 	}
 	if len(up.Body) == 0 {
-		return localui.StoreItemView{}, localui.Errorf(http.StatusBadRequest, nil, "that file is empty")
+		return localui.StoreItemView{}, localui.Fail(http.StatusBadRequest, nil, i18n.T("store.fileEmpty"))
 	}
 	item := tppclient.Item{
 		ContentType: up.ContentType,
@@ -323,7 +323,7 @@ func (s *Service) saveToStore(ctx context.Context, relay Relay, item tppclient.I
 	ctx, cancel := context.WithTimeout(ctx, storeTransferTimeout)
 	defer cancel()
 	if err := s.ensureStore(ctx, relay); err != nil {
-		return localui.StoreItemView{}, s.storeError("list the store", err)
+		return localui.StoreItemView{}, s.storeError(i18n.T("errors.failed.listStore"), err)
 	}
 	if !allowDuplicate {
 		if dups := s.store.index.Duplicates(sha256.Sum256(item.Body)); len(dups) > 0 {
@@ -342,7 +342,7 @@ func (s *Service) saveToStore(ctx context.Context, relay Relay, item tppclient.I
 		s.noteStoreFull(ctx, relay)
 	}
 	if err != nil {
-		return localui.StoreItemView{}, s.storeError("save to the store", err)
+		return localui.StoreItemView{}, s.storeError(i18n.T("errors.failed.saveToStore"), err)
 	}
 	s.store.index.Put(saved)
 	s.refreshSpace(ctx)
@@ -355,8 +355,7 @@ func (s *Service) saveToStore(ctx context.Context, relay Relay, item tppclient.I
 func (s *Service) storeItem(itemID string) (tppclient.StoreItem, error) {
 	it, ok := s.store.index.Get(itemID)
 	if !ok {
-		return tppclient.StoreItem{}, localui.Errorf(http.StatusNotFound, nil,
-			"that item is no longer in the store; the list has been refreshed")
+		return tppclient.StoreItem{}, localui.Fail(http.StatusNotFound, nil, i18n.T("errors.store.gone"))
 	}
 	return it, nil
 }
@@ -379,11 +378,10 @@ func (s *Service) EditStoreItem(ctx context.Context, itemID string, d localui.St
 	if errors.Is(err, tppclient.ErrRevisionConflict) {
 		s.store.invalidate()
 		s.hub.publish(localui.Event{Kind: localui.EventStore})
-		return localui.StoreItemView{}, localui.Errorf(http.StatusConflict, err,
-			"another device edited this item first; the list now shows its version")
+		return localui.StoreItemView{}, localui.Fail(http.StatusConflict, err, i18n.T("errors.store.editedElsewhere"))
 	}
 	if err != nil {
-		return localui.StoreItemView{}, s.storeError("edit the item", err)
+		return localui.StoreItemView{}, s.storeError(i18n.T("errors.failed.editItem"), err)
 	}
 	s.store.index.Put(edited)
 	s.hub.publish(localui.Event{Kind: localui.EventStore})
@@ -401,7 +399,7 @@ func (s *Service) DeleteStoreItem(ctx context.Context, itemID string) error {
 	defer cancel()
 	err = relay.DeleteStoreItem(ctx, itemID)
 	if err != nil && !errors.Is(err, tppclient.ErrNotFound) {
-		return s.storeError("delete the item", err)
+		return s.storeError(i18n.T("errors.failed.deleteItem"), err)
 	}
 	s.store.index.Remove(itemID)
 	s.store.mu.Lock()
@@ -437,7 +435,7 @@ func (s *Service) fetchStoreItem(ctx context.Context, itemID string) (tppclient.
 			s.store.index.Remove(itemID)
 			s.hub.publish(localui.Event{Kind: localui.EventStore})
 		}
-		return tppclient.Item{}, s.storeError("fetch the item", err)
+		return tppclient.Item{}, s.storeError(i18n.T("errors.failed.fetchItem"), err)
 	}
 	return item, nil
 }
@@ -489,8 +487,7 @@ func (s *Service) StoreItemMedia(ctx context.Context, itemID string) (localui.En
 		return localui.EntryContent{}, err
 	}
 	if !format.Render.Streamed() {
-		return localui.EntryContent{}, localui.Errorf(http.StatusUnprocessableEntity, nil,
-			"this item is not audio or video")
+		return localui.EntryContent{}, localui.Fail(http.StatusUnprocessableEntity, nil, i18n.T("errors.store.notMedia"))
 	}
 	s.logger.DebugContext(ctx, "store item played", "item_id", it.ID, "render", string(format.Render))
 	return localui.EntryContent{ContentType: format.MIME, Body: item.Body}, nil
@@ -507,7 +504,7 @@ func (s *Service) openStoreForPreview(ctx context.Context, itemID string) (tppcl
 	if err != nil {
 		return tppclient.StoreItem{}, tppclient.Item{}, preview.Format{}, err
 	}
-	format, err := previewFormat(item, "item")
+	format, err := previewFormat(item, i18n.T("errors.store.noPreview"), i18n.T("errors.store.wrongType"))
 	if err != nil {
 		return tppclient.StoreItem{}, tppclient.Item{}, preview.Format{}, err
 	}
@@ -515,22 +512,20 @@ func (s *Service) openStoreForPreview(ctx context.Context, itemID string) (tppcl
 }
 
 // storeError adds the store's own refusals to relayError's.
-func (s *Service) storeError(op string, err error) error {
+func (s *Service) storeError(failed i18n.Text, err error) error {
 	switch {
 	case errors.Is(err, tppclient.ErrStoreDisabled):
-		return localui.Errorf(http.StatusConflict, err, "the store is turned off for this group")
+		return localui.Fail(http.StatusConflict, err, i18n.T("errors.store.off"))
 	case errors.Is(err, tppclient.ErrQuotaExceeded):
-		return localui.Errorf(http.StatusInsufficientStorage, err,
-			"the store is full: delete some items, or ask your relay operator for more room")
+		return localui.Fail(http.StatusInsufficientStorage, err, i18n.T("errors.store.full"))
 	case errors.Is(err, tppclient.ErrTooLarge):
-		return localui.Errorf(http.StatusRequestEntityTooLarge, err, "that is larger than the store accepts")
+		return localui.Fail(http.StatusRequestEntityTooLarge, err, i18n.T("errors.store.tooLarge"))
 	case errors.Is(err, tppclient.ErrStoreUnreadable):
-		return localui.Errorf(http.StatusUnprocessableEntity, err, "that item could not be decrypted on this device")
+		return localui.Fail(http.StatusUnprocessableEntity, err, i18n.T("errors.store.unreadable"))
 	case errors.Is(err, tppcrypto.ErrMalformed):
-		return localui.Errorf(http.StatusBadRequest, err,
-			"check the details: a name is required, and each field has a length limit")
+		return localui.Fail(http.StatusBadRequest, err, i18n.T("errors.store.details"))
 	}
-	return s.relayError(op, err)
+	return s.relayError(failed, err)
 }
 
 // itemView describes an item for the page, with the auto-download limit
@@ -566,9 +561,9 @@ func storeItemView(it tppclient.StoreItem, downloadLimit int64) localui.StoreIte
 	format, ok := preview.ForEntry(it.Filename, it.ContentType)
 	switch {
 	case !ok:
-		v.NoPreview = "no preview for this type"
+		v.NoPreview = i18n.T("noPreview.unsupported")
 	case downloadLimit > 0 && it.BodySize > downloadLimit:
-		v.NoPreview = "larger than the auto-download limit"
+		v.NoPreview = i18n.T("noPreview.tooLarge")
 	default:
 		v.Previewable = true
 		v.Render = string(format.Render)

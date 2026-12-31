@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/clipboard"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 	"github.com/Mark7888/two-place-paste/desktop/internal/sensitive"
 	"github.com/Mark7888/two-place-paste/pkg/tppclient"
@@ -45,22 +46,19 @@ func (s *Service) ExportFilters(ctx context.Context, req localui.FilterExportReq
 		for _, id := range req.IDs {
 			f, ok := byID[id]
 			if !ok {
-				return localui.FilterExportResult{}, localui.Errorf(http.StatusNotFound, nil,
-					"that filter is not saved on this device; save the filters first")
+				return localui.FilterExportResult{}, localui.Fail(http.StatusNotFound, nil, i18n.T("errors.filters.notSaved"))
 			}
 			filters = append(filters, f)
 		}
 	}
 	doc, skipped := sensitive.BuildExport(filters, detectors)
 	if !all && len(doc.Filters) == 0 {
-		return localui.FilterExportResult{}, localui.Errorf(http.StatusBadRequest, nil,
-			"an exact match keeps only a hash, so it cannot be exported")
+		return localui.FilterExportResult{}, localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.filters.exactExport"))
 	}
 	text, err := doc.Encode()
 	switch {
 	case errors.Is(err, sensitive.ErrExportTooLarge):
-		return localui.FilterExportResult{}, localui.Errorf(http.StatusRequestEntityTooLarge, err,
-			"these filters are too large to export in one piece; export fewer of them, one at a time")
+		return localui.FilterExportResult{}, localui.Fail(http.StatusRequestEntityTooLarge, err, i18n.T("errors.filters.exportTooLarge"))
 	case err != nil:
 		return localui.FilterExportResult{}, fmt.Errorf("export the filters: %w", err)
 	}
@@ -72,7 +70,10 @@ func (s *Service) ExportFilters(ctx context.Context, req localui.FilterExportReq
 		if err := s.writeOwnClipboard(ctx, content); err != nil {
 			return localui.FilterExportResult{}, err
 		}
-		res.Message = "copied " + exportSummary(doc) + " to the clipboard"
+		res.Message = i18n.T("filters.export.copied").With("count", len(doc.Filters))
+		if all {
+			res.Message = i18n.T("filters.export.copiedAll").With("count", len(doc.Filters))
+		}
 	case "store":
 		relay, err := s.ready()
 		if err != nil {
@@ -80,7 +81,7 @@ func (s *Service) ExportFilters(ctx context.Context, req localui.FilterExportReq
 		}
 		name := req.Name
 		if name == "" {
-			name = exportName(doc, filters)
+			name = s.catalogs.Render(s.language(set), exportName(doc, filters))
 		}
 		// Straight into the store, not through the clipboard: the export
 		// holds filter values, and a round trip through the clipboard would
@@ -96,9 +97,12 @@ func (s *Service) ExportFilters(ctx context.Context, req localui.FilterExportReq
 			return localui.FilterExportResult{}, err
 		}
 		res.Item = &item
-		res.Message = "saved " + exportSummary(doc) + " to the store as “" + item.Name + "”"
+		res.Message = i18n.T("filters.export.saved").With("count", len(doc.Filters)).With("name", item.Name)
+		if all {
+			res.Message = i18n.T("filters.export.savedAll").With("count", len(doc.Filters)).With("name", item.Name)
+		}
 	default:
-		return localui.FilterExportResult{}, localui.Errorf(http.StatusBadRequest, nil, "unknown destination %q", req.To)
+		return localui.FilterExportResult{}, badRequest("unknown destination")
 	}
 	s.logger.InfoContext(ctx, "filters exported", "to", req.To, "filters", res.Filters,
 		"detectors", res.Detectors, "skipped_exact", res.SkippedExact)
@@ -114,38 +118,25 @@ func (s *Service) writeOwnClipboard(ctx context.Context, c clipboard.Content) er
 	s.watcher.Suppress(c)
 	if err := s.clip.Write(ctx, c); err != nil {
 		if errors.Is(err, clipboard.ErrUnsupported) {
-			return localui.Errorf(http.StatusNotImplemented, err, "this build cannot reach a clipboard")
+			return localui.Fail(http.StatusNotImplemented, err, i18n.T("common.noClipboard"))
 		}
-		return localui.Errorf(http.StatusInternalServerError, err, "the clipboard could not be written")
+		return localui.Fail(http.StatusInternalServerError, err, i18n.T("errors.clipboard.write"))
 	}
 	s.watcher.Rebase(ctx, s.now())
-	s.hub.publish(localui.Event{Kind: localui.EventClipboard, Message: string(c.Kind())})
+	s.hub.publish(localui.Event{Kind: localui.EventClipboard})
 	return nil
-}
-
-// exportSummary says what an export holds, for a message.
-func exportSummary(doc sensitive.Export) string {
-	n := len(doc.Filters)
-	filters := fmt.Sprintf("%d custom filters", n)
-	if n == 1 {
-		filters = "1 custom filter"
-	}
-	if doc.Detectors == nil {
-		return filters
-	}
-	return filters + " and the built-in filters' settings"
 }
 
 // exportName is the store item's name when the user gives none. A single
 // filter is named by its label, or its kind: never its value, which may be
 // private.
-func exportName(doc sensitive.Export, filters []sensitive.Filter) string {
+func exportName(doc sensitive.Export, filters []sensitive.Filter) i18n.Text {
 	if doc.Detectors == nil && len(filters) == 1 {
 		f := filters[0]
 		if f.Label != "" {
-			return "Filter: " + f.Label
+			return i18n.T("filters.export.nameLabelled").With("label", f.Label)
 		}
-		return "Filter: custom “" + f.KindName() + "” filter"
+		return i18n.T("filters.export.nameKind").With("kind", f.KindName())
 	}
 	on := 0
 	for _, v := range doc.Detectors {
@@ -153,7 +144,7 @@ func exportName(doc sensitive.Export, filters []sensitive.Filter) string {
 			on++
 		}
 	}
-	return fmt.Sprintf("Filters: %d custom, %d built-in on", len(doc.Filters), on)
+	return i18n.T("filters.export.nameAll").With("custom", len(doc.Filters)).With("on", on)
 }
 
 // CheckFilterImport implements localui.API. It never fails: a clipboard that
@@ -219,7 +210,7 @@ func (s *Service) storeExport(ctx context.Context, itemID string) (sensitive.Exp
 	}
 	doc, err := exportFromItem(item)
 	if err != nil {
-		return sensitive.Export{}, localui.Errorf(http.StatusConflict, err, "that store item is not an exported filter set")
+		return sensitive.Export{}, localui.Fail(http.StatusConflict, err, i18n.T("errors.filters.notExport"))
 	}
 	return doc, nil
 }
@@ -245,6 +236,5 @@ func (s *Service) clipboardExport(ctx context.Context) (sensitive.Export, error)
 			return doc, nil
 		}
 	}
-	return sensitive.Export{}, localui.Errorf(http.StatusConflict, sensitive.ErrNotExport,
-		"the clipboard does not hold an exported filter set; copy one first, from the store or another device")
+	return sensitive.Export{}, localui.Fail(http.StatusConflict, sensitive.ErrNotExport, i18n.T("errors.filters.noExportCopied"))
 }

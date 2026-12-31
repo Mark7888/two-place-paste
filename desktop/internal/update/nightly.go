@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/Mark7888/two-place-paste/desktop/internal/config"
+	"github.com/Mark7888/two-place-paste/desktop/internal/i18n"
 	"github.com/Mark7888/two-place-paste/desktop/internal/localui"
 )
 
@@ -85,23 +86,24 @@ func (e *buildFailedError) Error() string {
 func (m *Manager) ResolveCommit(ctx context.Context, hash string) (string, error) {
 	hash = strings.ToLower(strings.TrimSpace(hash))
 	if len(hash) < 7 || strings.Trim(hash, "0123456789abcdef") != "" {
-		return "", localui.Errorf(http.StatusBadRequest, nil, "%q is not a commit hash; use at least 7 hex characters", hash)
+		return "", localui.Fail(http.StatusBadRequest, nil, i18n.T("errors.update.badHash").With("hash", hash))
 	}
 	token, err := m.readToken()
 	if err != nil {
-		return "", localui.Errorf(http.StatusBadRequest, err, "%v", err)
+		return "", localui.Fail(http.StatusBadRequest, err, i18n.TextOf(err))
 	}
 	var c ghCommit
 	err = m.api(token).get(ctx, "/repos/"+Repository+"/commits/"+hash, &c)
 	m.noteTokenError(err)
 	switch {
 	case errors.Is(err, errNotFound):
-		return "", localui.Errorf(http.StatusBadRequest, err,
-			"no commit %s in %s (a short hash that matches several commits needs more characters)", hash, Repository)
+		return "", localui.Fail(http.StatusBadRequest, err,
+			i18n.T("errors.update.noSuchCommit").With("commit", hash).With("repository", Repository))
 	case err != nil:
-		return "", localui.Errorf(http.StatusBadGateway, err, "the commit could not be looked up: %v", err)
+		return "", localui.Fail(http.StatusBadGateway, err, i18n.T("errors.update.commitLookup").With("reason", i18n.TextOf(err)))
 	case !config.IsFullSHA(c.SHA):
-		return "", localui.Errorf(http.StatusBadGateway, nil, "GitHub returned %q for %s", c.SHA, hash)
+		err := fmt.Errorf("GitHub returned %q for %s", c.SHA, hash)
+		return "", localui.Fail(http.StatusBadGateway, err, i18n.T("errors.update.commitLookup").With("reason", i18n.TextOf(err)))
 	}
 	return c.SHA, nil
 }
@@ -111,7 +113,7 @@ func (m *Manager) ResolveCommit(ctx context.Context, hash string) (string, error
 // has a build, whether that build is signed, and where it came from.
 func (m *Manager) findNightly(ctx context.Context, commit string) (*candidate, error) {
 	if commit == "" {
-		return nil, errors.New("choose the commit to install: enter its hash above")
+		return nil, i18n.Errorf(i18n.T("errors.update.chooseCommit"), "no commit is chosen")
 	}
 	token, err := m.readToken()
 	if err != nil {
@@ -127,7 +129,8 @@ func (m *Manager) nightlyCandidate(ctx context.Context, api githubAPI, sha strin
 	var commit ghCommit
 	if err := api.get(ctx, "/repos/"+Repository+"/commits/"+sha, &commit); err != nil {
 		if errors.Is(err, errNotFound) {
-			return nil, fmt.Errorf("commit %s is not in %s", short(sha), Repository)
+			return nil, i18n.Errorf(i18n.T("errors.update.noSuchCommit").With("commit", short(sha)).With("repository", Repository),
+				"commit %s is not in %s", short(sha), Repository)
 		}
 		return nil, err
 	}
@@ -140,8 +143,8 @@ func (m *Manager) nightlyCandidate(ctx context.Context, api githubAPI, sha strin
 		return nil, err
 	}
 	if len(runs.WorkflowRuns) == 0 {
-		return nil, fmt.Errorf("no desktop build exists for commit %s. Only commits on the default branch "+
-			"and the latest commit of an open pull request are built, and only when they change desktop/", short(sha))
+		return nil, i18n.Errorf(i18n.T("errors.update.noDesktopBuild").With("commit", short(sha)),
+			"no desktop build exists for commit %s", short(sha))
 	}
 
 	var done, running []ghRun
@@ -162,7 +165,8 @@ func (m *Manager) nightlyCandidate(ctx context.Context, api githubAPI, sha strin
 				Origin:    origin,
 			}}, nil
 		}
-		return nil, &buildFailedError{commit: sha, run: runs.WorkflowRuns[0].HTMLURL}
+		return nil, i18n.Errorf(i18n.T("errors.update.buildFailed").With("commit", short(sha)), "%w",
+			&buildFailedError{commit: sha, run: runs.WorkflowRuns[0].HTMLURL})
 	}
 
 	// A push run in this repository had the signing key; a fork's
@@ -206,9 +210,11 @@ func (m *Manager) runCandidate(ctx context.Context, api githubAPI, commit ghComm
 	manifestArt, okManifest := findArtifact(list.Artifacts, "tppdesktop-manifest-")
 	switch {
 	case !okPayload || !okManifest:
-		return nil, fmt.Errorf("the build of %s has no %s artifact: %s", short(commit.SHA), platform, run.HTMLURL)
+		return nil, i18n.Errorf(i18n.T("errors.update.noArtifact").With("commit", short(commit.SHA)).With("platform", platform).With("url", run.HTMLURL),
+			"the build of %s has no %s artifact: %s", short(commit.SHA), platform, run.HTMLURL)
 	case payload.Expired || manifestArt.Expired:
-		return nil, fmt.Errorf("the build of %s has expired; re-run it to install it: %s", short(commit.SHA), run.HTMLURL)
+		return nil, i18n.Errorf(i18n.T("errors.update.expired").With("commit", short(commit.SHA)).With("url", run.HTMLURL),
+			"the build of %s has expired: %s", short(commit.SHA), run.HTMLURL)
 	}
 
 	man, signed, err := m.nightlyManifest(ctx, api, manifestArt)
@@ -216,17 +222,19 @@ func (m *Manager) runCandidate(ctx context.Context, api githubAPI, commit ghComm
 		return nil, err
 	}
 	if man.Commit != "" && man.Commit != commit.SHA {
-		return nil, fmt.Errorf("the build's manifest is for commit %s, not %s", short(man.Commit), short(commit.SHA))
+		return nil, i18n.Errorf(i18n.T("errors.update.otherCommit").With("found", short(man.Commit)).With("commit", short(commit.SHA)),
+			"the build's manifest is for commit %s, not %s", short(man.Commit), short(commit.SHA))
 	}
 	file, ok := man.File(m.asset)
 	if !ok {
-		return nil, fmt.Errorf("the build of %s has no %s", short(commit.SHA), m.asset)
+		return nil, i18n.Errorf(i18n.T("errors.update.missingFile").With("version", short(commit.SHA)).With("file", m.asset),
+			"the build of %s has no %s", short(commit.SHA), m.asset)
 	}
 	if man.Stamp == m.opts.Current.Stamp {
 		return nil, nil
 	}
 	if !signed && !strings.HasPrefix(payload.Digest, "sha256:") {
-		return nil, errors.New("GitHub gave no checksum for this unsigned build, so it cannot be verified")
+		return nil, i18n.Errorf(i18n.T("errors.update.noChecksum"), "GitHub gave no checksum for this unsigned build")
 	}
 
 	view := localui.UpdateCandidate{

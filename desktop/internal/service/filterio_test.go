@@ -60,7 +60,7 @@ func TestExportToClipboard(t *testing.T) {
 	if chk := f.svc.CheckFilterImport(ctx); !chk.Available || chk.Filters != 2 || !chk.Detectors {
 		t.Errorf("CheckFilterImport = %+v, want the export found", chk)
 	}
-	if cv := f.svc.Status(ctx).Clipboard; !cv.Sensitive || cv.SensitiveReason != sensitive.ReasonExport || cv.Preview != "" {
+	if cv := f.svc.Status(ctx).Clipboard; !cv.Sensitive || cv.SensitiveReason.Key != "sensitive.export" || cv.Preview != "" {
 		t.Errorf("clipboard view = %+v, want it masked as an export", cv)
 	}
 	if n := f.relay.count(); n != 0 {
@@ -112,7 +112,7 @@ func TestExportToStore(t *testing.T) {
 	}
 
 	one, err := f.svc.ExportFilters(ctx, localui.FilterExportRequest{IDs: []string{"pem"}, To: "store"})
-	if err != nil || one.Item.Name != "Filter: custom “ends with” filter" {
+	if err != nil || one.Item.Name != "Filter: custom “Ends with” filter" {
 		t.Errorf("single export to store = %+v, %v", one.Item, err)
 	}
 	// The same export again is the store's duplicate question, naming the
@@ -183,7 +183,7 @@ func TestAutoWatchSkipsAnExport(t *testing.T) {
 	if n := f.relay.count(); n != 0 {
 		t.Errorf("an export was uploaded automatically (%d entries)", n)
 	}
-	if note := f.svc.Status(ctx).SensitiveNote; note == nil || note.Reason != sensitive.ReasonExport {
+	if note := f.svc.Status(ctx).SensitiveNote; note == nil || note.Reason.Key != "sensitive.export" {
 		t.Errorf("SensitiveNote = %+v, want the export named", note)
 	}
 }

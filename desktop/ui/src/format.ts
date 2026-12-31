@@ -62,11 +62,6 @@ export function daysLeft(iso: string): string {
   return new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(days, "day");
 }
 
-/** lowerFirst puts a reason, which the service writes as a sentence, mid-sentence. */
-export function lowerFirst(s: string): string {
-  return s.charAt(0).toLowerCase() + s.slice(1);
-}
-
 /**
  * useNow re-renders the caller on an interval, so a relative timestamp counts
  * up on its own.
