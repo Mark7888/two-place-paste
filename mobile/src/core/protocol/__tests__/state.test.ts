@@ -136,6 +136,7 @@ describe('telling the system’s two QR codes apart', () => {
       serverUrl: 'https://relay.example.com',
       pairingToken: 'pair-1',
       inviterEphemeralPublicKey: new Uint8Array(32).fill(3),
+      groupRef: '',
     });
     expect(classifyCode(payload)).toBe('pairing-code');
     // What a clipboard adds must not change the answer.

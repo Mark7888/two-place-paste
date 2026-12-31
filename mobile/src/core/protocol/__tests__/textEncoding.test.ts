@@ -59,6 +59,7 @@ describe('a runtime without TextDecoder', () => {
         serverUrl: 'https://tpp.example.com',
         pairingToken: 'a-token-with-π-and-🔑',
         inviterEphemeralPublicKey: new Uint8Array([1, 2, 3]),
+        groupRef: '',
       });
       const back = pairing.decodePairingPayload(code);
 
