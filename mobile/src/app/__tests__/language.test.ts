@@ -1,7 +1,7 @@
 import i18next from 'i18next';
 
 import { MemoryStore } from '../../core';
-import { catalogs } from '../../locales';
+import { catalogs } from '../i18n/catalogs';
 import { LANGUAGE_SET_NAME, LanguageStore, matchLanguage } from '../i18n/language';
 import { startTexts } from '../i18n/texts';
 

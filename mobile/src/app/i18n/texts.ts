@@ -3,7 +3,7 @@
 import i18next, { type i18n } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import type { Catalog } from '../../locales';
+import type { Catalog } from './catalogs';
 import { formatSize } from './format';
 import { ENGLISH } from './language';
 

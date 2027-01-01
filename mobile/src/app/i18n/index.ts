@@ -6,8 +6,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { catalogs } from '../../locales';
 import { appInfo, secureStore } from '../../platform';
+import { catalogs } from './catalogs';
 import { setPreferredLanguages } from './format';
 import { LanguageStore, type LanguageState } from './language';
 import { startTexts } from './texts';
