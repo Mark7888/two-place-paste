@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "5499d5678a7f2e1d",
+      "name": "internal",
+      "path": "desktop/internal/i18n/locales",
+      "layout": "flat",
+      "primary": "en",
+      "keySeparator": "."
+    },
+    {
+      "id": "a19b9f1538b7b4b2",
+      "name": "mobile",
+      "path": "mobile/src/locales",
+      "layout": "flat",
+      "primary": "en",
+      "keySeparator": "."
+    }
+  ]
+}

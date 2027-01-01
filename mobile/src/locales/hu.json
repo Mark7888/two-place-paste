@@ -1,0 +1,601 @@
+{
+  "_meta": {
+    "name": "Magyar",
+    "englishName": "Hungarian"
+  },
+  "common": {
+    "addNamed": "{{name}} hozzáadása",
+    "adding": "Hozzáadás…",
+    "back": "Vissza",
+    "cancel": "Mégse",
+    "close": "Bezárás",
+    "continue": "Folytatás",
+    "copied": "Másolva",
+    "copiedHint": "Másolva. Illessze be a másik eszközön.",
+    "copy": "Másolás",
+    "decrypting": "Visszafejtés…",
+    "delete": "Törlés",
+    "dismiss": "Elvetés",
+    "downloading": "Letöltés…",
+    "epoch": "{{epoch}}. korszak",
+    "none": "—",
+    "ok": "OK",
+    "open": "Megnyitás",
+    "remove": "Eltávolítás",
+    "save": "Mentés",
+    "saveAnyway": "Mentés mindenképp",
+    "saveToStore": "Mentés a tárolóba",
+    "saving": "Mentés…"
+  },
+  "units": {
+    "bytes": "{{n}} B",
+    "kilobytes": "{{n}} KB",
+    "megabytes": "{{n}} MB",
+    "gigabytes": "{{n}} GB"
+  },
+  "errors": {
+    "unexpected": "Hiba történt: {{detail}}",
+    "noGroup": "Ez az eszköz még nincs csoportban.",
+    "noEntry": "A csoportnak még nincs bejegyzése.",
+    "staleEntry": "Ez a bejegyzés a legutóbbi kulcscsere előtti, így nem olvasható.",
+    "epochAhead": "Ez az eszköz lemaradt egy kulcscseréről. Próbálja újra egy pillanat múlva.",
+    "revoked": "A közvetítő már nem ismeri ezt az eszközt.",
+    "groupDeleted": "A szerver adminisztrátora törölte ennek az eszköznek a csoportját.",
+    "clientOutdated": "A közvetítőnek az alkalmazás újabb verziójára van szüksége. A szinkronizálás folytatásához frissítse a TwoPlacePaste alkalmazást.",
+    "relayOutdated": "A közvetítő túl régi ehhez. Kérje meg az üzemeltetőt a frissítésére.",
+    "newerCode": "Ezt a kódot a TwoPlacePaste egy újabb verziója készítette. A használatához frissítse az alkalmazást.",
+    "disconnected": "A csatlakozás a közvetítőhöz sikertelen. Próbálja újra hamarosan.",
+    "tooLarge": "Ez nagyobb, mint amit a közvetítő elfogad.",
+    "storeUnreadable": "Ezt az elemet nem sikerült visszafejteni ezen az eszközön.",
+    "unknownGroup": "Ez a csoport már nincs ezen az eszközön.",
+    "parkedUnreadable": "A többi csoportot a TwoPlacePaste egy újabb verziója mentette. A használatukhoz frissítse az alkalmazást.",
+    "unverifiedKey": "A közvetítő egy új csoportkulcsot ajánlott fel, amelyet ez az eszköz nem tudott ellenőrizni.",
+    "joinRejected": "Az eszköz nem csatlakozott a csoporthoz.",
+    "joinCancelled": "A csatlakozás megszakítva.",
+    "keyRefused": "A szerver egy új csoportkulcsot ajánlott fel ennek az eszköznek, amelyet nem tudott ellenőrizni, ezért megtartotta a meglévőt ({{detail}}). Ha ez folyamatosan ismétlődik, a szervert frissíteni kell, vagy nem megbízható; a csoport elhagyása és az eszköz ismételt párosítása mindkét esetben megoldja a problémát.",
+    "notPaired": "A TwoPlacePaste nincs párosítva.",
+    "relayUnreachable": "A közvetítő nem érhető el.",
+    "fileEmpty": "Ez a fájl üres.",
+    "noAppToOpen": "Ezen az eszközön egyetlen alkalmazás sem tudja megnyitni ezt a fájltípust.",
+    "noAppToShare": "Ezen az eszközön egyetlen alkalmazás sem tudja fogadni ezt a fájlt.",
+    "storageDenied": "A Letöltésekbe való mentéshez tárhely-hozzáférés szükséges, amit nem engedélyeztél.",
+    "reason": {
+      "relayAddress": "Ez nem egy használható közvetítőcím. Így néz ki: https://tpp.example.com.",
+      "addressScheme": "Egy közvetítőcím https:// vagy http:// résszel kezdődik.",
+      "addressCredentials": "Egy közvetítőcím nem tartalmazhat felhasználónevet vagy jelszót.",
+      "creationLink": "Ez nem egy közvetítő adminisztrációs oldaláról származó létrehozási hivatkozás.",
+      "notACode": "Ez nem egy párosítási kód.",
+      "codeIsInvitation": "Ez a kód csoporthoz való csatlakozásra szolgál. Nem egy csatlakozásra váró eszköztől származik.",
+      "codeIsOffer": "Ez a kód egy olyan eszköztől származik, amely nincs csoportban. Jeleníts meg egy kódot egy olyan eszközön, amely már egy csoport tagja.",
+      "otherRelay": "Ez a kód egy másik közvetítőhöz tartozik, mint amellyel ez az eszköz párosítva van.",
+      "alreadyInGroup": "Ez az eszköz már egy csoportban van.",
+      "alreadyDone": "Erre már érkezett válasz.",
+      "deviceGone": "Az az eszköz már nincs ebben a csoportban.",
+      "itemDetails": "Ellenőrizd a nevet, a leírást és a címkéket: valamelyik üres vagy túl hosszú, vagy túl sok a címke.",
+      "savedState": "Az ezen az eszközön mentett kulcsokat nem sikerült beolvasni.",
+      "pairingClosed": "Ez a párosítás már lezárult. Jeleníts meg egy új kódot.",
+      "handoverFailed": "A csoportkulcsot nem sikerült átadni a csatlakozó eszköznek. Mutass egy új kódot az újbóli próbálkozáshoz.",
+      "rejectionUnsent": "A közvetítőnek nem sikerült jelezni, hogy az eszközt elutasították."
+    },
+    "relay": {
+      "storageFull": "A közvetítő tárhelye jelenleg megtelt; próbáld újra rövidesen.",
+      "storeOff": "A tároló ki van kapcsolva ehhez a csoporthoz.",
+      "editedElsewhere": "Egy másik eszköz előbb szerkesztette ezt az elemet.",
+      "turnedDown": "A másik eszköz elutasította ezt a csatlakozást. Mutass egy új kódot ott az újbóli próbálkozáshoz.",
+      "tokenExpired": "Ez a kód lejárt. Mutass egy újat a másik eszközön.",
+      "tokenUsed": "Ezt a kódot már felhasználták. Mutass egy újat a másik eszközön.",
+      "epochConflict": "Egy másik eszköz előbb változtatta meg a csoportkulcsot. Próbáld újra.",
+      "rateLimited": "A közvetítő foglalt. Próbáld újra rövidesen.",
+      "notFound": "A közvetítőn nincs ilyen bejegyzés.",
+      "notAllowed": "A közvetítő nem engedélyezi ennek az eszköznek, hogy ezt tegye.",
+      "badRequest": "A közvetítő nem tudta feldolgozni ezt a kérést.",
+      "internal": "A közvetítőnél probléma lépett fel. Próbáld újra rövidesen.",
+      "unknown": "A közvetítő nem tudta teljesíteni ezt a kérést. Próbáld újra rövidesen."
+    },
+    "groups": {
+      "off": "Több csoport használatához kapcsold be a „Több csoport megtartása” opciót a Beállításokban.",
+      "demo": "Először zárd be a demót.",
+      "starting": "A TwoPlacePaste még indul.",
+      "syncing": "Várd meg, amíg a szinkronizálás befejeződik."
+    }
+  },
+  "app": {
+    "tabs": {
+      "sync": "Szinkronizálás",
+      "history": "Előzmények",
+      "store": "Tároló",
+      "devices": "Eszközök",
+      "groups": "Csoportok",
+      "pairing": "Párosítás",
+      "settings": "Beállítások"
+    },
+    "demoBanner": "Demó — semmi sem hagyja el ezt a telefont"
+  },
+  "language": {
+    "title": "Válassz nyelvet",
+    "why": "Az alkalmazás angol nyelven jelenik meg, ahol a fordítás hiányos. Ezt később módosíthatod a Beállításokban.",
+    "label": "Nyelv",
+    "continue": "Folytatás",
+    "settingsWhy": "Azonnal érvénybe lép. Ami még nincs lefordítva, angolul jelenik meg."
+  },
+  "notice": {
+    "rekeyed": "A csoport új kulcsot kapott; ez az eszköz a(z) {{epoch}}. korszakban van.",
+    "deviceRemoved": "Egy eszközt eltávolítottak a csoportból.",
+    "deviceJoined": "{{name}} csatlakozott a csoporthoz.",
+    "groupDeleted": "A szerver adminisztrátora törölte ezt a csoportot.",
+    "switched": "Átváltva erre: {{name}}.",
+    "switchedUnnamed": "Átváltva a másik csoportra.",
+    "demoLink": "Előbb zárd be a demót, hogy egy igazi csoporthoz csatlakozhass."
+  },
+  "space": {
+    "operatorWebsite": "Üzemeltetői weboldal megnyitása",
+    "nearlyFull": "A tárolód majdnem megtelt ({{usage}}). Törölj néhány elemet, vagy kérj több helyet a relé üzemeltetőjétől.",
+    "usageBytes": "{{used, bytes}} a(z) {{max, bytes}}-ból",
+    "usageItems_one": "{{items}} a(z) {{count}} elemből",
+    "usageItems_other": "{{items}} a(z) {{count}} elemből",
+    "usageBoth_one": "{{used, bytes}} a(z) {{max, bytes}}-ból, {{items}} a(z) {{count}} elemből",
+    "usageBoth_other": "{{used, bytes}} a(z) {{max, bytes}}-ból, {{items}} a(z) {{count}} elemből",
+    "evicted_one": "Az előzmények beteltek: a relé idő előtt eltávolított {{count}} régebbi bejegyzést, hogy helyet csináljon az újaknak. Kérj több helyet a relé üzemeltetőjétől.",
+    "evicted_other": "Az előzmények beteltek: a relé idő előtt eltávolított {{count}} régebbi bejegyzést, hogy helyet csináljon az újaknak. Kérj több helyet a relé üzemeltetőjétől.",
+    "storeFull": {
+      "title": "A tároló megtelt",
+      "body": "Ez nem fért be a csoport tárolójába. Törölj néhány elemet, vagy kérj több helyet a relé üzemeltetőjétől."
+    },
+    "relayStoreFull": {
+      "title": "A relé tárhelye megtelt",
+      "body": "A csoport tárolójában van még hely, de a relé összesített tárhelye megtelt. Lépj kapcsolatba a relé üzemeltetőjével."
+    },
+    "relayFull": {
+      "title": "A relé jelenleg nem tudja ezt tárolni",
+      "body": "Próbáld újra később. Ha ez perceken keresztül is ismétlődik, lépj kapcsolatba a relé üzemeltetőjével."
+    }
+  },
+  "item": {
+    "typeUnknown": "ismeretlen típus",
+    "text": "Szöveg",
+    "file": "Fájl",
+    "entry": "Bejegyzés",
+    "described": "{{type}}, {{size, bytes}}",
+    "describedNamed": "{{name}} ({{type}}, {{size, bytes}})",
+    "describedText": "szöveg, {{size, bytes}}"
+  },
+  "preview": {
+    "tooLarge": "{{format}} · {{size, bytes}} — túl nagy az itteni megjelenítéshez.",
+    "mismatch": "A fájl tartalma nem egyezik meg a típusával, így itt nem jelenik meg. Ehelyett mentsd le vagy nyisd meg.",
+    "file": "fájl",
+    "empty": "(nincs mit megjeleníteni)",
+    "truncated": "Részben megjelenítve"
+  },
+  "formats": {
+    "png": "PNG-kép",
+    "jpeg": "JPEG-kép",
+    "gif": "GIF-kép",
+    "webp": "WebP-kép",
+    "bmp": "BMP-kép",
+    "text": "Szöveg",
+    "markdown": "Markdown",
+    "data": "Adat",
+    "config": "Konfiguráció",
+    "web": "Webes forrás",
+    "source": "Forráskód"
+  },
+  "receive": {
+    "copy": "Másolás erre az eszközre",
+    "copySaveShare": "Másolás, mentés vagy megosztás",
+    "saveOpen": "Mentés vagy megnyitás ezen az eszközön"
+  },
+  "fileChoice": {
+    "title": "Mi történjen vele?",
+    "copyWhy": "Helyezd az eszköz vágólapjára, beillesztésre készen.",
+    "noFiles": "Az Android vágólapja nem tud fájlokat tárolni.",
+    "save": "Mentés a Letöltésekbe",
+    "saveWhy": "Egy másolat megtartása az eszközön a Letöltések/TwoPlacePaste mappában.",
+    "openWhy": "Megjelenítés egy alkalmazásban, amely megnyitja ezt a típust. Semmi sem lesz a Letöltésekbe mentve.",
+    "share": "Megosztás",
+    "shareWhy": "Küldés egy másik alkalmazásnak, például e-mailnek vagy csevegőnek. Semmi sem lesz a Letöltésekbe mentve."
+  },
+  "results": {
+    "isFile": "{{name}} egy fájl.",
+    "waiting": "{{item}} választásra vár.",
+    "notForClipboard": "{{item}} nem kerülhet a vágólapra.",
+    "staleEntry": "A legutóbbi bejegyzés régebbi az utolsó kulcscserénél, ezért nem olvasható.",
+    "copied": "{{item}} átmásolva erre az eszközre.",
+    "saved": "{{name}} mentve a Letöltések/TwoPlacePaste mappába.",
+    "opened": "{{item}} megnyitva.",
+    "shared": "A megosztási panel megnyitva a következőhöz: {{item}}.",
+    "clipboardEmpty": "Ennek az eszköznek a vágólapja üres.",
+    "sent": "{{size, bytes}} elküldve a csoportnak ({{epoch}}. korszak).",
+    "ambiguous": "Ez az eszköz nem tudja megmondani, mikor frissült utoljára a vágólapja, így Önnek kell irányt választania.",
+    "groupCreated": "A csoport létrejött, és ez az eszköz tartja az első kulcsát.",
+    "groupJoined": "Ez az eszköz mostantól a csoport tagja. Tervezés szerint üresen indul.",
+    "notACode": "Ez se nem egy párosítási kód, se nem egy létrehozó hivatkozás egy közvetítő adminisztrációs oldaláról.",
+    "noDirection": "Nem lett kiválasztva irány; semmi sem lett szinkronizálva.",
+    "noChoice": "A fájl nem lett mentve, megnyitva vagy megosztva.",
+    "notPaired": "A TwoPlacePaste még nincs párosítva."
+  },
+  "transfers": {
+    "title": "Átvitelek",
+    "titlePosition": "Átvitelek · {{position}}",
+    "position": "{{index}} / {{total}}",
+    "clear": "Törlés",
+    "toGroup": "A csoportnak",
+    "toStore": "A tárolóba",
+    "fromGroup": "A csoporttól",
+    "fromStore": "A tárolóból",
+    "upload": "Feltöltés: {{name}}. {{details}}. {{state}}",
+    "download": "Letöltés: {{name}}. {{details}}. {{state}}",
+    "waiting": "Várakozás",
+    "done": "Kész",
+    "failed": "Sikertelen",
+    "percent": "{{phase}} {{percent}}%",
+    "phase": {
+      "preparing": "Előkészítés…",
+      "encrypting": "Titkosítás…",
+      "preparingUpload": "Feltöltés előkészítése…",
+      "uploading": "Feltöltés…",
+      "downloading": "Letöltés…",
+      "decrypting": "Visszafejtés…"
+    },
+    "downloaded": "Letöltve.",
+    "result": {
+      "uploadFinished": "Feltöltés befejezve",
+      "uploadFailed": "Feltöltés sikertelen",
+      "downloadFinished": "Letöltés befejezve",
+      "downloadFailed": "Letöltés sikertelen"
+    },
+    "sent": "Elküldve a csoportnak.",
+    "stored": "Mentve a tárolóba."
+  },
+  "direction": {
+    "title": "Melyik irányba történjen a szinkronizálás?",
+    "why": "Ez az eszköz nem tudja megmondani, mikor lett utoljára beállítva a vágólapja, így nincs mihez hasonlítani a csoport legújabb bejegyzését. Bármelyiket is választod, felülírja a másik oldalt.",
+    "up": "Szinkronizálás felfelé",
+    "upWhy": "Ezen eszköz vágólapjának elküldése a csoportnak. Ez lesz a legújabb bejegyzés.",
+    "upWhyShort": "Ezen eszköz vágólapjának elküldése a csoportnak.",
+    "down": "Szinkronizálás lefelé",
+    "downWhy": "A csoport legújabb bejegyzésének másolása ide, lecserélve ezen eszköz vágólapját.",
+    "downWhyShort": "A csoport legújabb bejegyzésének másolása erre az eszközre.",
+    "untouched": "Még semmi nem lett olvasva vagy írva."
+  },
+  "overlay": {
+    "failed": "Ez nem sikerült",
+    "syncing": "Szinkronizálás…",
+    "done": "Kész."
+  },
+  "sync": {
+    "title": "Szinkronizálás",
+    "groupDeleted": "Ezt a csoportot törölték.",
+    "connected": "Kapcsolódva · {{epoch}}. korszak",
+    "offline": "Nincs kapcsolat. Az alkalmazás csak nyitott állapotában tartja fenn a kapcsolatot.",
+    "now": "Szinkronizálás most",
+    "nowWhy": "Azt használja, amelyik az újabb: ezen eszköz vágólapját, vagy a csoport legújabb bejegyzését. Ha nem tudja megállapítani, rákérdez.",
+    "choose": "Vagy válaszd ki az irányt",
+    "send": "Ezen vágólap elküldése a csoportnak",
+    "receive": "A csoport legújabb bejegyzésének másolása ide",
+    "deleted": {
+      "title": "A csoportot törölték",
+      "body": "A szerver adminisztrátora törölte a csoportot, amelyben ez az eszköz volt, így itt már semmi sem szinkronizálódik. Lépj ki a csoportból a Beállításokban, majd hozz létre egy új csoportot egy friss hivatkozással, vagy párosíts egy eszközzel egy másik csoportban."
+    },
+    "outdated": {
+      "title": "A TwoPlacePaste frissítése",
+      "body": "A közvetítőszerver az alkalmazás újabb verzióját igényli, így a frissítésig nem történik szinkronizálás. A csoportodat és a benne lévő eszközöket ez nem érinti: a frissítés után ez a telefon ugyanúgy csatlakozik majd, mint korábban."
+    },
+    "keyRefusedTitle": "Egy új kulcs vissza lett utasítva",
+    "revoked": {
+      "title": "Lehet, hogy ezt az eszközt eltávolították",
+      "body": "A közvetítőszerver válaszol, de visszautasítja ennek az eszköznek a csatlakozását. Ez történik, ha egy eszköz hozzáférését visszavonták. A csoporthoz való újbóli csatlakozáshoz párosítsd ezt az eszközt újra egy másik eszközről."
+    }
+  },
+  "history": {
+    "title": "Előzmények",
+    "why": "A legújabb elöl. A bejegyzések 24 órán belül lejárnak. Koppints egyre a tartalmának megtekintéséhez.",
+    "loading": "A csoport bejegyzéseinek betöltése…",
+    "pull": "Húzd le a csoport bejegyzéseinek betöltéséhez.",
+    "empty": "A csoportnak még nincsenek bejegyzései.",
+    "entryFrom": "Bejegyzés ekkorról: {{when}}",
+    "saved": "mentve a tárolóba",
+    "hint": {
+      "oldEpoch": "Korábbi, mint a legutóbbi kulcscsere — nem nyitható meg",
+      "hide": "Elrejtés",
+      "preview": "Koppints az előnézethez",
+      "copy": "Nincs előnézet — koppints a másoláshoz",
+      "copySaveShare": "Nincs előnézet — koppints a másoláshoz, mentéshez vagy megosztáshoz",
+      "saveOpen": "Nincs előnézet — koppints a mentéshez vagy megnyitáshoz"
+    },
+    "saveWhat": "{{what}} az előzményekből"
+  },
+  "store": {
+    "title": "Tároló",
+    "why": "Amit a csoport szándékosan megőriz. Az elemek nem járnak le, és a közvetítőszerver nem tud elolvasni egyetlen nevet, címkét vagy bájtot sem.",
+    "notEnabled": "A szerver adminisztrátora nem kapcsolta be a tárolót ennél a csoportnál. Kérd meg, hogy kapcsolja be az adminisztrációs felületen, a csoport oldalán.",
+    "opening": "A tároló megnyitása…",
+    "empty": "Még nincs semmi elmentve. Mentsd el a vágólapot, adj hozzá egy fájlt, vagy ments el egy bejegyzést az Előzményekből.",
+    "noMatch": "Nincs egyező elem.",
+    "clipboardEmpty": "A vágólap üres, vagy nem tartalmaz olyat, amit ez az alkalmazás kezelni tud.",
+    "fileTooLarge": "A(z) {{name}} mérete {{size, bytes}}; a tárolóban {{room, bytes}} hely van.",
+    "saveClipboard": "Vágólap mentése",
+    "addFile": "Fájl hozzáadása",
+    "searchPlaceholder": "Keresés névben és leírásban",
+    "searchLabel": "Keresés a tárban",
+    "tagLabel_one": "{{tag}} címke, {{count}} elem",
+    "tagLabel_other": "{{tag}} címke, {{count}} elem",
+    "sort": {
+      "newest": "Legújabb",
+      "oldest": "Legrégebbi",
+      "name": "A–Z",
+      "nameDesc": "Z–A",
+      "largest": "Legnagyobb",
+      "smallest": "Legkisebb"
+    },
+    "space_one": "{{used, bytes}} / {{max, bytes}} · {{items}} / {{count}} elem · {{free, bytes}} szabad egy elemnek",
+    "space_other": "{{used, bytes}} / {{max, bytes}} · {{items}} / {{count}} elem · {{free, bytes}} szabad egy elemnek",
+    "spaceNoLimit_one": "{{used, bytes}} / korlátlan · {{items}} / {{count}} elem · {{free, bytes}} szabad egy elemnek",
+    "spaceNoLimit_other": "{{used, bytes}} / korlátlan · {{items}} / {{count}} elem · {{free, bytes}} szabad egy elemnek",
+    "edit": "Szerkesztés",
+    "deleteTitle": "Törlés a tárból?",
+    "deleteBody": "A(z) „{{name}}” a csoport minden eszközéről törlődik. Ezt nem lehet visszavonni.",
+    "deleteBodyUnreadable": "Ez az olvashatatlan elem a csoport minden eszközéről törlődik. Ezt nem lehet visszavonni.",
+    "deleted": "„{{name}}” törölve.",
+    "deletedUnreadable": "Olvashatatlan elem törölve.",
+    "savedNamed": "„{{name}}” mentve a tárba.",
+    "savedChanges": "A(z) „{{name}}” módosításai mentve.",
+    "savingInBackground": "A(z) „{{name}}” mentése a tárba a háttérben.",
+    "savedWhen": "mentve: {{when}}",
+    "duplicate": "A tár már tartalmazza ezt a tartalmat.",
+    "editedElsewhere": "Egy másik eszköz szerkesztette ezt az elemet először. A lista most annak a verzióját mutatja.",
+    "unreadable": {
+      "title": "Elemek, amelyeket ez az eszköz nem tud megnyitni",
+      "saved": "Mentve: {{when}}",
+      "delete": "Olvashatatlan elem törlése",
+      "newerKey": "Olyan csoportkulccsal mentve, amelyet ez az eszköz még nem kapott meg.",
+      "notDecrypted": "Ezen az eszközön nem sikerült visszafejteni."
+    }
+  },
+  "storeForm": {
+    "editTitle": "Elem szerkesztése",
+    "saveChanges": "Módosítások mentése",
+    "duplicate": "A tár már tartalmazza ezt a tartalmat. Mentse el újra – mondjuk más néven –, vagy lépjen vissza.",
+    "saving": "{{what}} mentése",
+    "savingRoom": "{{what}} mentése · {{room, bytes}} maradt a tárban",
+    "tooManyTags_one": "Egy elem legfeljebb {{count}} címkével rendelkezhet.",
+    "tooManyTags_other": "Egy elem legfeljebb {{count}} címkével rendelkezhet.",
+    "tagTooLong_one": "Egy címke legfeljebb {{count}} bájt.",
+    "tagTooLong_other": "Egy címke legfeljebb {{count}} bájt.",
+    "name": "Név",
+    "namePlaceholder": "Mi ez?",
+    "description": "Leírás",
+    "tags": "Címkék",
+    "newTag": "Új címke",
+    "removeTag": "A(z) {{tag}} címke eltávolítása",
+    "tagPlaceholder": "Írjon be egy címkét, és nyomja meg az Entert"
+  },
+  "share": {
+    "title": "Megosztás a TwoPlacePaste-be",
+    "opening": "Megnyitás…",
+    "unsupported": "Ezt nem tudja átvenni a TwoPlacePaste. Ossz meg egyetlen fájlt, képet vagy szövegrészletet egy másik alkalmazásból.",
+    "unsupportedTitle": "Valami, amit ez az alkalmazás nem tud átvenni",
+    "notPaired": "A TwoPlacePaste még nincs párosítva. Hozz létre egy csoportot, vagy csatlakozz egyhez az alkalmazásban, majd oszd meg újra.",
+    "openApp": "A TwoPlacePaste megnyitása",
+    "group": "Csoport: {{name}}",
+    "send": "Küldés a csoportnak",
+    "sendWhy": "A csoport legutóbbi bejegyzése lesz; a többi eszközöd a következő szinkronizáláskor kapja meg.",
+    "storeWhy": "Tartsd meg a csoport tárában, névvel és címkékkel. Nem jár le.",
+    "sending": "Küldés a csoportnak a háttérben.",
+    "storing": "Mentés a tárba a háttérben.",
+    "tooLarge": {
+      "textRelay": "Ez a szöveg {{size, bytes}} méretű; a közvetítő legfeljebb {{max, bytes}} méretű adatot fogad.",
+      "textStore": "Ez a szöveg {{size, bytes}} méretű; a tárban {{max, bytes}} szabad hely van.",
+      "fileRelay": "Ez a fájl {{size, bytes}} méretű; a közvetítő legfeljebb {{max, bytes}} méretű adatot fogad.",
+      "fileStore": "Ez a fájl {{size, bytes}} méretű; a tárban {{max, bytes}} szabad hely van."
+    }
+  },
+  "devices": {
+    "title": "Eszközök",
+    "why": "Minden eszköz, amely rendelkezik a csoport kulcsával. Egy eszköz eltávolításakor a csoport új kulcsot kap, így az eltávolított eszköz nem tudja elolvasni az ezután írtakat.",
+    "loading": "Betöltés…",
+    "refresh": "Frissítés",
+    "seen": "Csatlakozott: {{joined}} · utoljára látva: {{seen}}",
+    "neverSeen": "Csatlakozott: {{joined}} · soha nem kapcsolódott",
+    "thisDevice": "Ez az eszköz",
+    "remove": "Eltávolítás a csoportból",
+    "removeTitle": "Eltávolítod ezt az eszközt: {{name}}?",
+    "removeWhy": "A rendszer egy új csoportkulcsot generál, és átadja az összes alábbi eszköznek. Bármi, amit ez előtt írtak, mindegyikük számára olvashatatlanná válik, és 24 órán belül lejár.",
+    "removeCheck": "Hasonlítsd össze az egyes ujjlenyomatokat az adott eszköz Beállítások részében látható ujjlenyomattal. Egy itt szereplő, számodra ismeretlen eszköz is megkapná az új kulcsot.",
+    "listed": "• {{name}}",
+    "listedSelf": "• {{name}} (ez az eszköz)",
+    "removed": "{{name}} eltávolítva. A csoport aktuális kulcskorszaka: {{epoch}}. Az eszköz vágólapjának tartalma változatlan maradt.",
+    "notLoaded": "A lista igény szerint töltődik be. Eszközt csak egy már látott listáról lehet eltávolítani."
+  },
+  "groups": {
+    "title": "Csoportok",
+    "why": "Egyszerre egy csoport van használatban. A többit a kulcsaikkal együtt félretesszük, és egy másikra váltva onnan folytatódik, ahol abbamaradt.",
+    "unnamed": "Névtelen csoport",
+    "inUse": "Használatban",
+    "deleted": "A szerver adminisztrátora törölte",
+    "outdated": "A közvetítőnek ennek az alkalmazásnak egy újabb verziójára van szüksége",
+    "revoked": "Ezt a telefont valószínűleg eltávolították belőle",
+    "setAside": "Félretéve",
+    "noneSetAside": "Nincsenek más csoportok. Adj hozzá egyet, hogy megtarthasd ezt a csoportot, és mellette egy másikat is beállíthass.",
+    "add": "Csoport hozzáadása",
+    "addTitle": "Hozzáadsz egy csoportot?",
+    "addBody": "{{name}} a kulcsaival együtt félre van téve, és a Csoportokból bármikor visszaválthatsz rá. Addig semmi nem szinkronizál vele.\n\nEz a telefon ezután új eszközként csatlakozik az új csoporthoz, a beállítási képernyőről.",
+    "addBodyDeleted": "{{name}} törölve lett a szerver adminisztrátora által, így a kulcsai törlődtek erről a telefonról.\n\nEz a telefon ezután új eszközként csatlakozik az új csoporthoz, a beállítási képernyőről.",
+    "switch": "Váltás",
+    "switching": "Váltás…",
+    "removeTitle": "Eltávolítod ezt a csoportot: {{name}}?",
+    "removeBody": "A telefonon a csoporthoz tárolt kulcsok törlődnek. A csoport ismételt használatához párosítsd ezt a telefont egy olyan eszközzel, amely még a csoport tagja.\n\nA közvetítőről semmi sem törlődik: a telefon továbbra is szerepel a csoportban, amíg egy másik eszköz vissza nem vonja a hozzáférését. Ekkor a csoport új kulcsot kap."
+  },
+  "join": {
+    "title": "{{name}} csatlakozni szeretne ehhez a csoporthoz",
+    "titleUnnamed": "Egy eszköz csatlakozni szeretne ehhez a csoporthoz",
+    "why": "Azt a párosítási kódot használta, amit ez az eszköz mutatott. A hozzáadása megadja neki a csoportkulcsot és mindent, amit ez a csoport mostantól másol.",
+    "check": "Ellenőrizd, hogy ez az ujjlenyomat az-e, amit az eszköz mutat. Ha nem, utasítsd el: az eszközödön kívül valami más válaszolt a kódra.",
+    "reject": "Elutasítás",
+    "rejected": "Az eszköz el lett utasítva. Semmit sem kapott ettől a csoporttól."
+  },
+  "pairing": {
+    "title": "Párosítás",
+    "cameraDenied": "A beolvasáshoz szükség van a kamerára. Ehelyett be is illesztheti a kódot.",
+    "copyCode": "Kód másolása",
+    "expired": "Lejárt — új kód megjelenítése",
+    "validUntil": "Érvényes eddig: {{time}} · egyszer használatos",
+    "added": "{{name}} hozzáadva a csoporthoz.",
+    "invite": {
+      "title": "Eszköz hozzáadása ehhez a csoporthoz",
+      "why": "A kód rövid ideig érvényes és pontosan egy eszközt párosít. A csatlakozó eszköz beolvassa, vagy beilleszti ugyanezt a szöveget.",
+      "demo": "A demóban egy szimulált eszköz csatlakozik a kóddal néhány másodperccel a megjelenítése után.",
+      "show": "Párosítási kód megjelenítése",
+      "again": "Új párosítási kód",
+      "shown": "Olvassa be ezt a csatlakozó eszközzel, vagy küldje el neki az alábbi szöveget. Amikor a csatlakozó eszköz felhasználja a kódot, ez az eszköz megkéri, hogy ellenőrizze a csatlakozó eszköz ujjlenyomatát, mielőtt az bármilyen adatot kapna."
+    },
+    "accept": {
+      "title": "Vagy a másik eszközön megjelenő kód beolvasása",
+      "why": "Fordítva, amikor a másik eszköz az, amelyiknek a képernyőjét nézi — egy asztali számítógép, amely nem tud beolvasni. Megjelenít egy kódot; olvassa be itt.",
+      "demo": "A demóban nincs kódmegjelenítésre képes eszköz: ehhez egy valódi eszközre és egy valódi közvetítőre van szükség.",
+      "scan": "Kódjának beolvasása",
+      "placeholder": "Vagy illessze be a kódot ide",
+      "connect": "Kapcsolódás",
+      "camera": "Irányítsa a kamerát a csatlakozó eszközön látható kódra. Semmi sem kerül hozzáadásra, amíg el nem olvassa az eszköz nevét és ujjlenyomatát, és jóvá nem hagyja a hozzáadást.",
+      "notWaiting": "Ez nem egy csatlakozásra váró eszköz kódja. Nyissa meg ezt az alkalmazást azon az eszközön, és használja a „Kód megjelenítése” lehetőséget.",
+      "confirmTitle": "{{name}} hozzáadása ehhez a csoporthoz?",
+      "confirmWhy": "Ez megadja annak az eszköznek a csoportkulcsot, és mindent, amit ez a csoport mostantól másol. A fenti név az, ahogyan nevezi magát; az alábbi ujjlenyomat pedig az, ami valójában azonosítja.",
+      "check": "Ellenőrizze, hogy megegyezik-e azzal az ujjlenyomattal, amelyet az eszköz megjelenít:"
+    },
+    "move": {
+      "title": "Ennek az eszköznek az áthelyezése egy másik csoportba",
+      "why": "Ez az eszköz csak egy csoportban lehet, mivel egyetlen csoportkulcsot tárol. Törölje a kulcsait a Beállításokban, és az alkalmazás visszatér a beállítási képernyőre, ahol csatlakozhat egy másikhoz, vagy újat hozhat létre."
+    },
+    "admin": {
+      "title": "A közvetítő adminisztrációs oldala",
+      "why": "Ahol a létrehozási hivatkozások és az eszközlista található a közvetítő üzemeltetője számára.",
+      "open": "Megnyitás böngészőben"
+    }
+  },
+  "setup": {
+    "why": "Ez az eszköz még nincs egyetlen csoportban sem. Kulcspárja létrejött, és ezen a telefonon marad.",
+    "camera": "Irányítsa a kamerát egy párosítási kódra, vagy a közvetítője adminisztrációs oldalán lévő létrehozási hivatkozásra.",
+    "waiting": "Várakozás a másik eszközre. Ellenőrizze, hogy ennek a telefonnak az ujjlenyomatát mutatja-e: {{fingerprint}}",
+    "otherGroups": "Egyéb csoportjai",
+    "join": {
+      "title": "Csatlakozás egy csoporthoz",
+      "why": "Egy eszközön, amely már a csoportban van, nyissa meg a Párosítást és jelenítse meg a kódját. Olvassa be, vagy illessze be alább — mindkettő ugyanazt a szöveget tartalmazza. Az az eszköz ezután megkéri a felhasználóját, hogy ellenőrizze ennek a telefonnak az ujjlenyomatát:",
+      "scan": "QR-kód beolvasása"
+    },
+    "offer": {
+      "title": "Vagy jelenítsen meg egy kódot ezen a telefonon",
+      "why": "Ha a másik eszköz nem tud beolvasni — egy asztali számítógépnek alapesetben nincs kamerája —, ez a telefon meg tudja jeleníteni a kódot helyette. Írja be a közvetítő címét: ez az eszköz még nem ismeri, és a kódnak meg kell mondania, hol találja meg.",
+      "show": "Kód megjelenítése",
+      "again": "Új kód",
+      "shown": "Mutassa meg ezt egy eszköznek, amely már a csoportban van.",
+      "note": "A másik eszköz meg fogja kérni a felhasználóját, hogy erősítse meg ennek az eszköznek a nevét és ujjlenyomatát, mielőtt bármit is hozzáadna. Ennek az eszköznek az ujjlenyomata:",
+      "withdraw": "Kód visszavonása",
+      "withdrawn": "A kód vissza lett vonva."
+    },
+    "create": {
+      "title": "Első csoport létrehozása",
+      "why": "Csak az első eszköznél. Jelentkezzen be a közvetítője adminisztrációs oldalára, és olvassa be a megjelenített létrehozási hivatkozást a fenti gombbal, vagy illessze be alább."
+    },
+    "paste": {
+      "title": "Vagy kód beillesztése",
+      "why": "Egy párosítási kód vagy egy létrehozási hivatkozás. Ez a képernyő magától eldönti, melyikről van szó.",
+      "placeholder": "Párosítási kód, vagy https://relay.example.com/<token>"
+    },
+    "demo": {
+      "start": "Próbálja ki a demót",
+      "why": "Szimulált közvetítő és eszközök. Semmi nem hagyja el ezt a telefont."
+    }
+  },
+  "settings": {
+    "title": "Beállítások",
+    "device": {
+      "title": "Ez az eszköz",
+      "name": "Név",
+      "relay": "Közvetítő",
+      "relayDemo": "Demó (szimulált)",
+      "relayNone": "nincs párosítva",
+      "operator": "A közvetítőt a(z) {{host}} üzemelteti. A weboldalán lehet több tárhelyet kérni.",
+      "keyGeneration": "Kulcsgenerálás",
+      "fingerprint": "Ujjlenyomat",
+      "publicKey": "Nyilvános kulcs"
+    },
+    "syncing": {
+      "title": "Szinkronizálás",
+      "tile": "Gyorsbeállítási csempe",
+      "tileWhy": "Adja hozzá a TwoPlacePaste csempét a gyorsbeállítások szerkesztőképernyőjéről. Egy érintés egy kis panelt nyit meg afelett, amit éppen csinál, egyszer szinkronizál, és leírja, mi történt.",
+      "tileUnavailable": "Ezen a platformon nincs gyorsbeállítási csempe.",
+      "background": "Nincs háttérszinkronizálás",
+      "backgroundWhy": "Az Android nem engedi, hogy a fókuszban nem lévő alkalmazások olvassák a vágólapot. Ezt kisegítő szolgáltatással vagy billentyűzetnek álcázva lehetne megkerülni. Mindkettő rosszabb megoldás, mint megérinteni egy csempét."
+    },
+    "group": {
+      "title": "Csoport",
+      "demoWhy": "Ez a demó: a közvetítője és a többi eszköz ezen a telefonon van szimulálva. A bezárása elveti őket, és az alkalmazás visszatér a beállítási képernyőre.",
+      "closeDemo": "Demó bezárása",
+      "leaveWhy": "Törli az eszköz kulcsait, és az alkalmazás visszatér a beállítási képernyőre. Így lehet az eszközt egy másik csoportba is áthelyezni, kivéve, ha a Több csoport megtartása be van kapcsolva.",
+      "leaveWhyMulti": "Törli az eszköz kulcsait a használatban lévő csoporthoz, és az alkalmazás visszatér a beállítási képernyőre. A félretett csoportok megtartják a kulcsaikat.",
+      "leave": "Csoport elhagyása",
+      "multi": "Több csoport megtartása",
+      "multiWhy": "Hozzáad egy Csoportok lapot, hogy a többi csoportot is megtartsa emellett, és váltani lehessen köztük. Alapértelmezés szerint ki van kapcsolva.",
+      "multiOff": "A használatban lévő csoport megmarad. A többit megtartjuk arra az esetre, ha ezt újra bekapcsolná.",
+      "hideSpace": "A betelt tárhelyre figyelmeztető sávok elrejtése",
+      "hideSpaceWhy": "Leállítja azokat a figyelmeztető sávokat, amelyek szerint a tárhely majdnem betelt, vagy hogy az előzményekből eltávolították a régebbi bejegyzéseket, hogy helyet csináljanak. Ha a közvetítő helyhiány miatt utasít el egy mentést vagy feltöltést, az továbbra is megjelenik. Alapértelmezés szerint ki van kapcsolva."
+    },
+    "leave": {
+      "title": "Elhagyja a csoportot?",
+      "body": "Ennek az eszköznek a kulcsai törlődnek erről a telefonról, és az alkalmazás visszatér a beállítási képernyőre, ahol az eszköz csatlakozhat egy másik csoporthoz, vagy létrehozhat egyet.\n\nSemmi nem törlődik a közvetítőről. Ha meg szeretné akadályozni, hogy ez az eszköz elolvassa, amit a csoport a továbbiakban ír, vonja vissza a hozzáférését egy másik eszközről. Ez lecseréli a csoport kulcsait.",
+      "confirm": "Elhagyás"
+    },
+    "closeDemo": {
+      "title": "Bezárja a demót?",
+      "body": "A csoportja, az előzményei és a tárhelye elvetésre kerülnek, az alkalmazás pedig visszatér a beállítási képernyőre."
+    },
+    "version": {
+      "title": "Verzió",
+      "version": "Verzió",
+      "built": "Összeállítva",
+      "builtLocally": "helyileg"
+    },
+    "about": {
+      "title": "Névjegy",
+      "license": "A TwoPlacePaste nyílt forráskódú a Mozilla Public License 2.0 alatt, és más nyílt forráskódú szoftverekre épül.",
+      "source": "Forráskód",
+      "notices": "Nyílt forráskódú licencek"
+    }
+  },
+  "licenses": {
+    "title": "Nyílt forráskódú licencek",
+    "failed": "A licenceket nem sikerült beolvasni.",
+    "none": "Ez a kiadás nem tartalmaz licenclistát. A végleges kiadások igen; lásd a LICENSING.md fájlt a forráskódban."
+  },
+  "demo": {
+    "group": "Demó csoport",
+    "laptop": "Demó laptop",
+    "tablet": "Demó tablet",
+    "phone": "Demó telefon",
+    "phoneNumbered": "Demó telefon {{n}}",
+    "copied": "{{name}} valami újat másolt. A megtekintéséhez szinkronizáljon, vagy nyissa meg az Előzményeket.",
+    "welcome": "Üdvözli a TwoPlacePaste demó. Ezt a szöveget a(z) „{{laptop}}” eszközön másolták, és végpontok között titkosítva érkezett ide.",
+    "meeting": "A megbeszélés áthelyezve 15:00 órára a 2-es terembe.",
+    "order": "Rendelésszám: 4417-2290",
+    "plants": "Ne felejtsd el meglocsolni a növényeket.",
+    "pangram": "A gyors barna róka átugorja a lusta kutyát.",
+    "flight": "A TP 512-es járat 07:40-kor indul a B12-es kaputól.",
+    "shopping": "Tej\nKenyér\nKávébab\nCitrom\n",
+    "wifi": {
+      "body": "Vendég Wi-Fi: Demo-Guest / jelszó: sunflower-42",
+      "name": "Vendég Wi-Fi",
+      "description": "Látogatóknak. Kitalált példa.",
+      "tag": "otthon"
+    },
+    "picture": {
+      "name": "Színátmenet",
+      "description": "Egy mintakép.",
+      "tag": "képek"
+    }
+  },
+  "android": {
+    "tileLabel": "Vágólap szinkronizálása",
+    "channelName": "Feltöltések",
+    "channelDescription": "A TwoPlacePaste alkalmazással megosztott fájlok és szövegek, amíg feltöltődnek.",
+    "preparing": "Előkészítés…"
+  }
+}
