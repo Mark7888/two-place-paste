@@ -1,7 +1,8 @@
 /**
- * The app's texts, one JSON file per language in this folder
+ * The app's texts, one JSON file per language in src/locales
  * (docs/internal/plans/localization.md). Adding a language is adding its file:
- * Metro bundles whatever is here. Jest reads the folder instead (fromDisk.ts).
+ * Metro bundles whatever is there. Jest reads the folder instead
+ * (catalogsFromDisk.ts).
  */
 
 /** Catalog is one language's file. A text it lacks is shown in English. */
@@ -17,7 +18,7 @@ const files = (
   require as unknown as {
     context(dir: string, recursive: boolean, match: RegExp): RequireContext;
   }
-).context('./', false, /\.json$/);
+).context('../../locales', false, /\.json$/);
 
 /** catalogs maps each language's tag to its catalog. */
 export const catalogs: Record<string, Catalog> = Object.fromEntries(
