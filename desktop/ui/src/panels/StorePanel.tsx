@@ -16,9 +16,12 @@ import {
 } from "../api";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
+import { PreviewSkeleton, StoreSkeleton } from "../components/Skeleton";
+import { Opening } from "../components/Opening";
 import { StoreDialog, storeRoom } from "../components/StoreDialog";
 import { FilterEditor } from "./FilterEditor";
 import { bytes, relative, useNow, when } from "../format";
+import type { Lists } from "../lists";
 import { renderText } from "../text";
 import { PreviewBody, entryIcon } from "../preview";
 
@@ -41,9 +44,19 @@ type Dialog =
   | { kind: "edit"; item: StoreItemView }
   | null;
 
-export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent: ServiceEvent | null }) {
+export function StorePanel({
+  lists,
+  inGroup,
+  lastEvent,
+}: {
+  /** What the group's tabs last showed. */
+  lists: Lists;
+  /** null until the first status says. */
+  inGroup: boolean | null;
+  lastEvent: ServiceEvent | null;
+}) {
   const { t } = useTranslation();
-  const [view, setView] = useState<StoreView | null>(null);
+  const [view, setView] = useState<StoreView | null>(lists.store ?? null);
   const [text, setText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [sort, setSort] = useState<StoreSort>("newest");
@@ -95,6 +108,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
     const mine = ++seq.current;
     try {
       const v = await api.store({ text, tags, sort });
+      if (text === "" && tags.length === 0 && sort === "newest" && mine === seq.current) lists.store = v;
       if (mine !== seq.current) return;
       setView(v);
       setError("");
@@ -106,11 +120,18 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
     } catch (err) {
       if (mine === seq.current) setError(err instanceof Error ? err.message : String(err));
     }
-  }, [text, tags, sort]);
+  }, [lists, text, tags, sort]);
 
-  // Typing waits a moment; picking a tag or a sort order does not.
+  // A question waits a moment for the rest of what is typed. The first one,
+  // when the tab opens, has nothing to wait for.
+  const asked = useRef(false);
   useEffect(() => {
     if (!inGroup) return;
+    if (!asked.current) {
+      asked.current = true;
+      void load();
+      return;
+    }
     const id = window.setTimeout(() => void load(), 150);
     return () => window.clearTimeout(id);
   }, [inGroup, load]);
@@ -223,7 +244,7 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       return t("store.savedAsFile", { name: item.name, file: a.download });
     });
 
-  if (!inGroup) {
+  if (inGroup === false) {
     return (
       <>
         <h1>{t("store.title")}</h1>
@@ -254,10 +275,21 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
       ) : null}
 
       {view === null ? (
-        <div className="row">
-          <span className="spinner" />
-          <span className="muted">{t("store.opening")}</span>
-        </div>
+        error ? (
+          // Nothing else on the tab is there to press after a failed opening.
+          <button
+            className="action"
+            onClick={() => {
+              setError("");
+              void load();
+            }}
+          >
+            <Icon name="refresh" size={15} />
+            {t("common.refresh")}
+          </button>
+        ) : (
+          <StoreSkeleton label={t("store.opening")} />
+        )
       ) : !view.enabled ? (
         <div className="empty">{t("store.notEnabled")}</div>
       ) : (
@@ -397,36 +429,35 @@ export function StorePanel({ inGroup, lastEvent }: { inGroup: boolean; lastEvent
                       </div>
                     </div>
                     {expanded ? (
-                      <div className="entry-detail">
-                        {!preview ? (
-                          <div className="row">
-                            <span className="spinner" />
-                            <span className="muted small">{t("common.decrypting")}</span>
-                          </div>
-                        ) : "error" in preview ? (
-                          <div className="notice error">
-                            <Icon name="alert" />
-                            <span>{preview.error}</span>
-                          </div>
-                        ) : (
-                          <PreviewBody
-                            preview={preview}
-                            loadMedia={api.storeItemMedia}
-                            action={
-                              preview.filter_export?.available ? (
-                                <button
-                                  type="button"
-                                  className="action small"
-                                  onClick={() => void importFilters(item.id)}
-                                >
-                                  <Icon name="download" size={14} />
-                                  {t("store.importFilters")}
-                                </button>
-                              ) : undefined
-                            }
-                          />
-                        )}
-                      </div>
+                      <Opening waiting={!preview}>
+                        <div className="entry-detail">
+                          {!preview ? (
+                            <PreviewSkeleton render={item.render} size={item.bytes} label={t("common.decrypting")} />
+                          ) : "error" in preview ? (
+                            <div className="notice error">
+                              <Icon name="alert" />
+                              <span>{preview.error}</span>
+                            </div>
+                          ) : (
+                            <PreviewBody
+                              preview={preview}
+                              loadMedia={api.storeItemMedia}
+                              action={
+                                preview.filter_export?.available ? (
+                                  <button
+                                    type="button"
+                                    className="action small"
+                                    onClick={() => void importFilters(item.id)}
+                                  >
+                                    <Icon name="download" size={14} />
+                                    {t("store.importFilters")}
+                                  </button>
+                                ) : undefined
+                              }
+                            />
+                          )}
+                        </div>
+                      </Opening>
                     ) : null}
                   </div>
                 );

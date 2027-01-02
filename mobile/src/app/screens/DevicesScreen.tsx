@@ -14,15 +14,17 @@ import { Text, View } from 'react-native';
 import type { Device, Revocation } from '../../core';
 import { fingerprint } from '../../core';
 import { useSession } from '../SessionContext';
+import { currentLists } from '../lists';
 import { describeError } from '../i18n/errors';
 import { when } from '../i18n/format';
 import { Button, Card, Notice, Screen, Sheet } from '../ui';
+import { DevicesSkeleton } from '../Skeleton';
 import { colors, styles } from '../theme';
 
 export function DevicesScreen(): React.JSX.Element {
   const session = useSession();
   const { t } = useTranslation();
-  const [devices, setDevices] = useState<Device[] | null>(null);
+  const [devices, setDevices] = useState<Device[] | null>(() => currentLists().devices ?? null);
   const [plan, setPlan] = useState<Revocation | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -38,11 +40,13 @@ export function DevicesScreen(): React.JSX.Element {
       return;
     }
     setBusy(true);
+    const lists = currentLists();
     void (async () => {
       try {
         await client.connect();
         const roster = await client.devices();
         setDevices(roster.devices);
+        lists.devices = roster.devices;
         setOk(true);
         setMessage('');
       } catch (err) {
@@ -81,10 +85,12 @@ export function DevicesScreen(): React.JSX.Element {
       return;
     }
     setBusy(true);
+    const lists = currentLists();
     void (async () => {
       try {
         const remaining = await plan.confirm();
         setDevices(remaining.devices);
+        lists.devices = remaining.devices;
         setPlan(null);
         setOk(true);
         setMessage(
@@ -99,6 +105,10 @@ export function DevicesScreen(): React.JSX.Element {
       }
     })();
   };
+
+  // Nothing to show yet, and no failure to report: the roster is on its way,
+  // or about to be asked for once this frame is drawn.
+  const waiting = devices === null && client !== null && (busy || message === '');
 
   return (
     <Screen>
@@ -175,13 +185,16 @@ export function DevicesScreen(): React.JSX.Element {
         </Card>
       ))}
 
-      {devices === null && (
-        <Card>
-          <Text style={styles.muted}>
-            {t('devices.notLoaded')}
-          </Text>
-        </Card>
-      )}
+      {devices === null &&
+        (waiting ? (
+          <DevicesSkeleton label={t('devices.loading')} />
+        ) : (
+          <Card>
+            <Text style={styles.muted}>
+              {t('devices.notLoaded')}
+            </Text>
+          </Card>
+        ))}
     </Screen>
   );
 }

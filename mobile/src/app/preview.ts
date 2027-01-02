@@ -178,6 +178,34 @@ export function headerPreviewable(header: EntryHeaderView | null): boolean {
   return header.contentType.startsWith('text/') || header.contentType.startsWith('image/');
 }
 
+/**
+ * previewShape is what a previewable entry or item will be drawn as, for the
+ * outline shown while it downloads. A file goes by its name, as in previewOf.
+ */
+export function previewShape(contentType: string, filename: string): 'text' | 'image' {
+  if (filename !== '') {
+    return fileFormat(filename)?.render ?? 'text';
+  }
+  return contentType.startsWith('image/') ? 'image' : 'text';
+}
+
+/** More lines than the preview box shows at once: it scrolls from there on. */
+const MAX_LINES = 12;
+
+/**
+ * textLines outlines a text of so many bytes that has not arrived yet, on
+ * lines of so many letters: the width of each line, in percent. The size is
+ * all that is known, so this is a guess: line breaks make a text taller, and
+ * letters outside ASCII take more than a byte each.
+ */
+export function textLines(size: number, letters: number): number[] {
+  const count = Math.min(MAX_LINES, Math.max(1, Math.ceil(size / letters)));
+  const rest = ((size - (count - 1) * letters) / letters) * 100;
+  return Array.from({ length: count }, (_, i) =>
+    i < count - 1 ? 92 + ((i * 5) % 8) : Math.min(95, Math.max(6, Math.round(rest))),
+  );
+}
+
 /** describeHeader names an entry from its header: its filename, else its type. */
 export function describeHeader(header: EntryHeaderView | null): string {
   if (header === null) {

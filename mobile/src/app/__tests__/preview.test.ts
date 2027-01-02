@@ -4,6 +4,8 @@ import {
   isText,
   kindOf,
   previewOf,
+  previewShape,
+  textLines,
   toBase64,
   MAX_FILE_PREVIEW_BYTES,
   PREVIEW_CHARS,
@@ -202,6 +204,25 @@ describe('headerPreviewable', () => {
     expect(describeHeader(h('application/pdf', 'a.pdf'))).toBe('a.pdf');
     expect(describeHeader(h('text/plain'))).toBe('text/plain');
     expect(describeHeader(null)).toBe('type unknown');
+  });
+});
+
+describe('previewShape', () => {
+  it('goes by the type of what was copied, and by the name of a file', () => {
+    expect(previewShape('text/plain; charset=utf-8', '')).toBe('text');
+    expect(previewShape('image/png', '')).toBe('image');
+    expect(previewShape('application/octet-stream', 'shot.PNG')).toBe('image');
+    expect(previewShape('image/png', 'notes.md')).toBe('text');
+  });
+});
+
+describe('textLines', () => {
+  it('goes by the size, up to what the box shows', () => {
+    expect(textLines(4, 40)).toEqual([10]);
+    expect(textLines(0, 40)).toHaveLength(1);
+    expect(textLines(40, 40)).toHaveLength(1);
+    expect(textLines(41, 40)).toHaveLength(2);
+    expect(textLines(200_000, 40)).toHaveLength(12);
   });
 });
 

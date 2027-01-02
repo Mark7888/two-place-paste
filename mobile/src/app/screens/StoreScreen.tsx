@@ -28,9 +28,10 @@ import { useSession } from '../SessionContext';
 import { TransferPanel } from '../TransferPanel';
 import { Icon, type IconName } from '../icons';
 import { PreviewBody } from '../PreviewBody';
+import { Opening, PreviewSkeleton, StoreSkeleton } from '../Skeleton';
 import { describeError, UserError } from '../i18n/errors';
 import { day, formatSize, when } from '../i18n/format';
-import { headerPreviewable, MAX_FILE_PREVIEW_BYTES, previewOf, storeRoom, type Preview } from '../preview';
+import { headerPreviewable, MAX_FILE_PREVIEW_BYTES, previewOf, previewShape, storeRoom, type Preview } from '../preview';
 import { receiveLabel } from '../choices';
 import {
   choiceFor,
@@ -379,9 +380,7 @@ export function StoreScreen(): React.JSX.Element {
         </Text>
       </View>
     ) : store.status === 'loading' || store.status === 'idle' ? (
-      <View style={styles.card}>
-        <Text style={styles.muted}>{t('store.opening')}</Text>
-      </View>
+      <StoreSkeleton label={t('store.opening')} />
     ) : store.status === 'ready' ? (
       <View style={styles.card}>
         <Text style={styles.muted}>
@@ -404,7 +403,8 @@ export function StoreScreen(): React.JSX.Element {
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         onRefresh={client === null ? undefined : () => void loadStore(client, true)}
-        refreshing={store.status === 'loading'}
+        // 'loading' is only ever a store not listed yet, which has the skeleton.
+        refreshing={false}
         renderItem={({ item: it }) => {
           const expanded = open === it.id;
           const loaded = previews[it.id];
@@ -440,41 +440,47 @@ export function StoreScreen(): React.JSX.Element {
                 </View>
               </Pressable>
               {expanded && (
-                <View style={{ gap: 8, paddingTop: 4 }}>
-                  {!previewable(it) ? null : loaded === undefined ? (
-                    <Text style={styles.small}>{t('common.decrypting')}</Text>
-                  ) : !loaded.ok ? (
-                    <Notice message={loaded.error} tone="error" />
-                  ) : (
-                    <PreviewBody preview={loaded.preview} />
-                  )}
-                  <Button
-                    label={busy === it.id ? t('common.downloading') : receiveLabel(rule)}
-                    icon={rule.ask ? 'download' : 'check'}
-                    onPress={() => copy(it)}
-                    disabled={busy !== null}
-                  />
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      <Button
-                        label={t('store.edit')}
-                        icon="edit"
-                        variant="secondary"
-                        onPress={() => setDialog({ kind: 'edit', item: it })}
-                        disabled={busy !== null}
+                <Opening waiting={previewable(it) && loaded === undefined}>
+                  <View style={{ gap: 8, paddingTop: 4 }}>
+                    {!previewable(it) ? null : loaded === undefined ? (
+                      <PreviewSkeleton
+                        shape={previewShape(it.contentType, it.filename)}
+                        size={it.bodySize}
+                        label={t('common.decrypting')}
                       />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Button
-                        label={t('common.delete')}
-                        icon="trash"
-                        variant="secondary"
-                        onPress={() => confirmDelete(it)}
-                        disabled={busy !== null}
-                      />
+                    ) : !loaded.ok ? (
+                      <Notice message={loaded.error} tone="error" />
+                    ) : (
+                      <PreviewBody preview={loaded.preview} />
+                    )}
+                    <Button
+                      label={busy === it.id ? t('common.downloading') : receiveLabel(rule)}
+                      icon={rule.ask ? 'download' : 'check'}
+                      onPress={() => copy(it)}
+                      disabled={busy !== null}
+                    />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Button
+                          label={t('store.edit')}
+                          icon="edit"
+                          variant="secondary"
+                          onPress={() => setDialog({ kind: 'edit', item: it })}
+                          disabled={busy !== null}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Button
+                          label={t('common.delete')}
+                          icon="trash"
+                          variant="secondary"
+                          onPress={() => confirmDelete(it)}
+                          disabled={busy !== null}
+                        />
+                      </View>
                     </View>
                   </View>
-                </View>
+                </Opening>
               )}
             </View>
           );

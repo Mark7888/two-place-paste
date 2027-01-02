@@ -43,6 +43,7 @@ import { DemoGate, DemoMode } from './demo';
 import { refreshLanguage, setExistingInstall } from './i18n';
 import { demoTexts } from './i18n/demoTexts';
 import { describeError, UserError } from './i18n/errors';
+import { forgetEntry, forgetLists } from './lists';
 import { clearStore, invalidate as invalidateStore, refreshLimits, storeEvents } from './storeState';
 import { noteEvicted, resetSpace, setHideBanners } from './spaceState';
 import { emitProgress } from './transferEvents';
@@ -322,6 +323,7 @@ export async function forget(): Promise<void> {
   await client.forget();
   // Downloads of a group this device is no longer in are no business of its cache.
   share.downloadSink?.clear?.();
+  forgetLists();
   clearStore();
   resetSpace();
   probablyRevoked = false;
@@ -416,6 +418,7 @@ export async function removeGroup(ref: string): Promise<void> {
 
 /** resetScreens drops what the screens showed of the group that is going away. */
 function resetScreens(): void {
+  forgetLists();
   clearStore();
   resetSpace();
   // And the downloads kept from it: the cache is the group in use's.
@@ -588,6 +591,7 @@ const handlers: Handlers = {
     refreshLimitsLater();
   },
   onEntryEvicted: (id) => {
+    forgetEntry(id);
     evicted = { id, seq: (evicted?.seq ?? 0) + 1 };
     noteEvicted();
     emit();
